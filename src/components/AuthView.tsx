@@ -3,12 +3,51 @@ import { motion } from 'motion/react';
 import { auth, db } from '../lib/firebase';
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
-import { Loader2, Users, Stethoscope, ArrowLeft, AlertCircle, ShieldCheck, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Loader2, Users, Stethoscope, ArrowLeft, AlertCircle, ShieldCheck, Zap } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '../lib/utils';
 import { UserRole } from '../types';
 import { applySEO, PAGE_SEO } from '../lib/seo';
+import { resolveQuickLoginAccounts, type QuickLoginAccount } from '../lib/quickLogin';
 import { KINDO_LOGO_URL } from './PageTransition';
+
+const QUICK_LOGIN_ACCOUNTS: QuickLoginAccount[] = import.meta.env.DEV
+  ? resolveQuickLoginAccounts(true, {
+      pasienEmail: import.meta.env.VITE_QUICK_LOGIN_PASIEN_EMAIL,
+      pasienPassword: import.meta.env.VITE_QUICK_LOGIN_PASIEN_PASSWORD,
+      nakesEmail: import.meta.env.VITE_QUICK_LOGIN_NAKES_EMAIL,
+      nakesPassword: import.meta.env.VITE_QUICK_LOGIN_NAKES_PASSWORD,
+      adminEmail: import.meta.env.VITE_QUICK_LOGIN_ADMIN_EMAIL,
+      adminPassword: import.meta.env.VITE_QUICK_LOGIN_ADMIN_PASSWORD,
+    })
+  : [];
+
+const QUICK_LOGIN_ICONS: Record<UserRole, React.ComponentType<{ className?: string }>> = {
+  orang_tua: Users,
+  nakes: Stethoscope,
+  admin: ShieldCheck,
+};
+
+function getAuthErrorMessage(err: any): string {
+  if (err?.code === 'auth/email-already-in-use') {
+    return 'Email ini sudah terdaftar. Silakan login atau gunakan email lain.';
+  }
+  if (
+    err?.code === 'auth/invalid-credential' ||
+    err?.code === 'auth/invalid-login-credentials' ||
+    err?.code === 'auth/wrong-password' ||
+    err?.code === 'auth/user-not-found'
+  ) {
+    return 'Email atau kata sandi tidak sesuai. Silakan periksa kembali.';
+  }
+  if (err?.code === 'auth/weak-password') {
+    return 'Kata sandi terlalu pendek. Gunakan minimal 6 karakter.';
+  }
+  if (err?.code === 'auth/too-many-requests') {
+    return 'Terlalu banyak percobaan gagal pada Firebase Auth. Silakan tunggu beberapa saat sebelum mencoba kembali.';
+  }
+  return `Terjadi kendala: ${err?.message || 'Silakan coba lagi.'}`;
+}
 
 export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: () => void, initialMode?: 'login' | 'register' }) {
   const navigate = useNavigate();
@@ -34,6 +73,7 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
   const [sip, setSip] = useState('');
   const [role, setRole] = useState<UserRole>('orang_tua');
   const [loading, setLoading] = useState(false);
+  const [quickLoginRole, setQuickLoginRole] = useState<UserRole | null>(null);
   const [error, setError] = useState('');
 
   const [provinces, setProvinces] = useState<any[]>([]);
@@ -157,19 +197,36 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
       }
     } catch (err: any) {
       console.error(err);
-      if (err.code === 'auth/email-already-in-use') {
-        setError('Email ini sudah terdaftar. Silakan login atau gunakan email lain.');
-      } else if (err.code === 'auth/invalid-credential' || err.code === 'auth/invalid-login-credentials' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
-        setError('Email atau kata sandi tidak sesuai. Silakan periksa kembali.');
-      } else if (err.code === 'auth/weak-password') {
-        setError('Kata sandi terlalu pendek. Gunakan minimal 6 karakter.');
-      } else if (err.code === 'auth/too-many-requests') {
-        setError('Terlalu banyak percobaan gagal pada Firebase Auth. Silakan tunggu beberapa saat sebelum mencoba kembali.');
-      } else {
-        setError(`Terjadi kendala: ${err.message || 'Silakan coba lagi.'}`);
-      }
+      setError(getAuthErrorMessage(err));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleQuickLogin = async (account: QuickLoginAccount) => {
+    if (!import.meta.env.DEV) return;
+    if (loading || quickLoginRole) return;
+    setError('');
+
+    if (!account.isConfigured) {
+      setError(
+        `Akun quick login ${account.label} belum diatur. Isi ${account.emailEnvKey} dan ${account.passwordEnvKey} di .env lalu restart dev server.`
+      );
+      return;
+    }
+
+    setEmail(account.email);
+    setPassword('');
+    setQuickLoginRole(account.role);
+    setLoading(true);
+    try {
+      await signInWithEmailAndPassword(auth, account.email, account.password);
+    } catch (err: any) {
+      console.error(err);
+      setError(getAuthErrorMessage(err));
+    } finally {
+      setLoading(false);
+      setQuickLoginRole(null);
     }
   };
 
@@ -228,7 +285,11 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
         </div>
 
         {error && (
-          <div className="mb-5 p-3.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 rounded-xl text-xs sm:text-sm text-[#B91C1C] dark:text-rose-300 flex items-start gap-2.5">
+          <div
+            role="alert"
+            aria-live="polite"
+            className="mb-5 p-3.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 rounded-xl text-xs sm:text-sm text-[#B91C1C] dark:text-rose-300 flex items-start gap-2.5"
+          >
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span className="leading-relaxed">{error}</span>
           </div>
@@ -433,13 +494,77 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
             disabled={loading}
             className="w-full h-12 mt-4 bg-[#0F766E] hover:bg-[#115E59] text-white font-bold rounded-xl transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer active:scale-[0.99]"
           >
-            {loading ? (
+            {loading && !quickLoginRole ? (
               <Loader2 className="w-5 h-5 animate-spin" />
             ) : (
               isLogin ? 'Masuk' : 'Daftar Sekarang'
             )}
           </button>
         </form>
+
+        {import.meta.env.DEV && isLogin && QUICK_LOGIN_ACCOUNTS.length > 0 && (
+          <div className="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#5EEAD4]" />
+                Quick Login
+              </span>
+              <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                Dev Only
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              {QUICK_LOGIN_ACCOUNTS.map((account) => {
+                const Icon = QUICK_LOGIN_ICONS[account.role];
+                const isRoleLoading = quickLoginRole === account.role;
+                return (
+                  <button
+                    key={account.role}
+                    type="button"
+                    disabled={loading}
+                    aria-busy={isRoleLoading}
+                    title={
+                      account.isConfigured
+                        ? `Masuk cepat sebagai ${account.label} (${account.email})`
+                        : `Atur ${account.emailEnvKey} & ${account.passwordEnvKey} di .env`
+                    }
+                    onClick={() => handleQuickLogin(account)}
+                    className={cn(
+                      "min-h-[84px] p-3 rounded-2xl border text-center transition-all flex flex-col items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 dark:focus-visible:ring-[#5EEAD4] dark:focus-visible:ring-offset-[#111A2B] disabled:opacity-60 disabled:cursor-not-allowed",
+                      account.isConfigured
+                        ? "border-slate-200 dark:border-slate-700/80 bg-[#F8FAFC] dark:bg-slate-900/60 hover:border-[#0F766E] hover:bg-[#F0FDFA] dark:hover:border-[#5EEAD4] dark:hover:bg-teal-950/40 text-slate-800 dark:text-slate-100"
+                        : "border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/30 hover:border-slate-400 dark:hover:border-slate-600 text-[#5B6B82] dark:text-[#8E9CB3]"
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        "w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors",
+                        account.isConfigured
+                          ? "bg-[#CCFBF1]/80 dark:bg-teal-950/70 text-[#0F766E] dark:text-[#5EEAD4]"
+                          : "bg-slate-200/70 dark:bg-slate-800 text-[#5B6B82] dark:text-[#8E9CB3]"
+                      )}
+                    >
+                      {isRoleLoading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Icon className="w-4 h-4" />
+                      )}
+                    </div>
+                    <div className="w-full min-w-0">
+                      <div className="text-xs sm:text-sm font-bold leading-tight truncate text-slate-900 dark:text-white">
+                        {account.label}
+                      </div>
+                      <div className="text-[11px] leading-tight truncate text-[#5B6B82] dark:text-[#8E9CB3] mt-0.5">
+                        {account.isConfigured ? account.subtitle : 'Atur .env'}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div className="mt-6 text-center text-xs sm:text-sm">
           <span className="text-slate-500 dark:text-slate-400">
