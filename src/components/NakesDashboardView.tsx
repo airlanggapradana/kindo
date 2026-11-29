@@ -170,14 +170,29 @@ export default function NakesDashboardView({
     <div className="w-full h-full flex flex-col items-center font-sans pb-16">
       <div className="w-full max-w-5xl space-y-6">
         
-        {/* Unverified Account Alert Panel per Section 4.8 */}
+        {/* Unverified / Rejected / Revoked Account Alert Panel */}
         {!userProfile.isVerified && (
-          <div className="p-4 sm:p-5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-start gap-3 text-xs sm:text-sm text-[#B45309] dark:text-amber-300">
-            <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5 text-amber-600" />
+          <div
+            className={cn(
+              'p-4 sm:p-5 rounded-2xl border flex items-start gap-3 text-xs sm:text-sm',
+              userProfile.verificationStatus === 'rejected' || userProfile.verificationStatus === 'revoked'
+                ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200'
+                : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60 text-[#B45309] dark:text-amber-300',
+            )}
+          >
+            <ShieldAlert className={cn('w-5 h-5 shrink-0 mt-0.5', userProfile.verificationStatus === 'rejected' || userProfile.verificationStatus === 'revoked' ? 'text-rose-600' : 'text-amber-600')} />
             <div>
-              <span className="font-bold block mb-0.5">Menunggu Verifikasi SIP</span>
+              <span className="font-bold block mb-0.5">
+                {userProfile.verificationStatus === 'rejected'
+                  ? 'Permohonan Verifikasi SIP Ditolak'
+                  : userProfile.verificationStatus === 'revoked'
+                    ? 'Verifikasi Tenaga Kesehatan Dicabut'
+                    : 'Menunggu Verifikasi SIP'}
+              </span>
               <p className="leading-relaxed">
-                Akun tenaga kesehatan Anda sedang dalam peninjauan oleh Administrator. Fitur klaim pasien dan tindak lanjut aktif akan terbuka penuh segera setelah dokumen SIP Anda diverifikasi.
+                {userProfile.verificationStatus === 'rejected' || userProfile.verificationStatus === 'revoked'
+                  ? `Alasan dari Administrator: ${userProfile.rejectionReason || 'Silakan hubungi Administrator melalui menu Bantuan & Privasi.'}`
+                  : 'Akun tenaga kesehatan Anda sedang dalam peninjauan oleh Administrator. Fitur klaim pasien dan tindak lanjut aktif akan terbuka penuh segera setelah nomor SIP Anda diverifikasi.'}
               </p>
             </div>
           </div>

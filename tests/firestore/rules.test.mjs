@@ -64,3 +64,34 @@ test('parent can save result only for own child', async () => {
   await assertFails(setDoc(doc(db('parent1'),'questionnaireResults/new2'),{...data,profileId:'child2'}));
 });
 test('clinician cannot overwrite patient measurements', () => assertFails(updateDoc(doc(db('nakes1'),'childProfiles/child1'),{weightKg:50,updatedAt:serverTimestamp()})));
+
+test('announcements can be read by signed-in users but only written by admin', async () => {
+  const payload = { title:'Info Posyandu', body:'Jadwal bulan ini', level:'info', startsAt:'2026-01-01T00:00:00Z', endsAt:'2026-12-31T00:00:00Z', createdBy:'admin' };
+  await assertSucceeds(setDoc(doc(db('admin'),'announcements/ann1'), payload));
+  await assertFails(setDoc(doc(db('parent1'),'announcements/ann2'), { ...payload, createdBy:'parent1' }));
+  await assertSucceeds(getDoc(doc(db('parent1'),'announcements/ann1')));
+});
+
+test('supportTickets and dataRequests restrict access to owner or admin', async () => {
+  await assertSucceeds(setDoc(doc(db('parent1'),'supportTickets/t1'), { userId:'parent1', subject:'Bantuan', message:'Detail masalah', status:'open' }));
+  await assertFails(getDoc(doc(db('parent2'),'supportTickets/t1')));
+  await assertSucceeds(getDoc(doc(db('admin'),'supportTickets/t1')));
+  await assertFails(updateDoc(doc(db('parent1'),'supportTickets/t1'), { status:'resolved' }));
+  await assertSucceeds(updateDoc(doc(db('admin'),'supportTickets/t1'), { status:'resolved' }));
+
+  await assertSucceeds(setDoc(doc(db('parent1'),'dataRequests/dr1'), { userId:'parent1', type:'export', status:'pending' }));
+  await assertFails(getDoc(doc(db('parent2'),'dataRequests/dr1')));
+  await assertSucceeds(getDoc(doc(db('admin'),'dataRequests/dr1')));
+});
+
+test('single admin cannot suspend or demote themselves in Firestore rules', async () => {
+  await assertFails(updateDoc(doc(db('admin'),'users/admin'), { status:'suspended' }));
+  await assertFails(updateDoc(doc(db('admin'),'users/admin'), { role:'orang_tua' }));
+  await assertSucceeds(updateDoc(doc(db('admin'),'users/parent1'), { status:'suspended' }));
+});
+
+test('content overrides are readable by signed-in users and writable only by admin', async () => {
+  await assertSucceeds(setDoc(doc(db('admin'),'content/sesuai'), { title:'Test', status:'published', version:1 }));
+  await assertFails(setDoc(doc(db('parent1'),'content/sesuai'), { title:'Hack', status:'published', version:2 }));
+  await assertSucceeds(getDoc(doc(db('parent1'),'content/sesuai')));
+});

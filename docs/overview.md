@@ -124,5 +124,6 @@ Sistem mengimplementasikan **Role-Based Access Control (RBAC)** dengan 3 jenis p
 2. **`childProfiles`**: ID, `userId`, nama, `birthDate`, `ageInMonths`, `heightCm`, `weightKg`, `headCircumferenceCm`, `gender`, `growthHistory` array, `updatedAt`.
 3. **`questionnaireResults`**: ID, `userId`, `profileId`, `ageCategory`, `answers` map, `totalScore`, `aiAnalysis` (ID & EN), `createdAt`.
 4. **`messages`**: `senderId`, `receiverId`, `text`, `timestamp`, `read`, `createdAt`.
-5. **`adminLogs`**: `adminUid`, `action`, `targetUid`, `details`, `createdAt`.
+5. **`adminLogs`**: `adminId`, `adminName`, `action`, `targetUid`, `targetEmail`, `targetType`, `details`, `timestamp` (append-only).
+6. **`announcements`**, **`followUps`**, **`supportTickets`**, **`dataRequests`**, **`content`**: Koleksi pendukung operasional dashboard Admin (pengumuman bertarget, antrean tindak lanjut kasus berisiko, tiket bantuan, permintaan hak data UU PDP, dan override konten edukasi).
 

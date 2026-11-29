@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import type { AgeCategory, ChildProfile, UserProfile } from './types';
 import { cn, formatIndonesianName } from './lib/utils';
-import { CheckCircle2, Activity, Smile, ArrowLeft, LogOut, Moon, Sun, MessageSquare, Languages, PanelLeftClose, PanelLeftOpen, Menu, X, BookOpen, BookMarked } from 'lucide-react';
+import { CheckCircle2, Activity, Smile, ArrowLeft, LogOut, Moon, Sun, MessageSquare, Languages, PanelLeftClose, PanelLeftOpen, Menu, X, BookOpen, BookMarked, LifeBuoy, Ban } from 'lucide-react';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import { doc, getDoc, setDoc, updateDoc, serverTimestamp, collection, query, where, getDocs, onSnapshot } from 'firebase/firestore';
 import { auth, db } from './lib/firebase';
@@ -12,6 +12,8 @@ import { KindoTransitionCurtain, PageMotionWrapper, KINDO_LOGO_URL } from './com
 import { useLanguage } from './contexts/LanguageContext';
 import { applySEO, PAGE_SEO } from './lib/seo';
 import DeferredPuskesmasMapModal from './components/DeferredPuskesmasMapModal';
+import AnnouncementBanner from './components/AnnouncementBanner';
+import SupportModal from './components/SupportModal';
 import type { RusdiAction } from './components/RusdiDock';
 import type { GuideAction } from './data/guideData';
 
@@ -68,6 +70,7 @@ export default function App() {
   const [unreadCountsBySender, setUnreadCountsBySender] = useState<Record<string, number>>({});
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [rusdiMapOpen, setRusdiMapOpen] = useState(false);
+  const [supportModalOpen, setSupportModalOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('sidebar_collapsed') === 'true';
@@ -451,6 +454,36 @@ export default function App() {
     );
   }
 
+  // Enforce suspended user status cleanly on client (EF-02)
+  if (userProfile?.status === 'suspended' && userProfile.role !== 'admin') {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-6">
+        <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900 rounded-[28px] p-8 shadow-xl text-center space-y-4">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+            <Ban className="w-7 h-7" />
+          </div>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+            {language === 'en' ? 'Account Suspended' : 'Akun Dinonaktifkan'}
+          </h2>
+          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            {userProfile.suspendedReason
+              ? `${language === 'en' ? 'Reason:' : 'Alasan:'} ${userProfile.suspendedReason}`
+              : language === 'en'
+                ? 'Your account has been suspended by the administrator.'
+                : 'Akun Anda sedang dinonaktifkan oleh Administrator. Hubungi pengelola untuk informasi lebih lanjut.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => signOut(auth)}
+            className="w-full py-3 rounded-2xl bg-[#263c32] hover:bg-[#1b2c24] text-white text-sm font-bold cursor-pointer"
+          >
+            {t('sidebar.logout')}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   // Wrapped content component goes here...
   return (
     <>
@@ -581,6 +614,16 @@ export default function App() {
                    <BookMarked className="w-5 h-5 opacity-80" aria-hidden="true" />
                    {language === 'en' ? 'User Guide' : 'Buku Panduan'}
                  </button>
+                 {userProfile && userProfile.role !== 'admin' && (
+                   <button
+                     type="button"
+                     onClick={() => { setMobileMenuOpen(false); setSupportModalOpen(true); }}
+                     className="flex min-h-11 items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white transition-colors"
+                   >
+                     <LifeBuoy className="w-5 h-5 opacity-80" aria-hidden="true" />
+                     {t('admin.support.menu')}
+                   </button>
+                 )}
               </nav>
 
               <div className="mt-auto pt-4 border-t border-white/10 space-y-1">
@@ -878,6 +921,18 @@ export default function App() {
             <BookMarked className="h-5 w-5 shrink-0 opacity-80" aria-hidden="true" />
             {!isSidebarCollapsed && <span>{language === 'en' ? 'User Guide' : 'Buku Panduan'}</span>}
           </button>
+          {userProfile && userProfile.role !== 'admin' && (
+            <button
+              type="button"
+              onClick={() => setSupportModalOpen(true)}
+              title={t('admin.support.menu')}
+              aria-label={t('admin.support.menu')}
+              className={cn('flex min-h-11 items-center rounded-xl text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white transition-colors cursor-pointer', isSidebarCollapsed ? 'h-11 w-11 justify-center' : 'w-full gap-3 px-4 py-3')}
+            >
+              <LifeBuoy className="h-5 w-5 shrink-0 opacity-80" aria-hidden="true" />
+              {!isSidebarCollapsed && <span>{t('admin.support.menu')}</span>}
+            </button>
+          )}
         </nav>
 
         {/* Settings Area */}
@@ -1069,6 +1124,9 @@ export default function App() {
               ? "p-4 sm:p-6 lg:p-8 pb-32 lg:pb-24 bg-slate-50 dark:bg-slate-950 w-full"
               : "px-6 py-8 lg:px-10 lg:py-10 pb-28 lg:pb-12 bg-white dark:bg-slate-900"
         )}>
+          {userProfile && userProfile.role !== 'admin' && (view === 'DASHBOARD' || view === 'NAKES_DASHBOARD') && (
+            <AnnouncementBanner userProfile={userProfile} />
+          )}
           <AnimatePresence mode="wait">
             {view === 'ONBOARDING' && (
               <PageMotionWrapper key="onboarding" pageKey="onboarding">
@@ -1235,6 +1293,13 @@ export default function App() {
         }} />
       </Suspense>
       <DeferredPuskesmasMapModal isOpen={rusdiMapOpen} onClose={() => setRusdiMapOpen(false)} />
+      {userProfile && userProfile.role !== 'admin' && (
+        <SupportModal
+          open={supportModalOpen}
+          userProfile={userProfile}
+          onClose={() => setSupportModalOpen(false)}
+        />
+      )}
 
       {/* Mobile Bottom Navigation (< lg) */}
       {userProfile && (

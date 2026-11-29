@@ -1,14 +1,12 @@
 import type { RequestHandler } from 'express';
-import { getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import config from '../firebase-applet-config.json';
+import { getAdminApp } from './admin/auth.ts';
 
 export const requireUser: RequestHandler = async (req, res, next) => {
   const token = req.headers.authorization?.match(/^Bearer ([^\s]+)$/)?.[1];
   if (!token) { res.status(401).json({ error: 'Silakan masuk kembali untuk menggunakan fitur ini.' }); return; }
   try {
-    const app = getApps().find(app => app.name === 'kindo-server') ?? initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID || config.projectId }, 'kindo-server');
-    const decoded = await getAuth(app).verifyIdToken(token);
+    const decoded = await getAuth(getAdminApp()).verifyIdToken(token);
     res.locals.uid = decoded.uid;
     next();
   } catch {

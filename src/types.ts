@@ -1,5 +1,14 @@
 export type UserRole = 'orang_tua' | 'nakes' | 'admin';
 
+export type UserAccountStatus = 'active' | 'suspended';
+
+export type NakesVerificationStatus = 'pending' | 'verified' | 'rejected' | 'revoked';
+
+export interface UserConsentRecord {
+  version: string;
+  acceptedAt: string;
+}
+
 export interface UserProfile {
   uid: string;
   email: string;
@@ -10,13 +19,147 @@ export interface UserProfile {
   regency?: string;
   district?: string;
   village?: string;
-  isVerified?: boolean; // For nakes
+  provinceCode?: string;
+  regencyCode?: string;
+  districtCode?: string;
+  villageCode?: string;
+  isVerified?: boolean; // For nakes (derived from verificationStatus === 'verified')
+  verificationStatus?: NakesVerificationStatus;
+  verifiedAt?: any;
+  verifiedBy?: string;
+  rejectionReason?: string;
+  verificationNote?: string;
+  status?: UserAccountStatus;
+  suspendedReason?: string;
+  suspendedAt?: any;
+  createdAt?: any;
   sip?: string;
   specialty?: string;
   photoURL?: string;
   avatar?: string;
   isOnline?: boolean;
   lastActive?: any;
+  consents?: UserConsentRecord[];
+}
+
+export type AdminAction =
+  | 'VERIFY_NAKES'
+  | 'REJECT_NAKES'
+  | 'REVOKE_NAKES'
+  | 'ADD_NAKES'
+  | 'SUSPEND_USER'
+  | 'REACTIVATE_USER'
+  | 'RESET_PASSWORD'
+  | 'UPDATE_USER_REGION'
+  | 'REASSIGN_PATIENT'
+  | 'UPDATE_FOLLOW_UP'
+  | 'VIEW_CASE_DETAIL'
+  | 'SEND_ANNOUNCEMENT'
+  | 'ARCHIVE_ANNOUNCEMENT'
+  | 'EXPORT_DATA'
+  | 'DELETE_USER_DATA'
+  | 'UPDATE_DATA_REQUEST'
+  | 'UPDATE_CONTENT'
+  | 'TOGGLE_RUSDI'
+  | 'UPDATE_TICKET'
+  | 'LOG_INCIDENT';
+
+export interface AdminLog {
+  id?: string;
+  action: AdminAction;
+  adminId: string;
+  adminName?: string;
+  targetUid?: string;
+  targetEmail?: string;
+  targetType?: 'user' | 'announcement' | 'content' | 'system' | 'case' | 'ticket' | 'data_request';
+  details?: Record<string, unknown>;
+  timestamp?: any;
+}
+
+export type FollowUpStatus = 'unassigned' | 'assigned_pending' | 'consulted' | 'resolved';
+
+export interface FollowUpCase {
+  id: string; // resultId
+  resultId: string;
+  userId: string;
+  profileId: string;
+  assignedNakesId?: string | null;
+  status: FollowUpStatus;
+  note?: string;
+  reminderSentAt?: any;
+  lastActionAt?: any;
+  resolvedAt?: any;
+  updatedBy?: string;
+}
+
+export type AnnouncementLevel = 'info' | 'warning' | 'important';
+
+export interface Announcement {
+  id?: string;
+  title: string;
+  titleEn?: string;
+  body: string;
+  bodyEn?: string;
+  level: AnnouncementLevel;
+  audience: {
+    roles: UserRole[]; // empty means all non-admin roles
+    provinces?: string[]; // empty means all provinces
+  };
+  startsAt: string; // ISO string
+  endsAt: string;   // ISO string
+  archived?: boolean;
+  createdBy: string;
+  createdAt?: any;
+}
+
+export type SupportTicketCategory = 'account' | 'verification' | 'technical' | 'content' | 'abuse' | 'other';
+export type SupportTicketStatus = 'open' | 'in_progress' | 'resolved';
+
+export interface SupportTicket {
+  id?: string;
+  userId: string;
+  userEmail: string;
+  userName?: string;
+  userRole: UserRole;
+  category: SupportTicketCategory;
+  subject: string;
+  message: string;
+  reportedMessageExcerpt?: string;
+  status: SupportTicketStatus;
+  adminReply?: string;
+  repliedAt?: any;
+  createdAt?: any;
+}
+
+export type DataRequestType = 'export' | 'correction' | 'deletion';
+export type DataRequestStatus = 'pending' | 'in_progress' | 'completed' | 'rejected';
+
+export interface DataRequest {
+  id?: string;
+  userId: string;
+  userEmail: string;
+  userName?: string;
+  type: DataRequestType;
+  reason?: string;
+  status: DataRequestStatus;
+  adminNote?: string;
+  dueDate?: string; // ISO string (e.g. +14 days)
+  createdAt?: any;
+  completedAt?: any;
+}
+
+export interface EducationContentOverride {
+  id: 'sesuai' | 'meragukan' | 'penyimpangan';
+  title: string;
+  titleEn: string;
+  summary: string;
+  summaryEn: string;
+  clinicalMeaning: string;
+  clinicalMeaningEn: string;
+  status: 'draft' | 'published';
+  version: number;
+  updatedAt?: any;
+  updatedBy?: string;
 }
 
 export type AgeCategory = '3_bulan' | '6_bulan' | '9_bulan' | '12_bulan' | '15_bulan' | '18_bulan' | '21_bulan' | '24_bulan' | '30_bulan' | '36_bulan' | '42_bulan' | '48_bulan' | '54_bulan' | '60_bulan' | '66_bulan' | '72_bulan';

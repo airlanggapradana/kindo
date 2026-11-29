@@ -9,6 +9,9 @@ import { requireUser, rateLimit } from "./server/http.ts";
 import { puskesmasRouter } from "./server/puskesmas.ts";
 import { rusdiRouter } from "./server/rusdi/router.ts";
 import { closeKnowledgePool } from "./server/rusdi/database.ts";
+import { adminRouter } from "./server/admin/router.ts";
+import { metricsMiddleware } from "./server/admin/metrics.ts";
+import { closeAdminRusdiPool } from "./server/admin/rusdi.ts";
 import { INTERVENSI_KNOWLEDGE } from "./src/data/knowledge.ts";
 
 // ── Terminal Styling & Logger Utilities ───────────────────────────────────────
@@ -582,6 +585,7 @@ async function startServer() {
   // ─────────────────────────────────────────────────────────────────────────
 
   app.use(express.json({ limit: "48kb" }));
+  app.use(metricsMiddleware);
 
   // ── Pretty HTTP request logger (hanya untuk API & SEO endpoints) ────────────
   app.use((req, res, next) => {
@@ -633,6 +637,7 @@ async function startServer() {
   app.use('/api/puskesmas', requireUser, placesLimiter);
   app.use('/api', puskesmasRouter());
   app.use('/api/rusdi', requireUser, rusdiRouter());
+  app.use('/api/admin', requireUser, adminRouter());
 
   // API routes FIRST
   app.post("/api/analyze-questionnaire", requireUser, aiLimiter, async (req, res) => {
@@ -859,6 +864,7 @@ ${text}`;
       await viteServer.close().catch(() => {});
     }
     await closeKnowledgePool().catch(() => {});
+    await closeAdminRusdiPool().catch(() => {});
     server.close(() => {
       logger.info("EXIT", "Server berhasil dihentikan dengan aman.");
       process.exit(0);

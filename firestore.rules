@@ -5,7 +5,12 @@ service cloud.firestore {
     function user(uid) { return get(/databases/$(database)/documents/users/$(uid)).data; }
     function hasUser(uid) { return exists(/databases/$(database)/documents/users/$(uid)); }
     function admin() { return signedIn() && hasUser(request.auth.uid) && user(request.auth.uid).role == 'admin'; }
-    function nakes() { return signedIn() && hasUser(request.auth.uid) && user(request.auth.uid).role == 'nakes' && user(request.auth.uid).get('isVerified', false) == true; }
+    function nakes() {
+      return signedIn() && hasUser(request.auth.uid)
+        && user(request.auth.uid).role == 'nakes'
+        && user(request.auth.uid).get('isVerified', false) == true
+        && user(request.auth.uid).get('status', 'active') != 'suspended';
+    }
     function healthAccess(owner) {
       return signedIn() && (request.auth.uid == owner || admin() ||
         (nakes() && hasUser(owner) && user(owner).get('assignedNakesId', null) == request.auth.uid));
@@ -32,13 +37,29 @@ service cloud.firestore {
         && user(parentId).get('assignedNakesId', null) == nakesId
         && user(nakesId).role == 'nakes' && user(nakesId).get('isVerified', false) == true;
     }
+    function validAnnouncement(data) {
+      return data.keys().hasAll(['title','body','level','startsAt','endsAt','createdBy'])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.body is string && data.body.size() > 0 && data.body.size() <= 3000
+        && data.level in ['info','warning','important']
+        && data.createdBy == request.auth.uid;
+    }
+
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || admin() || resource.data.role == 'nakes' || (nakes() && resource.data.role == 'orang_tua'));
       allow create: if admin() || (signedIn() && request.auth.uid == uid && request.resource.data.uid == uid
-        && request.resource.data.role in ['orang_tua','nakes'] && request.resource.data.get('isVerified', false) == false
-        && request.resource.data.keys().hasOnly(['uid','name','email','role','province','regency','district','village','createdAt','sip','isVerified']));
-      allow update: if admin() || (signedIn() && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','province','regency','district','village','isOnline','lastActive']))
+        && request.resource.data.role in ['orang_tua','nakes']
+        && request.resource.data.get('isVerified', false) == false
+        && request.resource.data.get('status', 'active') == 'active'
+        && request.resource.data.get('verificationStatus', 'pending') == 'pending'
+        && request.resource.data.keys().hasOnly([
+          'uid','name','email','role','province','regency','district','village',
+          'provinceCode','regencyCode','districtCode','villageCode',
+          'createdAt','sip','isVerified','verificationStatus','status','consents'
+        ]));
+      allow update: if (admin() && (request.auth.uid != uid || (request.resource.data.role == 'admin' && request.resource.data.get('status', 'active') == 'active')))
+        || (signedIn() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','province','regency','district','village','provinceCode','regencyCode','districtCode','villageCode','isOnline','lastActive','consents']))
         || (nakes() && resource.data.role == 'orang_tua' && resource.data.get('assignedNakesId', null) == null
           && request.resource.data.assignedNakesId == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignedNakesId']));
@@ -71,6 +92,37 @@ service cloud.firestore {
     match /adminLogs/{id} {
       allow read: if admin();
       allow create: if admin() && request.resource.data.adminId == request.auth.uid;
+    }
+    match /announcements/{id} {
+      allow read: if signedIn();
+      allow create: if admin() && validAnnouncement(request.resource.data);
+      allow update: if admin();
+      allow delete: if admin();
+    }
+    match /followUps/{id} {
+      allow read: if admin() || (nakes() && resource.data.get('assignedNakesId', null) == request.auth.uid);
+      allow create, update, delete: if admin();
+    }
+    match /supportTickets/{id} {
+      allow read: if admin() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.subject is string && request.resource.data.subject.size() > 0 && request.resource.data.subject.size() <= 200
+        && request.resource.data.message is string && request.resource.data.message.size() > 0 && request.resource.data.message.size() <= 3000;
+      allow update: if admin();
+    }
+    match /dataRequests/{id} {
+      allow read: if admin() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.type in ['export','correction','deletion'];
+      allow update: if admin();
+    }
+    match /content/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if admin();
     }
     match /{document=**} { allow read, write: if false; }
   }

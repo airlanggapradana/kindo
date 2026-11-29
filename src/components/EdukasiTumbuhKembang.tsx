@@ -1,4 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import type { EducationContentOverride } from '../types';
 import { 
   BookOpen, 
   CheckCircle2, 
@@ -47,8 +50,37 @@ export default function EdukasiTumbuhKembang({
   const [activeCategoryKey, setActiveCategoryKey] = useState<'sesuai' | 'meragukan' | 'penyimpangan'>(initialCategory);
   const [selectedAspectFilter, setSelectedAspectFilter] = useState<'all' | 'gerak_kasar' | 'gerak_halus' | 'bicara_bahasa' | 'kemandirian'>('all');
   const [copiedResource, setCopiedResource] = useState<string | null>(null);
+  const [overrides, setOverrides] = useState<Partial<Record<'sesuai' | 'meragukan' | 'penyimpangan', EducationContentOverride>>>({});
 
-  const currentCategory: CategoryEducationContent = EDUKASI_CATEGORIES[activeCategoryKey];
+  useEffect(() => {
+    let active = true;
+    getDoc(doc(db, 'content', activeCategoryKey))
+      .then((snap) => {
+        if (!active || !snap.exists()) return;
+        const data = snap.data() as EducationContentOverride;
+        if (data.status === 'published') {
+          setOverrides((prev) => ({ ...prev, [activeCategoryKey]: data }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [activeCategoryKey]);
+
+  const baseCategory: CategoryEducationContent = EDUKASI_CATEGORIES[activeCategoryKey];
+  const publishedOverride = overrides[activeCategoryKey];
+  const currentCategory: CategoryEducationContent = publishedOverride
+    ? {
+        ...baseCategory,
+        title: publishedOverride.title || baseCategory.title,
+        titleEn: publishedOverride.titleEn || baseCategory.titleEn,
+        summary: publishedOverride.summary || baseCategory.summary,
+        summaryEn: publishedOverride.summaryEn || baseCategory.summaryEn,
+        clinicalMeaning: publishedOverride.clinicalMeaning || baseCategory.clinicalMeaning,
+        clinicalMeaningEn: publishedOverride.clinicalMeaningEn || baseCategory.clinicalMeaningEn,
+      }
+    : baseCategory;
 
   const filteredActivities = currentCategory.recommendedActivities.filter(act => {
     if (selectedAspectFilter === 'all') return true;

@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import { rateLimit } from '../http.ts';
+import { isRusdiRuntimeEnabled } from '../admin/metrics.ts';
 import { activeRelease, parseChatInput, publicSource, questionnaireStats, respond, snapshot } from './service.ts';
 import { getPool } from './database.ts';
 
 export function rusdiRouter() {
   const router = Router();
   const issued = new Map<string, { uid: string; version: string; time: number }>();
-  const enabled = () => process.env.RUSDI_ENABLED !== 'false';
+  const enabled = () => isRusdiRuntimeEnabled();
   router.get('/config', async (_req, res) => {
     if (!enabled()) { res.json({ enabled: false }); return; }
     let semanticSearchReady = false;
