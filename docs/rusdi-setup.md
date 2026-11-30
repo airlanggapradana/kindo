@@ -76,6 +76,29 @@ model belum dikonfigurasi, analisis tetap memakai fallback lokal.
 Set `RUSDI_ENABLED=false` dan restart server untuk menonaktifkan panel serta
 endpoint chat. Fitur aplikasi lain tetap tersedia.
 
+## Mengaktifkan suara live Rusdi (Gemini Live API)
+
+Jika `GEMINI_API_KEY` aktif dan snapshot knowledge mutakhir, pengguna yang login
+dapat berinteraksi suara dua arah dengan Rusdi langsung dari panel **Tanya Rusdi**.
+
+```env
+RUSDI_LIVE_ENABLED=true
+RUSDI_LIVE_MODEL=gemini-3.8-live
+RUSDI_LIVE_VOICE=Puck
+```
+
+Arsitektur keamanan dan aturan:
+
+- Kunci `GEMINI_API_KEY` tetap berada di server. Endpoint `POST /api/rusdi/live/token`
+  membuat *ephemeral auth token* berumur pendek dengan `liveConnectConstraints`
+  yang mengunci model, `systemInstruction`, serta deklarasi tool di sisi server.
+- Untuk pertanyaan spesifik KINDO, sesi live memanggil endpoint terautentikasi
+  `POST /api/rusdi/live/tool` yang menjalankan aturan cakupan, batasan medis,
+  privasi data pribadi, statistik KPSP terverifikasi, alat peraga, serta pencarian
+  knowledge snapshot & pgvector yang sama dengan mode teks.
+- Set `RUSDI_LIVE_ENABLED=false` untuk menonaktifkan mode suara live tanpa
+  mematikan chat teks Rusdi.
+
 ## Mengaktifkan pencarian puskesmas
 
 ```env

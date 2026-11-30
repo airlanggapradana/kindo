@@ -7,6 +7,7 @@ export type MetricBucketKey =
   | 'translate-analysis'
   | 'nearby-puskesmas'
   | 'rusdi-chat'
+  | 'rusdi-live'
   | 'wilayah'
   | 'admin'
   | 'other';
@@ -47,6 +48,7 @@ function getBucket(path: string): MetricBucketKey {
   if (path.startsWith('/api/translate-analysis')) return 'translate-analysis';
   if (path.startsWith('/api/nearby-puskesmas') || path.startsWith('/api/puskesmas')) return 'nearby-puskesmas';
   if (path.startsWith('/api/rusdi/chat')) return 'rusdi-chat';
+  if (path.startsWith('/api/rusdi/live')) return 'rusdi-live';
   if (path.startsWith('/api/wilayah')) return 'wilayah';
   if (path.startsWith('/api/admin')) return 'admin';
   return 'other';
@@ -142,6 +144,7 @@ export async function getSystemHealthSnapshot() {
     'translate-analysis',
     'nearby-puskesmas',
     'rusdi-chat',
+    'rusdi-live',
     'wilayah',
     'admin',
   ];

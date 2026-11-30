@@ -2,17 +2,45 @@ import { Router } from 'express';
 import { rateLimit } from '../http.ts';
 import { isRusdiRuntimeEnabled } from '../admin/metrics.ts';
 import { activeRelease, parseChatInput, publicSource, questionnaireStats, respond, snapshot } from './service.ts';
+import {
+  createLiveEphemeralToken,
+  executeLiveTool,
+  isLiveVoiceConfigured,
+  parseLiveTokenInput,
+  parseLiveToolInput,
+} from './live.ts';
 import { getPool } from './database.ts';
+import type { LiveTokenInput, LiveTokenPayload } from './types.ts';
 
-export function rusdiRouter() {
+export interface RusdiRouterDeps {
+  createLiveToken?: (input: LiveTokenInput) => Promise<LiveTokenPayload>;
+}
+
+export function rusdiRouter(deps: RusdiRouterDeps = {}) {
   const router = Router();
   const issued = new Map<string, { uid: string; version: string; time: number }>();
   const enabled = () => isRusdiRuntimeEnabled();
+  const createToken = deps.createLiveToken ?? ((input: LiveTokenInput) => createLiveEphemeralToken(input));
+
+  const rememberIssued = (requestId: string, uid: string, version: string) => {
+    if (issued.size >= 10000) {
+      for (const [key, value] of issued) {
+        if (Date.now() - value.time > 3600000) issued.delete(key);
+      }
+    }
+    if (issued.size < 10000) issued.set(requestId, { uid, version, time: Date.now() });
+  };
+
   router.get('/config', async (_req, res) => {
-    if (!enabled()) { res.json({ enabled: false }); return; }
+    if (!enabled()) { res.json({ enabled: false, liveVoiceReady: false }); return; }
     let semanticSearchReady = false;
     try { semanticSearchReady = (await activeRelease()).embedding_model !== 'none' && Boolean(process.env.GEMINI_API_KEY && process.env.RUSDI_GENERATION_MODEL); } catch {}
-    res.json({ enabled: true, semanticSearchReady, version: snapshot.version });
+    res.json({
+      enabled: true,
+      semanticSearchReady,
+      liveVoiceReady: isLiveVoiceConfigured(),
+      version: snapshot.version,
+    });
   });
   router.use((_req, res, next) => { if (!enabled()) { res.status(503).json({ error: 'Rusdi sementara tidak tersedia.' }); return; } next(); });
   router.post('/chat', rateLimit(), async (req, res) => {
@@ -21,11 +49,43 @@ export function rusdiRouter() {
     const start = performance.now();
     try {
       const answer = await respond(input);
-      if (issued.size >= 10000) for (const [key, value] of issued) if (Date.now() - value.time > 3600000) issued.delete(key);
-      if (issued.size < 10000) issued.set(answer.requestId, { uid: res.locals.uid, version: answer.knowledgeVersion, time: Date.now() });
+      rememberIssued(answer.requestId, res.locals.uid, answer.knowledgeVersion);
       console.info(JSON.stringify({ tag: 'RUSDI', requestId: answer.requestId, mode: answer.mode, version: answer.knowledgeVersion, durationMs: Math.round(performance.now() - start) }));
       res.status(answer.mode === 'unavailable' ? 503 : 200).json(answer);
     } catch { res.status(503).json({ error: 'Rusdi belum dapat menjawab. Silakan coba lagi.' }); }
+  });
+  router.post('/live/token', rateLimit(6, 60), async (req, res) => {
+    const input = parseLiveTokenInput(req.body);
+    if (!input) { res.status(400).json({ error: 'Parameter sesi suara live tidak valid.' }); return; }
+    if (!isLiveVoiceConfigured() && !deps.createLiveToken) {
+      res.status(503).json({ error: 'Fitur suara live Rusdi belum tersedia saat ini.' });
+      return;
+    }
+    const start = performance.now();
+    try {
+      const payload = await createToken(input);
+      res.locals.logSource = 'Gemini Live';
+      console.info(JSON.stringify({ tag: 'RUSDI_LIVE', action: 'token', model: payload.model, apiVersion: payload.apiVersion, version: payload.knowledgeVersion, durationMs: Math.round(performance.now() - start) }));
+      res.json(payload);
+    } catch {
+      res.status(503).json({ error: 'Sesi suara live Rusdi belum dapat dimulai. Silakan coba lagi atau gunakan chat teks.' });
+    }
+  });
+  router.post('/live/tool', rateLimit(30, 300), async (req, res) => {
+    const input = parseLiveToolInput(req.body);
+    if (!input) { res.status(400).json({ error: 'Permintaan pengetahuan live tidak valid.' }); return; }
+    const start = performance.now();
+    try {
+      const result = await executeLiveTool(input);
+      if (result.requestId && result.requestId !== 'invalid-query') {
+        rememberIssued(result.requestId, res.locals.uid, result.knowledgeVersion);
+      }
+      res.locals.logSource = 'Rusdi Live Knowledge';
+      console.info(JSON.stringify({ tag: 'RUSDI_LIVE', action: 'tool', tool: input.name, requestId: result.requestId, mode: result.mode, version: result.knowledgeVersion, durationMs: Math.round(performance.now() - start) }));
+      res.status(result.mode === 'unavailable' ? 503 : 200).json(result);
+    } catch {
+      res.status(503).json({ error: 'Panduan KINDO sementara tidak dapat diakses.' });
+    }
   });
   router.get('/questionnaires', async (req, res) => {
     const age = req.query.ageMonths;
