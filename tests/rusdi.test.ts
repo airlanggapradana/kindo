@@ -1,9 +1,24 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { respond, parseChatInput, publicSource, snapshotIsCurrent, snapshot } from '../server/rusdi/service.ts';
+import {
+  computeScreeningSchedule,
+  decodeFirestoreDoc,
+  type RawUserScreeningData,
+  type UserRequestContext,
+} from '../server/rusdi/user-data.ts';
 import { closeKnowledgePool } from '../server/rusdi/database.ts';
 after(closeKnowledgePool);
-const ask = (message: string, previous?: string) => respond({ message, history: previous ? [{ role: 'user', content: previous }] : [], locale: 'id' });
+const ask = (message: string, previous?: string, userContext?: UserRequestContext, activeProfileId?: string) =>
+  respond(
+    {
+      message,
+      history: previous ? [{ role: 'user', content: previous }] : [],
+      locale: 'id',
+      activeProfileId,
+    },
+    userContext,
+  );
 
 const facts = [
   'Jumlah kuesionernya berapa?', 'Jumlah kuisionernya berapa?', 'Kuisioner ono piro?',
@@ -88,5 +103,186 @@ test('server rejects system role, oversize context and malformed messages', () =
 });
 test('source endpoint content excludes repository paths and credentials', () => { assert.equal(publicSource('../../.env'), null); for (const document of snapshot.documents) assert.doesNotMatch(publicSource(document.id)!.content, /password\s*[:=]|AIza|source_file|\.env|[A-Z]:\\/i); });
 test('equipment is looked up from the chosen form with its own source', async () => { const answer = await ask('Alat untuk skrining usia 12 bulan?'); assert.equal(answer.mode, 'facts'); assert.equal(answer.sources[0].id, 'EQUIPMENT12'); assert.match(answer.answer, /2 mainan Kubus/); assert(publicSource('EQUIPMENT12')); });
-test('personal age question does not invent or disclose a child age', async () => { const answer = await ask('Berapa usia anak saya?'); assert.match(answer.answer, /belum membaca data kesehatan pribadi/i); assert.ok(answer.sources[0]?.id); });
+test('personal age question without user context does not invent or disclose a child age', async () => {
+  const answer = await ask('Berapa usia anak saya?');
+  assert.match(answer.answer, /masuk ke akun KINDO|Dashboard profil anak/i);
+  assert.ok(answer.sources[0]?.id);
+});
+test('other person or patient data question is strictly refused', async () => {
+  for (const query of ['Berapa usia anak orang lain?', 'Lihat riwayat skrining pasien lain', 'Data berat badan pengguna lain']) {
+    const answer = await ask(query);
+    assert.match(answer.answer, /hanya dapat membaca data.*akunmu sendiri|tidak dapat mengakses data milik orang lain/i);
+    assert.ok(answer.sources[0]?.id);
+  }
+});
 test('addressing Rusdi does not turn unsupported features into a greeting', async () => assert.equal((await ask('Rusdi fitur hologram di mana?')).mode, 'not_found'));
+
+const sampleParentData: RawUserScreeningData = {
+  user: { uid: 'parent-jely', name: 'Jely Hariyantika', role: 'orang_tua', assignedNakesId: 'nakes-1' },
+  profiles: [
+    {
+      id: 'child-michael',
+      userId: 'parent-jely',
+      name: 'Michael William',
+      ageInMonths: 3,
+      heightCm: 60,
+      weightKg: 6,
+      headCircumferenceCm: 40,
+      gender: 'Laki-laki',
+      birthDate: '2026-08-08',
+    },
+    {
+      id: 'child-aisyah',
+      userId: 'parent-jely',
+      name: 'Aisyah Putri',
+      ageInMonths: 12,
+      heightCm: 75,
+      weightKg: 9.2,
+      gender: 'Perempuan',
+    },
+    // Foreign profile injected to verify strict ownership filtering
+    {
+      id: 'child-foreign',
+      userId: 'other-parent',
+      name: 'Anak Orang Lain',
+      ageInMonths: 24,
+      heightCm: 85,
+      weightKg: 12,
+      gender: 'Laki-laki',
+    },
+  ],
+  results: [
+    {
+      id: 'res-1',
+      userId: 'parent-jely',
+      profileId: 'child-michael',
+      ageCategory: '3_bulan',
+      answers: { '3_1': 1, '3_2': 1, '3_3': 1, '3_4': 1, '3_5': 1, '3_6': 1, '3_7': 1, '3_8': 1, '3_9': 1, '3_10': 0 },
+      totalScore: 9,
+      createdAt: '2026-11-06T08:00:00.000Z',
+    },
+    {
+      id: 'res-2',
+      userId: 'parent-jely',
+      profileId: 'child-michael',
+      ageCategory: '3_bulan',
+      answers: { '3_1': 1, '3_2': 1, '3_3': 1, '3_4': 1, '3_5': 1, '3_6': 1, '3_7': 1, '3_8': 0, '3_9': 0, '3_10': 0 },
+      totalScore: 7,
+      createdAt: '2026-11-08T07:00:00.000Z',
+    },
+    {
+      id: 'res-3',
+      userId: 'parent-jely',
+      profileId: 'child-michael',
+      ageCategory: '3_bulan',
+      answers: { '3_1': 1, '3_2': 0, '3_3': 0, '3_4': 0, '3_5': 0, '3_6': 0, '3_7': 0, '3_8': 0, '3_9': 0, '3_10': 0 },
+      totalScore: 1,
+      createdAt: '2026-11-08T10:00:00.000Z',
+    },
+  ],
+};
+
+const parentCtx: UserRequestContext = {
+  uid: 'parent-jely',
+  activeProfileId: 'child-michael',
+  now: new Date('2026-12-01T02:00:00.000Z'),
+  loadUserData: async () => sampleParentData,
+};
+
+test('authenticated parent asking next screening schedule gets exact child schedule and Penyimpangan clinical follow-up', async () => {
+  const res = await ask('kapan jadwal screening anak saya selanjutnya?', undefined, parentCtx, 'child-michael');
+  assert.ok(res.mode === 'facts' || res.mode === 'rag');
+  assert.match(res.answer, /Michael William/);
+  assert.match(res.answer, /08 Februari 2027/);
+  assert.match(res.answer, /1\/10/);
+  assert.match(res.answer, /Penyimpangan/i);
+  assert.doesNotMatch(res.answer, /Anak Orang Lain/);
+  assert.equal(res.sources[0]?.id, 'USER_SCREENING');
+  assert.ok(res.actions.some(a => a.id === 'open_consultation'));
+});
+
+test('authenticated parent asking latest result gets score, aspect breakdown, and unmet items', async () => {
+  const res = await ask('Bagaimana hasil skrining terakhir anak saya?', undefined, parentCtx, 'child-michael');
+  assert.ok(res.mode === 'facts' || res.mode === 'rag');
+  assert.match(res.answer, /Michael William/);
+  assert.match(res.answer, /1\/10/);
+  assert.match(res.answer, /Penyimpangan/i);
+  assert.equal(res.sources[0]?.id, 'USER_SCREENING');
+});
+
+test('authenticated parent asking screening history sees all stored screenings for active child', async () => {
+  const res = await ask('Riwayat skrining anak saya bagaimana?', undefined, parentCtx, 'child-michael');
+  assert.ok(res.mode === 'facts' || res.mode === 'rag');
+  assert.match(res.answer, /Michael William/);
+  assert.match(res.answer, /9\/10/);
+  assert.match(res.answer, /7\/10/);
+  assert.match(res.answer, /1\/10/);
+});
+
+test('authenticated parent naming another own child switches context and shows first-time screening status', async () => {
+  const res = await ask('Kapan jadwal skrining Aisyah?', undefined, parentCtx, 'child-michael');
+  assert.ok(res.mode === 'facts' || res.mode === 'rag');
+  assert.match(res.answer, /Aisyah Putri/);
+  assert.match(res.answer, /belum|pertama/i);
+  assert.match(res.answer, /12 bulan/i);
+  assert.ok(res.actions.some(a => a.id === 'open_screening'));
+});
+
+test('authenticated parent mentioning child name without "anak saya" gets growth/age facts', async () => {
+  const res = await ask('Berapa usia Aisyah?', undefined, parentCtx, 'child-michael');
+  assert.ok(res.mode === 'facts' || res.mode === 'rag');
+  assert.match(res.answer, /Aisyah Putri/);
+  assert.match(res.answer, /12 bulan/);
+  assert.match(res.answer, /9\.2 kg/);
+});
+
+test('foreign activeProfileId is ignored and foreign child data is never leaked', async () => {
+  const res = await ask('Siapa saja anak saya yang terdaftar?', undefined, parentCtx, 'child-foreign');
+  assert.match(res.answer, /Michael William/);
+  assert.match(res.answer, /Aisyah Putri/);
+  assert.doesNotMatch(res.answer, /Anak Orang Lain/);
+});
+
+test('parent with zero child profiles gets onboarding guidance', async () => {
+  const emptyCtx: UserRequestContext = {
+    uid: 'parent-empty',
+    now: new Date('2026-12-01T02:00:00.000Z'),
+    loadUserData: async () => ({
+      user: { uid: 'parent-empty', name: 'Budi', role: 'orang_tua' },
+      profiles: [],
+      results: [],
+    }),
+  };
+  const res = await ask('Kapan jadwal skrining anak saya?', undefined, emptyCtx);
+  assert.match(res.answer, /Belum ada profil anak/i);
+  assert.ok(res.actions.some(a => a.id === 'open_onboarding'));
+});
+
+test('computeScreeningSchedule detects overdue schedules and decodes Firestore REST documents', () => {
+  const overdue = computeScreeningSchedule(
+    [{ createdAt: '2026-06-01T00:00:00.000Z' }],
+    new Date('2026-12-01T00:00:00.000Z'),
+  );
+  assert.equal(overdue.kind, 'overdue');
+  assert.match(overdue.statusLabel, /Terlambat/);
+  assert.ok(overdue.upcomingDates.length >= 5);
+
+  const decoded = decodeFirestoreDoc({
+    name: 'projects/p/databases/d/documents/questionnaireResults/doc-123',
+    fields: {
+      userId: { stringValue: 'u1' },
+      totalScore: { integerValue: '9' },
+      createdAt: { timestampValue: '2026-11-08T10:00:00Z' },
+      answers: { mapValue: { fields: { '3_1': { integerValue: '1' } } } },
+    },
+  });
+  assert.equal(decoded.id, 'doc-123');
+  assert.equal(decoded.userId, 'u1');
+  assert.equal(decoded.totalScore, 9);
+  assert.deepEqual(decoded.answers, { '3_1': 1 });
+});
+
+test('parseChatInput accepts valid activeProfileId and rejects malformed activeProfileId', () => {
+  assert.equal(parseChatInput({ message: 'Halo', activeProfileId: 'child_123-abc' })?.activeProfileId, 'child_123-abc');
+  assert.equal(parseChatInput({ message: 'Halo', activeProfileId: '../evil' }), null);
+});

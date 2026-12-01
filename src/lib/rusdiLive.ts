@@ -32,6 +32,7 @@ export interface CommittedLiveTurn {
 
 export interface RusdiLiveCallbacks {
   getCurrentView: () => string;
+  getActiveProfileId?: () => string | null | undefined;
   getRecentHistory: () => { role: 'user' | 'assistant'; content: string }[];
   onStateChange: (state: LiveConnectionState) => void;
   onInputLevel: (level: number) => void;
@@ -387,9 +388,13 @@ export class RusdiLiveSession {
     const abort = new AbortController();
     this.connectAbort = abort;
 
+    const activeProfileId = this.callbacks.getActiveProfileId?.();
     const body: Record<string, string> = {
       currentView: this.callbacks.getCurrentView(),
     };
+    if (activeProfileId) {
+      body.activeProfileId = activeProfileId;
+    }
     if (resumptionHandle) {
       body.resumptionHandle = resumptionHandle;
     }
@@ -667,6 +672,7 @@ export class RusdiLiveSession {
       this.activeToolControllers.set(id, controller);
 
       try {
+        const activeProfileId = this.callbacks.getActiveProfileId?.();
         const res = await authorizedFetch('/api/rusdi/live/tool', {
           method: 'POST',
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
@@ -675,6 +681,7 @@ export class RusdiLiveSession {
             name,
             args: call.args ?? {},
             currentView: this.callbacks.getCurrentView(),
+            ...(activeProfileId ? { activeProfileId } : {}),
             history: this.callbacks.getRecentHistory(),
           }),
         });

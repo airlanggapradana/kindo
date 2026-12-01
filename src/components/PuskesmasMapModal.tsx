@@ -6,7 +6,7 @@ import { X, MapPin, Navigation, Search, Loader2, ExternalLink, LocateFixed } fro
 import { authorizedFetch } from '../lib/api';
 
 type Point = { lat: number; lng: number };
-type Origin = Point & { source: 'device' | 'manual' | 'area'; accuracy?: number; label?: string };
+type Origin = Point & { source: 'device' | 'manual' | 'area' | 'ip'; accuracy?: number; label?: string };
 type Facility = Point & { id: string; name: string; address: string | null; distanceMeters: number; dataSource: 'google_places' };
 const browserKey = import.meta.env.VITE_GOOGLE_MAPS_BROWSER_KEY || '';
 const inputClass = 'min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100 dark:border-slate-600 dark:bg-slate-800 dark:text-white';
@@ -20,7 +20,6 @@ function MapCenter({ point }: { point: Point }) {
 
 export default function PuskesmasMapModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const [origin, setOrigin] = useState<Origin | null>(null);
-  const [coarse, setCoarse] = useState<Origin | null>(null);
   const [locationLoading, setLocationLoading] = useState(false);
   const [locationError, setLocationError] = useState('');
   const [radius, setRadius] = useState(5000);
@@ -38,34 +37,58 @@ export default function PuskesmasMapModal({ isOpen, onClose }: { isOpen: boolean
   closeHandler.current = onClose;
   const locationRequest = useRef(0);
   const searchRequest = useRef(0);
-  const geoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const areaController = useRef<AbortController | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
 
   const locate = useCallback((highAccuracy = false) => {
     const requestId = ++locationRequest.current;
-    if (geoTimer.current) clearTimeout(geoTimer.current);
-    setOrigin(null); setCoarse(null); setLocationError(''); setLocationLoading(true);
-    const fail = (message: string) => {
-      if (requestId !== locationRequest.current) return;
-      locationRequest.current++; if (geoTimer.current) clearTimeout(geoTimer.current);
+    setOrigin(null); setLocationError(''); setLocationLoading(true);
+    const isCurrent = () => requestId === locationRequest.current;
+    const getPosition = (options: PositionOptions) => new Promise<GeolocationPosition>((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, options);
+    });
+    const finish = (point: Origin | null, message = '') => {
+      if (!isCurrent()) return;
+      locationRequest.current++;
       setLocationLoading(false); setLocationError(message);
+      if (point) setOrigin(point);
     };
-    if (!navigator.geolocation) { fail('Perangkat belum menyediakan lokasi. Cari wilayah atau pilih titik pada peta.'); return; }
-    geoTimer.current = setTimeout(() => fail('Lokasi belum ditemukan. Coba deteksi ulang atau pilih wilayah.'), 7500);
-    navigator.geolocation.getCurrentPosition(position => {
-      if (requestId !== locationRequest.current) return;
-      locationRequest.current++; if (geoTimer.current) clearTimeout(geoTimer.current);
-      setLocationLoading(false);
-      const point: Origin = { lat: position.coords.latitude, lng: position.coords.longitude, source: 'device', accuracy: position.coords.accuracy };
-      if (point.accuracy! > 1000) { setCoarse(point); setLocationError('Lokasi perangkat masih terlalu luas. Pilih titik di peta atau konfirmasikan lokasi perkiraan.'); }
-      else setOrigin(point);
-    }, error => fail(error.code === 1 ? 'Izin lokasi belum diberikan. Kamu tetap bisa mencari wilayah atau memilih titik pada peta.' : 'Lokasi perangkat belum tersedia. Coba lagi atau pilih wilayah.'), { enableHighAccuracy: highAccuracy, timeout: 7000, maximumAge: 30000 });
+    const fromIp = async (reason: string) => {
+      try {
+        const response = await authorizedFetch('/api/puskesmas/ip-location', { signal: AbortSignal.timeout(8000) });
+        const data = await response.json();
+        if (!isCurrent()) return;
+        if (!response.ok) throw new Error(data.error);
+        finish({ lat: data.lat, lng: data.lng, source: 'ip', label: data.label },
+          `${reason} Memakai perkiraan lokasi dari jaringan${data.label ? ` (${data.label})` : ''}. Klik peta untuk mengoreksi titik.`);
+      } catch { finish(null, `${reason} Cari wilayah atau pilih titik pada peta.`); }
+    };
+    (async () => {
+      if (!navigator.geolocation) { await fromIp('Perangkat belum menyediakan lokasi.'); return; }
+      let position: GeolocationPosition | null = null; let denied = false;
+      // No client-side race timer: the permission prompt must not count against the lookup.
+      // On failure retry with the opposite accuracy mode, then fall back to network location.
+      try { position = await getPosition({ enableHighAccuracy: highAccuracy, timeout: 15000, maximumAge: 60000 }); }
+      catch (first) {
+        if ((first as GeolocationPositionError).code === 1) denied = true;
+        else {
+          try { position = await getPosition({ enableHighAccuracy: !highAccuracy, timeout: 20000, maximumAge: 0 }); }
+          catch (second) { denied = (second as GeolocationPositionError).code === 1; }
+        }
+      }
+      if (!isCurrent()) return;
+      if (position) {
+        const { latitude, longitude, accuracy } = position.coords;
+        finish({ lat: latitude, lng: longitude, source: 'device', accuracy },
+          accuracy > 1000 ? `Lokasi perangkat kurang akurat (±${Math.round(accuracy)} m). Klik peta untuk mengoreksi titik.` : '');
+      } else if (denied) finish(null, 'Izin lokasi belum diberikan. Aktifkan izin lokasi di pengaturan situs browser, atau cari wilayah/pilih titik pada peta.');
+      else await fromIp('Lokasi perangkat belum tersedia (pastikan layanan lokasi sistem aktif).');
+    })();
   }, []);
 
   const chooseOrigin = (point: Origin) => {
-    locationRequest.current++; if (geoTimer.current) clearTimeout(geoTimer.current);
-    setLocationLoading(false); setLocationError(''); setCoarse(null); setOrigin(point); setRadius(5000); setSelected(null);
+    locationRequest.current++;
+    setLocationLoading(false); setLocationError(''); setOrigin(point); setRadius(5000); setSelected(null);
   };
 
   useEffect(() => {
@@ -87,7 +110,7 @@ export default function PuskesmasMapModal({ isOpen, onClose }: { isOpen: boolean
     };
     document.addEventListener('keydown', keydown);
     return () => {
-      locationRequest.current++; if (geoTimer.current) clearTimeout(geoTimer.current);
+      locationRequest.current++;
       areaController.current?.abort(); document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', keydown); previousFocus?.focus();
     };
@@ -141,8 +164,7 @@ export default function PuskesmasMapModal({ isOpen, onClose }: { isOpen: boolean
           <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 md:max-w-md">
             <button onClick={() => locate(true)} className={buttonClass}><LocateFixed className="h-4 w-4" />{locationLoading ? 'Mencari lokasi…' : 'Deteksi ulang lokasi'}</button>
             {locationError && <p role="status" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{locationError}</p>}
-            {coarse && <button onClick={() => chooseOrigin(coarse)} className="mt-2 min-h-11 text-sm font-semibold text-teal-700 dark:text-teal-300">Gunakan lokasi perkiraan ini (±{Math.round(coarse.accuracy!)} m)</button>}
-            {origin && <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{origin.source === 'area' ? `Dari pusat area: ${origin.label}` : origin.source === 'manual' ? 'Dari titik yang kamu pilih di peta' : `Lokasi perangkat, akurasi ±${Math.round(origin.accuracy || 0)} m`}</p>}
+            {origin && <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{origin.source === 'area' ? `Dari pusat area: ${origin.label}` : origin.source === 'manual' ? 'Dari titik yang kamu pilih di peta' : origin.source === 'ip' ? 'Perkiraan lokasi dari jaringan' : `Lokasi perangkat, akurasi ±${Math.round(origin.accuracy || 0)} m`}</p>}
             {browserKey && <button onClick={() => setShowMap(value => !value)} className="mt-2 min-h-11 text-sm font-semibold text-teal-700 dark:text-teal-300 md:hidden">{showMap ? 'Sembunyikan peta' : 'Pilih titik pada peta'}</button>}
             <form onSubmit={searchArea} className="mt-4 space-y-2">
               <label htmlFor="puskesmas-area" className="text-sm font-semibold">Cari kelurahan atau kecamatan</label>

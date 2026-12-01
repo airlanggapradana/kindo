@@ -3,11 +3,11 @@ export interface KnowledgeDocument { id: string; title: string; keywords: string
 export interface KnowledgeQuestion { number: number; text: string; appText: string; category: string; originalCategory: string; row: number }
 export interface KnowledgeForm { ageMonths: number; file: string; hash: string; sheet: string; questions: KnowledgeQuestion[] }
 export interface KnowledgeSnapshot { version: string; bankHash: string; sourceHash: string; documents: KnowledgeDocument[]; forms: KnowledgeForm[]; textDifferences: { ageMonths: number; number: number }[] }
-export interface ChatInput { message: string; history: { role: 'user' | 'assistant'; content: string }[]; locale: 'id'; currentView?: string }
+export interface ChatInput { message: string; history: { role: 'user' | 'assistant'; content: string }[]; locale: 'id'; currentView?: string; activeProfileId?: string }
 export interface ChatAnswer { requestId: string; answer: string; mode: 'facts' | 'rag' | 'faq' | 'not_found' | 'restricted' | 'unavailable'; sources: { id: string; title: string }[]; actions: { id: ActionId; label: string }[]; knowledgeVersion: string }
 
-export type LiveToolName = 'lookup_rusdi_knowledge' | 'get_kpsp_questionnaire_info';
-export interface LiveTokenInput { currentView?: string; resumptionHandle?: string }
+export type LiveToolName = 'lookup_rusdi_knowledge' | 'get_kpsp_questionnaire_info' | 'get_my_child_screening_data';
+export interface LiveTokenInput { currentView?: string; resumptionHandle?: string; activeProfileId?: string }
 export interface LiveTokenPayload {
   token: string;
   model: string;
@@ -21,6 +21,7 @@ export interface LiveToolInput {
   args: Record<string, unknown>;
   history: { role: 'user' | 'assistant'; content: string }[];
   currentView?: string;
+  activeProfileId?: string;
 }
 export interface LiveToolDocument { id: string; title: string; content: string }
 export interface LiveToolResult extends ChatAnswer {

@@ -38,7 +38,7 @@ export function puskesmasRouter(fetchProvider: typeof fetch = fetch) {
     const { lat, lng, radiusMeters = 5000, originSource = 'manual', accuracyMeters } = req.body ?? {};
     const requestId = randomUUID();
     if (!validCoordinates(lat, lng) || ![5000, 10000, 25000].includes(radiusMeters)
-      || !['device', 'manual', 'area'].includes(originSource)
+      || !['device', 'manual', 'area', 'ip'].includes(originSource)
       || accuracyMeters != null && (typeof accuracyMeters !== 'number' || !Number.isFinite(accuracyMeters) || accuracyMeters < 0)) {
       res.status(400).json({ requestId, error: 'Lokasi atau radius pencarian tidak valid.' }); return;
     }
@@ -70,6 +70,17 @@ export function puskesmasRouter(fetchProvider: typeof fetch = fetch) {
     } catch {
       if (!res.destroyed) res.status(503).json({ ...base, status: 'provider_unavailable', error: 'Pencarian belum berhasil. Coba lagi atau buka Google Maps.', result: { puskesmas: [] } });
     }
+  });
+  // Approximate fallback when the browser cannot provide a device position (e.g. no system location service).
+  router.get('/puskesmas/ip-location', async (req, res) => {
+    const ip = (req.ip || '').replace(/^::ffff:/, '');
+    const isPrivate = !ip || ip === '::1' || /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|f[cd])/i.test(ip);
+    try {
+      const response = await fetchProvider(`https://ipwho.is/${isPrivate ? '' : encodeURIComponent(ip)}?fields=success,latitude,longitude,city,region,country`, { signal: AbortSignal.timeout(6000) });
+      const data = await response.json();
+      if (!response.ok || !data.success || !validCoordinates(data.latitude, data.longitude)) throw new Error('IP location unavailable');
+      res.json({ lat: data.latitude, lng: data.longitude, label: [data.city, data.region].filter(Boolean).join(', ') || data.country || null });
+    } catch { res.status(503).json({ error: 'Perkiraan lokasi dari jaringan belum tersedia.' }); }
   });
   router.get('/puskesmas/areas', async (req, res) => {
     const query = typeof req.query.query === 'string' ? req.query.query.trim() : '';

@@ -10,10 +10,17 @@ import {
   parseLiveToolInput,
 } from './live.ts';
 import { getPool } from './database.ts';
+import {
+  formatUserScreeningSource,
+  loadUserScreeningContext,
+  type RawUserScreeningData,
+  type UserRequestContext,
+} from './user-data.ts';
 import type { LiveTokenInput, LiveTokenPayload } from './types.ts';
 
 export interface RusdiRouterDeps {
   createLiveToken?: (input: LiveTokenInput) => Promise<LiveTokenPayload>;
+  loadUserData?: (uid: string, bearerToken?: string) => Promise<RawUserScreeningData>;
 }
 
 export function rusdiRouter(deps: RusdiRouterDeps = {}) {
@@ -21,6 +28,21 @@ export function rusdiRouter(deps: RusdiRouterDeps = {}) {
   const issued = new Map<string, { uid: string; version: string; time: number }>();
   const enabled = () => isRusdiRuntimeEnabled();
   const createToken = deps.createLiveToken ?? ((input: LiveTokenInput) => createLiveEphemeralToken(input));
+
+  const buildUserContext = (
+    req: { headers: { authorization?: string } },
+    uid: string | undefined,
+    activeProfileId?: string,
+  ): UserRequestContext | undefined => {
+    if (!uid) return undefined;
+    const bearerToken = req.headers.authorization?.match(/^Bearer ([^\s]+)$/)?.[1];
+    return {
+      uid,
+      bearerToken,
+      activeProfileId,
+      loadUserData: deps.loadUserData,
+    };
+  };
 
   const rememberIssued = (requestId: string, uid: string, version: string) => {
     if (issued.size >= 10000) {
@@ -48,7 +70,8 @@ export function rusdiRouter(deps: RusdiRouterDeps = {}) {
     if (!input) { res.status(400).json({ error: 'Pesan atau konteks percakapan tidak valid.' }); return; }
     const start = performance.now();
     try {
-      const answer = await respond(input);
+      const userContext = buildUserContext(req, res.locals.uid, input.activeProfileId);
+      const answer = await respond(input, userContext);
       rememberIssued(answer.requestId, res.locals.uid, answer.knowledgeVersion);
       console.info(JSON.stringify({ tag: 'RUSDI', requestId: answer.requestId, mode: answer.mode, version: answer.knowledgeVersion, durationMs: Math.round(performance.now() - start) }));
       res.status(answer.mode === 'unavailable' ? 503 : 200).json(answer);
@@ -76,7 +99,8 @@ export function rusdiRouter(deps: RusdiRouterDeps = {}) {
     if (!input) { res.status(400).json({ error: 'Permintaan pengetahuan live tidak valid.' }); return; }
     const start = performance.now();
     try {
-      const result = await executeLiveTool(input);
+      const userContext = buildUserContext(req, res.locals.uid, input.activeProfileId);
+      const result = await executeLiveTool(input, userContext);
       if (result.requestId && result.requestId !== 'invalid-query') {
         rememberIssued(result.requestId, res.locals.uid, result.knowledgeVersion);
       }
@@ -95,8 +119,20 @@ export function rusdiRouter(deps: RusdiRouterDeps = {}) {
       res.json({ ...stats, forms: age == null ? stats.forms : stats.forms.filter(form => form.ageMonths === Number(age)) });
     } catch { res.status(503).json({ error: 'Data formulir sedang diperbarui.' }); }
   });
-  router.get('/sources/:id', (req, res) => {
-    const source = publicSource(String(req.params.id));
+  router.get('/sources/:id', async (req, res) => {
+    const id = String(req.params.id);
+    if (id === 'USER_SCREENING') {
+      const userContext = buildUserContext(req, res.locals.uid);
+      if (!userContext) { res.status(401).json({ error: 'Autentikasi diperlukan.' }); return; }
+      try {
+        const data = await loadUserScreeningContext(userContext);
+        res.json({ ...formatUserScreeningSource(data), version: snapshot.version });
+      } catch {
+        res.status(503).json({ error: 'Ringkasan data skrining belum dapat dibuka.' });
+      }
+      return;
+    }
+    const source = publicSource(id);
     if (!source) { res.status(404).json({ error: 'Sumber tidak ditemukan.' }); return; }
     res.json(source);
   });

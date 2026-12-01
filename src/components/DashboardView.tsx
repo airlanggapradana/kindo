@@ -15,6 +15,7 @@ import { id as idLocale, enUS } from 'date-fns/locale';
 import { cn, formatIndonesianName, formatAgeCategory } from '../lib/utils';
 import PuskesmasMapModal from './DeferredPuskesmasMapModal';
 import StatusBadge from './domain/StatusBadge';
+import ScreeningTimeline from './ScreeningTimeline';
 import { useLanguage } from '../contexts/LanguageContext';
 
 // Standard WHO Median estimates based on month and gender
@@ -613,6 +614,9 @@ export default function DashboardView({
            </div>
         </div>
       </div>
+
+      {/* Screening timeline: history + upcoming schedule */}
+      {!loadingHistory && (<ScreeningTimeline history={history} language={language} onViewDetail={onViewHistoryDetail} onStart={handleStartClicked} />)}
 
       {/* Row 2: Growth Chart (AreaChart + Median WHO Dashed Line #64748B) & History */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

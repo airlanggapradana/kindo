@@ -1283,7 +1283,7 @@ export default function App() {
       </main>
 
       <Suspense fallback={null}>
-        <RusdiDock key={user.uid} currentView={view} onAction={(action: RusdiAction) => {
+        <RusdiDock key={user.uid} currentView={view} activeProfileId={activeProfileId} onAction={(action: RusdiAction) => {
           if (action === 'open_puskesmas') { setRusdiMapOpen(true); return; }
           if (view === 'QUESTIONNAIRE' && Object.keys(answers).length && !window.confirm('Jawaban skrining yang belum disimpan akan ditinggalkan. Lanjutkan?')) return;
           if (action === 'open_consultation') setView(userProfile?.role === 'nakes' ? 'NAKES_CHAT' : 'PARENT_CHAT_LIST');

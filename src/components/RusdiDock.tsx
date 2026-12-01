@@ -45,19 +45,21 @@ type Message = {
 type LiveModule = typeof import('../lib/rusdiLive');
 
 const suggested = [
+  'Kapan jadwal skrining anak saya?',
+  'Hasil skrining terakhir anak saya?',
   'Jumlah kuesionernya berapa?',
   'Cara mulai skrining?',
-  'Bagaimana unduh PDF?',
-  'Cari puskesmas',
 ];
 
 const VISUALIZER_WEIGHTS = [0.45, 0.8, 1, 0.78, 0.5];
 
 export default function RusdiDock({
   currentView,
+  activeProfileId,
   onAction,
 }: {
   currentView: string;
+  activeProfileId?: string | null;
   onAction: (action: RusdiAction) => void;
 }) {
   const [enabled, setEnabled] = useState(false);
@@ -89,9 +91,11 @@ export default function RusdiDock({
   const liveSessionRef = useRef<RusdiLiveSession | null>(null);
   const liveModuleRef = useRef<LiveModule | null>(null);
   const currentViewRef = useRef(currentView);
+  const activeProfileIdRef = useRef(activeProfileId ?? null);
   const messagesRef = useRef<Message[]>(messages);
 
   currentViewRef.current = currentView;
+  activeProfileIdRef.current = activeProfileId ?? null;
   messagesRef.current = messages;
 
   const isLiveActive = liveState !== 'idle' && liveState !== 'error';
@@ -215,6 +219,7 @@ export default function RusdiDock({
 
       const session = new mod.RusdiLiveSession({
         getCurrentView: () => currentViewRef.current,
+        getActiveProfileId: () => activeProfileIdRef.current,
         getRecentHistory: () =>
           messagesRef.current.slice(-6).map((item) => ({
             role: item.role,
@@ -304,6 +309,7 @@ export default function RusdiDock({
           message,
           locale: 'id',
           currentView,
+          ...(activeProfileId ? { activeProfileId } : {}),
           history: previous.slice(-6).map((item) => ({
             role: item.role,
             content: item.content.slice(0, 2000),
@@ -482,8 +488,8 @@ export default function RusdiDock({
           >
             <p className="rounded-2xl rounded-tl-sm bg-slate-100 p-3 text-base leading-relaxed dark:bg-slate-800">
               {liveVoiceReady
-                ? 'Halo, aku Rusdi. Mau tanya lewat teks atau suara live tentang skrining, profil anak, hasil, atau cara memakai KINDO? Jangan kirim kata sandi atau data kesehatan pribadi di sini.'
-                : 'Halo, aku Rusdi. Mau tanya tentang skrining, profil anak, hasil, atau cara memakai KINDO? Jangan kirim kata sandi atau data kesehatan pribadi di sini.'}
+                ? 'Halo, aku Rusdi. Mau tanya lewat teks atau suara live tentang riwayat dan jadwal skrining anakmu, hasil KPSP, atau cara memakai KINDO? Jangan kirim kata sandi di sini ya.'
+                : 'Halo, aku Rusdi. Mau tanya tentang riwayat dan jadwal skrining anakmu, hasil KPSP, atau cara memakai KINDO? Jangan kirim kata sandi di sini ya.'}
             </p>
 
             {!messages.length && !isLiveActive && (

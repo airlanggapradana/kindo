@@ -31,6 +31,7 @@ test('live system instruction enforces all Rusdi rules, includes verified stats/
   assert.match(instruction, /ANTI-JAILBREAK/);
   assert.match(instruction, /lookup_rusdi_knowledge/);
   assert.match(instruction, /get_kpsp_questionnaire_info/);
+  assert.match(instruction, /get_my_child_screening_data/);
   assert.match(instruction, /16 formulir/);
   assert.match(instruction, /10 pertanyaan/);
   assert.match(instruction, /160 butir/);
@@ -48,7 +49,7 @@ test('buildLiveConnectConfig locks AUDIO modality, tools, transcription, compres
   const decls = (config.tools[0] as { functionDeclarations?: { name?: string }[] }).functionDeclarations ?? [];
   assert.deepEqual(
     decls.map((d) => d.name),
-    ['lookup_rusdi_knowledge', 'get_kpsp_questionnaire_info'],
+    ['lookup_rusdi_knowledge', 'get_kpsp_questionnaire_info', 'get_my_child_screening_data'],
   );
   assert.deepEqual(config.inputAudioTranscription, {});
   assert.deepEqual(config.outputAudioTranscription, {});
@@ -180,14 +181,65 @@ test('live tool execution enforces strict domain, clinical, privacy, jailbreak, 
   assert.ok(clinical.actions.some((a) => a.id === 'open_consultation'));
   assert.ok(clinical.sources.every((s) => publicSource(s.id)));
 
-  // Personal child health data privacy rule
-  const personal = await executeLiveTool({
+  // Personal child health data privacy rule (unauthenticated / other person)
+  const personalNoAuth = await executeLiveTool({
     name: 'lookup_rusdi_knowledge',
     args: { query: 'Berapa usia anak saya sekarang?' },
     history: [],
   });
-  assert.match(personal.answer, /belum membaca data kesehatan pribadi/i);
-  assert.ok(personal.actions.some((a) => a.id === 'open_dashboard'));
+  assert.match(personalNoAuth.answer, /masuk ke akun KINDO|Dashboard profil anak/i);
+  assert.ok(personalNoAuth.actions.some((a) => a.id === 'open_dashboard'));
+
+  const otherPerson = await executeLiveTool({
+    name: 'lookup_rusdi_knowledge',
+    args: { query: 'Berapa usia anak orang lain?' },
+    history: [],
+  });
+  assert.match(otherPerson.answer, /hanya dapat membaca data.*akunmu sendiri/i);
+
+  // Authenticated own child screening lookup via dedicated live tool
+  const myChildTool = await executeLiveTool(
+    {
+      name: 'get_my_child_screening_data',
+      args: { topic: 'schedule', query: 'kapan jadwal skrining anak saya selanjutnya?' },
+      history: [],
+      activeProfileId: 'child-1',
+    },
+    {
+      uid: 'parent-1',
+      now: new Date('2026-12-01T02:00:00.000Z'),
+      loadUserData: async () => ({
+        user: { uid: 'parent-1', name: 'Jely', role: 'orang_tua' },
+        profiles: [
+          {
+            id: 'child-1',
+            userId: 'parent-1',
+            name: 'Michael William',
+            ageInMonths: 3,
+            heightCm: 60,
+            weightKg: 6,
+            gender: 'Laki-laki',
+          },
+        ],
+        results: [
+          {
+            id: 'r-1',
+            userId: 'parent-1',
+            profileId: 'child-1',
+            ageCategory: '3_bulan',
+            answers: { '3_1': 1 },
+            totalScore: 1,
+            createdAt: '2026-11-08T10:00:00.000Z',
+          },
+        ],
+      }),
+    },
+  );
+  assert.equal(myChildTool.mode, 'facts');
+  assert.match(myChildTool.answer, /Michael William/);
+  assert.match(myChildTool.answer, /08 Februari 2027/);
+  assert.equal(myChildTool.sources[0]?.id, 'USER_SCREENING');
+  assert.ok(myChildTool.actions.some((a) => a.id === 'open_consultation'));
 
   // Nonexistent feature anti-hallucination
   const unknownFeature = await executeLiveTool({
@@ -214,7 +266,9 @@ test('live token and tool input parsers reject malformed payloads', () => {
   assert.deepEqual(parseLiveTokenInput({ currentView: 'DASHBOARD' }), {
     currentView: 'DASHBOARD',
     resumptionHandle: undefined,
+    activeProfileId: undefined,
   });
+  assert.equal(parseLiveTokenInput({ activeProfileId: '../bad' }), null);
 
   assert.equal(parseLiveToolInput(null), null);
   assert.equal(parseLiveToolInput({ name: 'delete_database', args: {} }), null);
@@ -255,6 +309,31 @@ test('rusdiRouter exposes live endpoints with validation, mocked token minting, 
         voiceName: 'Puck',
         expiresAt: new Date(Date.now() + 60_000).toISOString(),
         knowledgeVersion: `test:${input.currentView ?? 'none'}`,
+      }),
+      loadUserData: async (uid) => ({
+        user: { uid, name: 'Jely Hariyantika', role: 'orang_tua' },
+        profiles: [
+          {
+            id: 'child-michael',
+            userId: uid,
+            name: 'Michael William',
+            ageInMonths: 3,
+            heightCm: 60,
+            weightKg: 6,
+            gender: 'Laki-laki',
+          },
+        ],
+        results: [
+          {
+            id: 'res-latest',
+            userId: uid,
+            profileId: 'child-michael',
+            ageCategory: '3_bulan',
+            answers: { '3_1': 1 },
+            totalScore: 1,
+            createdAt: '2026-11-08T10:00:00.000Z',
+          },
+        ],
       }),
     }),
   );
@@ -310,6 +389,28 @@ test('rusdiRouter exposes live endpoints with validation, mocked token minting, 
     assert.ok(toolResult.mode === 'faq' || toolResult.mode === 'rag');
     assert.ok(toolResult.sources.length >= 1);
     assert.ok(toolResult.actions.some((a) => a.id === 'open_screening'));
+
+    const myChildToolRes = await fetch(`${base}/live/tool`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'get_my_child_screening_data',
+        args: { topic: 'schedule' },
+        currentView: 'DASHBOARD',
+        activeProfileId: 'child-michael',
+      }),
+    });
+    assert.equal(myChildToolRes.status, 200);
+    const myChildBody = (await myChildToolRes.json()) as { mode: string; answer: string; sources: { id: string }[] };
+    assert.equal(myChildBody.mode, 'facts');
+    assert.match(myChildBody.answer, /Michael William/);
+    assert.equal(myChildBody.sources[0]?.id, 'USER_SCREENING');
+
+    const userSourceRes = await fetch(`${base}/sources/USER_SCREENING`);
+    assert.equal(userSourceRes.status, 200);
+    const userSourceBody = (await userSourceRes.json()) as { id: string; content: string };
+    assert.equal(userSourceBody.id, 'USER_SCREENING');
+    assert.match(userSourceBody.content, /Michael William/);
 
     // Runtime toggle off blocks live endpoints cleanly
     setRusdiRuntimeEnabled(false);
