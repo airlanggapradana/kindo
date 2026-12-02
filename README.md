@@ -14,18 +14,20 @@
     <a href="#-arsitektur-sistem">Arsitektur</a> •
     <a href="#-peran-pengguna-rbac">Peran Pengguna</a> •
     <a href="#-tech-stack">Tech Stack</a> •
-    <a href="#-panduan-instalasi">Instalasi</a> •
-    <a href="#-tim-pengembang">Tim Pengembang</a>
+    <a href="#-panduan-instalasi--menjalankan-proyek">Instalasi</a> •
+    <a href="#-pengujian--deployment">Pengujian & Deploy</a> •
+    <a href="#-tim-pengembang-contributors">Tim Pengembang</a>
   </p>
 
   <p align="center">
     <img src="https://img.shields.io/badge/React-19.3-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19" />
     <img src="https://img.shields.io/badge/TypeScript-7.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
-    <img src="https://img.shields.io/badge/Vite-8.4-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite" />
+    <img src="https://img.shields.io/badge/Vite-8.3-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite 8" />
     <img src="https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS v4" />
-    <img src="https://img.shields.io/badge/Google_Gemini-API-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Gemini API" />
+    <img src="https://img.shields.io/badge/Google_Gemini-AI_%26_Live-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Gemini AI & Live" />
     <img src="https://img.shields.io/badge/Firebase-v13-FFCA28?style=for-the-badge&logo=firebase&logoColor=black" alt="Firebase" />
-    <img src="https://img.shields.io/badge/Express.js-Backend-000000?style=for-the-badge&logo=express&logoColor=white" alt="Express.js" />
+    <img src="https://img.shields.io/badge/PostgreSQL-pgvector-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL pgvector" />
+    <img src="https://img.shields.io/badge/Express.js-v5-000000?style=for-the-badge&logo=express&logoColor=white" alt="Express.js v5" />
     <img src="https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge" alt="License MIT" />
   </p>
 
@@ -35,15 +37,15 @@
 
 ## 📖 Tentang Aplikasi
 
-**KINDO** adalah aplikasi kesehatan digital inovatif yang dikembangkan oleh mahasiswa **Universitas Muhammadiyah Surakarta (UMS)** untuk mentransformasi pemantauan kesehatan balita di Indonesia.
+**KINDO** (dikembangkan pada repositori **GrowthSync**) adalah aplikasi kesehatan digital berbasis web yang dirancang oleh mahasiswa **Universitas Muhammadiyah Surakarta (UMS)** untuk mentransformasi pemantauan tumbuh kembang balita di Indonesia.
 
-Melalui digitalisasi **Buku KIA (Kesehatan Ibu dan Anak)** dan instrumen resmi **KPSP (Kuesioner Pra Skrining Perkembangan) Kementerian Kesehatan RI**, platform ini memampukan orang tua mendeteksi secara mandiri potensi keterlambatan perkembangan anak sejak dini (usia 3 hingga 72 bulan), mengamati pertumbuhan antropometri terhadap standar **WHO**, berkonsultasi secara interaktif dengan **Tenaga Kesehatan (Nakes)** terverifikasi, dan menemukan fasilitas **Puskesmas** terdekat secara terintegrasi.
+Melalui digitalisasi **Buku KIA (Kesehatan Ibu dan Anak)** dan instrumen resmi **KPSP (Kuesioner Pra Skrining Perkembangan) Kementerian Kesehatan RI**, platform ini memampukan orang tua mendeteksi potensi keterlambatan perkembangan anak secara mandiri (usia 3 hingga 72 bulan), memantau grafik pertumbuhan antropometri terhadap acuan median **WHO**, bertanya langsung ke asisten AI **Rusdi** (mode teks dan suara _real-time_), berkonsultasi dengan **Tenaga Kesehatan (Nakes)** terverifikasi, serta mencari fasilitas **Puskesmas** terdekat secara terintegrasi.
 
 ### 🎯 Masalah yang Diselesaikan
 
-- **Buku KIA Manual yang Rumit**: Orang tua sering kesulitan menginterpretasi panduan manual dan melewatkan _golden age_ deteksi dini stunting atau autisme/keterlambatan gerak.
-- **Keterbatasan Frekuensi Posyandu**: Kunjungan ke Posyandu yang hanya sebulan sekali seringkali membutuhkan suplemen pemantauan mandiri di rumah.
-- **Ketiadaan Rujukan Terarah**: Skrining mandiri seringkali tidak diikuti panduan stimulasi yang teruji secara medis atau saluran komunikasi ke tenaga kesehatan profesional.
+- **Buku KIA Manual yang Sulit Dipantau**: Orang tua kerap kesulitan membaca panduan manual dan melewatkan _golden age_ deteksi dini keterlambatan perkembangan atau risiko stunting.
+- **Keterbatasan Frekuensi Posyandu**: Kunjungan bulanan ke Posyandu membutuhkan pemantauan mandiri yang terstruktur di rumah setiap 3 bulan lengkap dengan pengingat jadwal.
+- **Ketiadaan Tindak Lanjut Terarah**: Skrining mandiri perlu diikuti saran stimulasi yang terkurasi, riwayat perkembangan terdokumentasi, serta akses komunikasi langsung ke tenaga kesehatan terverifikasi.
 
 ---
 
@@ -52,55 +54,73 @@ Melalui digitalisasi **Buku KIA (Kesehatan Ibu dan Anak)** dan instrumen resmi *
 <table>
   <tr>
     <td width="50%">
-      <h3>📋 Skrining KPSP Terstandar Kemenkes RI</h3>
+      <h3>📋 Skrining KPSP & Timeline 12 Bulan</h3>
       <ul>
-        <li><b>16 Kelompok Usia</b>: Mencakup skrining dari usia 3, 6, 9, 12, 15, 18, 21, 24, 30, 36, 42, 48, 54, 60, 66, hingga 72 bulan.</li>
+        <li><b>16 Kelompok Usia</b>: Mencakup usia 3, 6, 9, 12, 15, 18, 21, 24, 30, 36, 42, 48, 54, 60, 66, hingga 72 bulan (10 soal per formulir, total 160 butir).</li>
         <li><b>4 Domain Perkembangan</b>: Gerak Kasar, Gerak Halus, Bicara & Bahasa, serta Sosialisasi & Kemandirian.</li>
-        <li><b>Panduan Visual & Alat</b>: Dilengkapi daftar peralatan yang perlu disiapkan (misal: benang wol merah, kubus kayu) dan gambar ilustrasi pertanyaan.</li>
+        <li><b>Panduan Visual, Alat Peraga & Timeline</b>: Daftar alat persiapan skrining, ilustrasi soal, serta rencana jadwal skrining 12 bulan ke depan (interval 3 bulan) beserta pengingat keterlambatan.</li>
       </ul>
     </td>
     <td width="50%">
       <h3>🤖 Analisis Cerdas Google Gemini AI</h3>
       <ul>
-        <li><b>Model Gemini yang dikonfigurasi server</b>: Menghasilkan interpretasi hasil skrining (Sesuai, Meragukan, atau Penyimpangan) dengan bahasa suportif dan ramah orang tua.</li>
-        <li><b>Grounded Clinical Interventions</b>: Didasarkan langsung pada kurikulum intervensi medis Kemenkes RI.</li>
-        <li><b>Dual-Layer Resilience Fallback</b>: Otomatis beralih ke <i>Rule-Based Clinical Engine</i> lokal saat kuota API atau koneksi eksternal terganggu (Zero Downtime).</li>
+        <li><b>Interpretasi Klinis Dwibahasa</b>: Menghasilkan ringkasan dan saran stimulasi hasil skrining (<i>Sesuai</i>, <i>Meragukan</i>, atau <i>Penyimpangan</i>) dalam Bahasa Indonesia & Inggris.</li>
+        <li><b>Grounded Clinical Interventions</b>: Berpedoman pada dokumen rujukan intervensi Kemenkes RI yang diikat di sisi server.</li>
+        <li><b>Dual-Layer Resilience Fallback</b>: Otomatis beralih ke <i>Rule-Based Clinical Engine</i> lokal saat API Key belum diatur atau kuota API terganggu.</li>
       </ul>
     </td>
   </tr>
   <tr>
+    <td width="50%">
+      <h3>🎙️ Asisten AI Rusdi (Teks & Suara Live)</h3>
+      <ul>
+        <li><b>Tanya Rusdi (Teks & RAG)</b>: Menjawab panduan fitur KINDO, statistik & alat peraga KPSP deterministik, serta membaca profil & hasil skrining anak milik akun yang login.</li>
+        <li><b>Suara Real-Time (Gemini Live API)</b>: Percakapan suara dua arah berlatensi rendah dengan <i>ephemeral auth token</i> sisi server dan tool terverifikasi (<code>/api/rusdi/live/*</code>).</li>
+        <li><b>Anti-Halusinasi & Batasan Medis</b>: Didukung snapshot lokal + pencarian vektor <b>PostgreSQL pgvector</b> (768 dimensi), menolak topik di luar KINDO, dan mengarahkan diagnosis/kondisi darurat ke Nakes atau layanan 119.</li>
+      </ul>
+    </td>
     <td width="50%">
       <h3>📈 Kurva Pertumbuhan Antropometri WHO</h3>
       <ul>
         <li>Visualisasi interaktif grafik <b>Berat Badan (BB)</b>, <b>Tinggi Badan (TB)</b>, dan <b>Lingkar Kepala (LK)</b> menggunakan Recharts.</li>
-        <li>Komparasi trajektori pertumbuhan riil terhadap standar persentil median WHO.</li>
-        <li>Manajemen multi-profil anak dalam satu akun orang tua.</li>
-      </ul>
-    </td>
-    <td width="50%">
-      <h3>💬 Telekonsultasi Real-time Nakes & Ortu</h3>
-      <ul>
-        <li>Komunikasi <i>real-time messaging</i> berbasis Firebase Firestore dengan indikator status baca (*read receipt*) dan penghitung pesan belum dibaca.</li>
-        <li>Pengelompokan nakes (Dokter Spesialis Anak, Bidan Desa, Ahli Gizi, Kader Posyandu).</li>
-        <li>Sistem penugasan & klaim pasien terpadu oleh Nakes resmi.</li>
+        <li>Komparasi catatan pertumbuhan anak terhadap estimasi standar median WHO sesuai usia dan jenis kelamin.</li>
+        <li>Manajemen multi-profil anak dalam satu akun orang tua serta ekspor riwayat ke format <b>CSV</b>.</li>
       </ul>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <h3>🗺️ Puskesmas Finder & Geonavigasi</h3>
+      <h3>💬 Telekonsultasi Real-time Nakes & Ortu</h3>
       <ul>
-        <li>Pencarian berdasarkan lokasi perangkat, pilihan pin, atau wilayah menggunakan Google Places API (New).</li>
-        <li>Radius 5, 10, atau 25 km dengan jarak garis lurus; navigasi jalan dibuka melalui Google Maps.</li>
-        <li>Hasil fasilitas memakai ID dan koordinat bersumber; kegagalan layanan tidak menghasilkan fasilitas buatan.</li>
+        <li>Pesan <i>real-time</i> berbasis Cloud Firestore dengan status baca (<i>read receipt</i>), penghitung pesan belum dibaca, dan pelacakan status aktif (<i>presence heartbeat</i>).</li>
+        <li>Pengelompokan Nakes (Dokter, Bidan, Ahli Gizi, Kader Posyandu) dengan validasi pasangan perawatan (<i>care pair</i>) di aturan Firestore.</li>
+        <li>Alur klaim pasien baru maupun penugasan ulang oleh Admin secara terpadu.</li>
       </ul>
     </td>
     <td width="50%">
-      <h3>📄 Laporan Medis PDF Siap Cetak</h3>
+      <h3>🗺️ Puskesmas Finder & Geonavigasi</h3>
       <ul>
-        <li>Ekspor resume hasil skrining dan grafik antropometri ke dokumen format PDF berstandar klinis dalam satu klik via <code>jspdf</code>.</li>
-        <li>Dukungan dwibahasa (Bahasa Indonesia & Bahasa Inggris) via <code>i18next</code>.</li>
-        <li>Tema Gelap (*Dark Mode*) dan Terang (*Light Mode*) yang nyaman di mata.</li>
+        <li>Pencarian berdasarkan lokasi perangkat (dengan perkiraan lokasi IP sebagai fallback), pilihan pin peta, atau pencarian wilayah via Google Geocoding API.</li>
+        <li>Integrasi <b>Google Places API (New)</b> dengan radius 5, 10, atau 25 km (jarak garis lurus) dan penyaringan fasilitas tutup permanen/duplikat.</li>
+        <li>Navigasi rute jalan dibuka langsung ke Google Maps; tanpa pembuatan daftar fasilitas fiktif saat layanan gagal.</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <h3>📚 Edukasi, Panduan & Pusat Bantuan</h3>
+      <ul>
+        <li><b>Edukasi Tumbuh Kembang</b>: Konten stimulasi terkurasi sesuai kategori hasil skrining (dapat diperbarui oleh Admin).</li>
+        <li><b>Buku Panduan Publik (<code>/panduan</code>)</b>: Dokumentasi dwibahasa dengan pencarian, filter audiens, dan tautan bab.</li>
+        <li><b>Pusat Bantuan & UU PDP</b>: Pengajuan tiket bantuan teknis serta permintaan ekspor, koreksi, atau penghapusan data pribadi.</li>
+      </ul>
+    </td>
+    <td width="50%">
+      <h3>📄 Laporan PDF/CSV, i18n & Tema</h3>
+      <ul>
+        <li>Ekspor resume hasil skrining beserta analisis ke PDF siap cetak via <code>jspdf</code> dan <code>html-to-image</code>, serta ekspor laporan Admin (CSV & PDF).</li>
+        <li>Dukungan dwibahasa (Bahasa Indonesia & Bahasa Inggris) via <code>i18next</code> & <code>LanguageContext</code>.</li>
+        <li>Mode Gelap (<i>Dark Mode</i>) dan Mode Terang (<i>Light Mode</i>) responsif di desktop maupun perangkat mobile.</li>
       </ul>
     </td>
   </tr>
@@ -110,38 +130,49 @@ Melalui digitalisasi **Buku KIA (Kesehatan Ibu dan Anak)** dan instrumen resmi *
 
 ## 🏛️ Arsitektur Sistem
 
-Aplikasi dibangun di atas pondasi **Backend-for-Frontend (BFF)** dengan sinkronisasi basis data waktu-nyata (_real-time BaaS_):
+Aplikasi berjalan di atas arsitektur **Backend-for-Frontend (BFF)** menggunakan Express.js v5 yang melayani bundle SPA React (atau middleware Vite HMR saat development), terintegrasi dengan layanan real-time Firebase dan database vektor PostgreSQL (`pgvector`):
 
 ```mermaid
 flowchart TD
     subgraph Client ["Client (Frontend SPA)"]
-        SPA["React 19 + TypeScript\nVite Bundler + Tailwind CSS v4"]
-        ThreeCanvas["Three.js 3D Background\n(@react-three/fiber)"]
-        Charts["Recharts WHO Growth Curve"]
+        SPA["React 19 + TypeScript\nVite 8 + Tailwind CSS v4 + Motion"]
+        Charts["Recharts WHO Growth Curve\n& Screening Timeline"]
         MapEngine["Google Maps Platform\n(@vis.gl/react-google-maps)"]
-        PDF["jspdf + html-to-image"]
+        RusdiUI["RusdiDock\n(Teks & Gemini Live WebSocket)"]
+        Export["jspdf + html-to-image + CSV"]
     end
 
-    subgraph BFF ["Backend for Frontend (Express.js)"]
-        Router["Express API Router"]
-        AIEngine["Gemini AI Service\n(@google/genai)"]
-        LocalEngine["Local Rule-Based Fallback Engine"]
+    subgraph BFF ["Backend for Frontend (Express.js v5)"]
+        Router["API & Static / Vite Router"]
+        AIEngine["Gemini Analysis & Translation\n(@google/genai) + Local Fallback"]
+        RusdiSvc["Rusdi Knowledge, Stats\n& Live Token/Tool Service"]
+        PuskesmasAPI["Puskesmas, Geocoding\n& IP Location Router"]
+        AdminAPI["Admin API Router\n(Health, Rusdi Stats, Firebase Admin SDK)"]
         WilayahProxy["Wilayah.id REST Proxy"]
     end
 
-    subgraph Cloud ["Cloud & External Services"]
-        GeminiAPI["Google Gemini API"]
-        MapsAPI["Google Maps & Routes API"]
-        FirebaseAuth["Firebase Authentication"]
-        FirestoreDB["Cloud Firestore (Real-time NoSQL)"]
+    subgraph DataCloud ["Cloud Services & Databases"]
+        GeminiAPI["Google Gemini API\n(Generate, Embed, Live API)"]
+        MapsAPI["Google Places (New)\n& Geocoding API"]
+        FirebaseAuth["Firebase Auth & Admin SDK"]
+        FirestoreDB["Cloud Firestore\n(Real-time NoSQL + Rules)"]
+        PgVector["PostgreSQL + pgvector\n(Knowledge Releases & Feedback)"]
     end
 
-    SPA <-->|REST API JSON| Router
+    SPA <-->|REST JSON + Bearer Token| Router
+    RusdiUI <-->|Ephemeral Token & Tool Calls| RusdiSvc
+    RusdiUI <-->|Audio WebSocket| GeminiAPI
     Router --> AIEngine
-    AIEngine --> GeminiAPI
-    AIEngine -.->|Failover| LocalEngine
+    Router --> PuskesmasAPI
+    Router --> AdminAPI
     Router --> WilayahProxy
-    SPA <-->|Real-time WebSockets & Auth| FirebaseAuth & FirestoreDB
+    AIEngine --> GeminiAPI
+    RusdiSvc --> GeminiAPI
+    RusdiSvc --> PgVector
+    PuskesmasAPI --> MapsAPI
+    AdminAPI --> FirebaseAuth
+    AdminAPI --> PgVector
+    SPA <-->|WebSockets & Auth| FirebaseAuth & FirestoreDB
     MapEngine <--> MapsAPI
 ```
 
@@ -149,94 +180,131 @@ flowchart TD
 
 ## 👥 Peran Pengguna (RBAC)
 
-Aplikasi memiliki 3 hak akses dengan alur kerja spesifik:
+Aplikasi membagi hak akses ke dalam 3 peran utama yang dijaga melalui `firestore.rules` dan middleware otorisasi server:
 
 ```mermaid
 flowchart LR
-    A[Pengguna] -->|Role Selection| B{Peran Akun}
+    A[Pengguna] -->|Registrasi / Login| B{Peran Akun}
 
     B -->|orang_tua| C[Orang Tua]
-    C --> C1[Onboarding Data Anak]
-    C --> C2[Isi Kuesioner KPSP]
-    C --> C3[Pantau Grafik Antropometri]
-    C --> C4[Konsultasi dengan Nakes Pendamping]
-    C --> C5[Temukan Puskesmas Terdekat]
+    C --> C1[Onboarding & Multi-Profil Anak]
+    C --> C2[Skrining KPSP 16 Usia + Timeline]
+    C --> C3[Kurva WHO + Ekspor CSV/PDF]
+    C --> C4[Tanya Rusdi Teks & Suara Live]
+    C --> C5[Konsultasi Nakes & Puskesmas Finder]
+    C --> C6[Tiket Bantuan & Permintaan Data UU PDP]
 
     B -->|nakes| D[Tenaga Kesehatan]
-    D --> D1[Registrasi dengan Nomor SIP]
-    D --> D2[Menunggu Verifikasi Admin]
+    D --> D1[Registrasi dengan Nomor SIP & Wilayah]
+    D --> D2[Verifikasi oleh Admin]
     D --> D3[Klaim Pasien Orang Tua Baru]
-    D --> D4[Inspeksi Rekam Medis KPSP Balita]
-    D --> D5[Telekonsultasi Realtime Pasien]
+    D --> D4[Inspeksi Rekam Medis & Skrining Anak]
+    D --> D5[Telekonsultasi Real-time Pasien]
 
     B -->|admin| E[Administrator]
-    E --> E1[Monitoring Metrik Platform]
-    E --> E2[Validasi & Verifikasi Akun Nakes]
-    E --> E3[Registrasi Nakes Baru Terdata]
-    E --> E4[Audit Trail Logs Sistem]
+    E --> E1[Overview & Analitik getCountFromServer]
+    E --> E2[Verifikasi / Tolak / Cabut & Tambah Nakes]
+    E --> E3[Manajemen Akun & Penugasan Nakes-Pasien]
+    E --> E4[Monitoring Kasus Berisiko & Audit Log]
+    E --> E5[Analitik / Toggle Rusdi & Kesehatan Sistem]
+    E --> E6[Pengumuman, Laporan CSV/PDF & Tiket/UU PDP]
 ```
+
+### Ringkasan 12 Tab Dashboard Admin
+
+| Tab                  | Fungsi Utama                                                                                       |
+| -------------------- | -------------------------------------------------------------------------------------------------- |
+| **Overview**         | Ringkasan metrik inti pengguna, profil anak, dan antrean verifikasi Nakes                          |
+| **Verifikasi Nakes** | Terima, tolak dengan alasan, cabut verifikasi, dan tambah akun Nakes atomik via Admin SDK          |
+| **Pengguna**         | Daftar seluruh akun dengan pencarian, filter peran/status, penangguhan (_suspend_), dan hapus akun |
+| **Penugasan**        | Tinjau dan atur ulang penugasan Nakes pendamping (`assignedNakesId`) untuk orang tua               |
+| **Analitik**         | Agregasi statistik menggunakan `getCountFromServer` dan ekspor tren CSV                            |
+| **Tindak Lanjut**    | Pantau hasil skrining berisiko (_penyimpangan_, skor `< 7`) yang memerlukan atensi                 |
+| **Rusdi**            | Statistik penggunaan, rilis knowledge aktif, feedback _helpful_, dan toggle aktif/nonaktif live    |
+| **Sistem**           | Status konfigurasi layanan (Gemini, Maps, Database, Admin SDK) dan telemetri latensi/fallback      |
+| **Pengumuman**       | Kelola _announcement banner_ (`info`, `warning`, `important`) untuk Orang Tua & Nakes              |
+| **Laporan**          | Generate dan ekspor ringkasan laporan operasional ke format CSV dan PDF                            |
+| **Tata Kelola**      | Proses tiket bantuan pengguna (`supportTickets`) dan permintaan data UU PDP (`dataRequests`)       |
+| **Audit Log**        | Jejak aktivitas administratif _append-only_ (`adminLogs`) dengan ekspor CSV                        |
 
 ---
 
 ## 💻 Tech Stack
 
-| Komponen               | Teknologi                              | Keterangan                                                              |
-| ---------------------- | -------------------------------------- | ----------------------------------------------------------------------- |
-| **Frontend Framework** | **React 19**, **TypeScript**           | Komponen UI reaktif generasi terbaru dengan kepatuhan tipe ketat        |
-| **Build Tool**         | **Vite 8**                             | Hot Module Replacement dan optimasi aset produksi                      |
-| **Styling & Motion**   | **Tailwind CSS v4**, **Motion**        | Styling modern performa tinggi dengan transisi _spring animation_ luwes |
-| **3D Rendering**       | **Three.js**, **React Three Fiber**    | Animasi background 3D interaktif pada Landing Page                      |
-| **AI Engine**          | **@google/genai**                     | Model analisis dan retrieval dikonfigurasi melalui environment          |
-| **Knowledge Rusdi**    | **PostgreSQL + pgvector**, **Docker** | FAQ aplikasi, pencarian semantik, dan statistik formulir tervalidasi    |
-| **Backend & BFF**      | **Express.js**, **Node.js**, **tsx**   | Server REST API modular, proxy regional, dan orkestrasi AI              |
-| **Database & Auth**    | **Firebase Auth**, **Cloud Firestore** | Autentikasi aman dan sinkronisasi chat/dokumen secara _real-time_       |
-| **Maps & Lokasi**      | **@vis.gl/react-google-maps**          | Integrasi Maps JavaScript API & Google Routes API                       |
-| **Visualisasi Data**   | **Recharts**                           | Rendering kurva tumbuh kembang antropometri responsif                   |
-| **PDF Generation**     | **jspdf**, **html-to-image**           | Konversi DOM template laporan menjadi dokumen cetak PDF                 |
-| **Internasionalisasi** | **i18next**, **react-i18next**         | Manajemen multi-bahasa terpadu (Indonesia / English)                    |
+| Komponen               | Teknologi                                             | Keterangan                                                                   |
+| ---------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------- |
+| **Frontend Framework** | **React 19**, **TypeScript**, **React Router 7**      | Antarmuka SPA reaktif dengan code-splitting `React.lazy` & pengetikan ketat  |
+| **Build Tool**         | **Vite 8** (`@tailwindcss/vite`, `rolldown`)          | Hot Module Replacement (HMR) dan optimasi pemisahan chunk vendor produksi    |
+| **Styling & Motion**   | **Tailwind CSS v4**, **Motion (`motion/react`)**      | Styling utilitas modern, tema gelap/terang, serta transisi & parallax halus  |
+| **AI & Live Voice**    | **@google/genai**                                     | Analisis skrining, terjemahan, embedding semantik, & Gemini Live API suara   |
+| **Knowledge Rusdi**    | **PostgreSQL + pgvector**, **Docker**                 | Rilis versi FAQ terkurasi, pencarian cosine similarity (768d), dan feedback  |
+| **Backend & BFF**      | **Express.js v5**, **Node.js**, **tsx**, **esbuild**  | Server REST API modular, proxy wilayah, telemetri admin, & penyaji SPA       |
+| **Database & Auth**    | **Firebase Auth**, **Cloud Firestore**, **Admin SDK** | Autentikasi, sinkronisasi real-time, aturan keamanan, & manajemen user admin |
+| **Maps & Lokasi**      | **@vis.gl/react-google-maps**                         | Peta interaktif, Google Places API (New), Geocoding API, & IP fallback       |
+| **Visualisasi Data**   | **Recharts**                                          | Grafik kurva pertumbuhan antropometri (BB, TB, LK) dan analitik admin        |
+| **PDF & Ekspor**       | **jspdf**, **html-to-image**, **CSV**                 | Ekspor laporan klinis hasil skrining, riwayat anak, serta laporan admin      |
+| **Internasionalisasi** | **i18next**, **react-i18next**                        | Dukungan penuh Bahasa Indonesia & Bahasa Inggris                             |
 
 ---
 
 ## 📂 Struktur Direktori
 
 ```text
-kindo/
-├── archive/                      # Skrip sekali pakai dan patch historis
-│   ├── scripts/
-│   └── patches/
-├── data/kpsp/                    # Bahan sumber dan hasil ekstraksi KPSP
-│   ├── source/                   # Spreadsheet per usia dan snapshot sumber
-│   └── extracted/                # Hasil ekstraksi JSON dan teks
-├── docs/                         # Dokumentasi dan referensi pengembangan
-│   ├── overview.md
-│   ├── firebase-blueprint.json
-│   ├── design/                   # Draf desain dan gambar referensi
-│   └── references/               # Referensi intervensi kuesioner
-├── public/                       # Aset yang disajikan langsung ke pengguna
-│   ├── illustrations/            # Ilustrasi soal KPSP
+growthsync/
+├── app_knowledge/                # Dokumen panduan Markdown & JSON terkurasi untuk Rusdi
+│   ├── 01_tentang_kindo.md ... 09_faq_dan_troubleshooting.md
+│   ├── RUSDI_INTEGRATION.md
+│   └── rusdi-app.json
+├── archive/                      # Skrip migrasi & patch historis (referensi)
+├── data/kpsp/                    # Bahan sumber & hasil ekstraksi KPSP (16 usia)
+│   ├── source/                   # Spreadsheet .xlsx per usia (3–72 bulan)
+│   └── extracted/                # Hasil ekstraksi JSON & teks
+├── db/                           # Skema PostgreSQL & inisialisasi container pgvector
+│   ├── init/
+│   └── migrations/001_rusdi.sql
+├── docs/                         # Dokumentasi teknis, desain, PRD, dan panduan setup
+│   ├── Admin Dashboard Extended Features.md
+│   ├── design/
+│   ├── knowledge/
+│   ├── prd/rusdi-chatbot.md
+│   ├── references/intervensi-kuesioner.md
+│   ├── repository.md
+│   └── rusdi-setup.md
+├── public/                       # Aset statis publik
+│   ├── illustrations/            # Ilustrasi pertanyaan KPSP
 │   └── team/                     # Foto tim pengembang
-├── scripts/                      # Utilitas pemeliharaan proyek
-├── src/
-│   ├── components/               # Tampilan dan komponen antarmuka
-│   ├── contexts/                 # Context React
-│   ├── data/                     # Data yang diimpor aplikasi
-│   ├── lib/                      # Integrasi Firebase, SEO, dan helper
-│   ├── utils/                    # Utilitas aplikasi
-│   ├── App.tsx                   # Routing dan layout utama
+├── scripts/                      # Skrip build, migrasi, ingest, & benchmark knowledge
+├── server/                       # Modul backend Express (tidak diimpor frontend)
+│   ├── admin/                    # Auth Admin SDK, metrik, statistik Rusdi, manajemen user
+│   ├── rusdi/                    # AI client, database pool, router, live voice, user-data
+│   ├── http.ts                   # Middleware verifikasi token & rate limiting
+│   └── puskesmas.ts              # Pencarian Puskesmas, Geocoding, & IP location fallback
+├── src/                          # Kode frontend SPA
+│   ├── components/               # Tampilan utama, RusdiDock, PuskesmasMapModal, SupportModal
+│   │   ├── admin/                # 12 tab & komponen Dashboard Admin
+│   │   └── domain/               # Komponen domain (AspectCard, BottomNav, ScoreRing, dll.)
+│   ├── contexts/                 # Context React (LanguageContext)
+│   ├── data/                     # Bank soal KPSP, edukasi, panduan, intervensi, terjemahan
+│   ├── lib/                      # Firebase client, API helper, rusdiLive, quickLogin, SEO
+│   ├── utils/                    # Utilitas avatar & helper
+│   ├── App.tsx                   # Routing, layout sidebar/mobile, & orkestrasi state
 │   └── main.tsx                  # Entry point React
-├── server.ts                     # Server Express dan API
+├── tests/                        # Pengujian backend, API, Rusdi, dan emulator Firestore
+│   └── firestore/                # Suite pengujian firestore.rules terisolasi
+├── server.ts                     # Entry point server Express & API utama
+├── compose.yaml                  # Layanan Docker PostgreSQL + pgvector lokal
+├── Dockerfile                    # Multi-stage build container untuk produksi / Cloud Run
+├── cloudbuild.yaml               # Pipeline Google Cloud Build ke Cloud Run
+├── firebase.json                 # Konfigurasi rules & indexes Firebase
+├── firebase-applet-config.json   # Konfigurasi proyek Firebase frontend
 ├── firestore.rules               # Aturan keamanan Cloud Firestore
-├── firebase-applet-config.json   # Konfigurasi Firebase yang diimpor aplikasi
-├── metadata.json                 # Metadata integrasi AI Studio
-├── vite.config.ts                # Konfigurasi build frontend
+├── firestore.indexes.json        # Definisi indeks komposit Firestore
+├── vite.config.ts                # Konfigurasi Vite & pembagian bundle
 ├── tsconfig.json                 # Konfigurasi TypeScript
-└── package.json                  # Dependensi dan perintah proyek
+└── package.json                  # Dependensi dan skrip npm
 ```
 
-Panduan penempatan file ada di [docs/repository.md](docs/repository.md).
-Panduan chatbot Rusdi, Docker, dan konfigurasi provider ada di [docs/rusdi-setup.md](docs/rusdi-setup.md).
-Data di `data/kpsp/` adalah bahan referensi; aplikasi memakai modul di `src/data/`.
-Skrip dalam `archive/` disimpan sebagai riwayat perubahan dan dapat menimpa kode jika dijalankan ulang.
+Panduan penempatan file selengkapnya tersedia di [docs/repository.md](docs/repository.md), dan rincian konfigurasi Rusdi serta Puskesmas Finder ada di [docs/rusdi-setup.md](docs/rusdi-setup.md).
 
 ---
 
@@ -244,70 +312,136 @@ Skrip dalam `archive/` disimpan sebagai riwayat perubahan dan dapat menimpa kode
 
 ### 1. Prasyarat Sistem
 
-- **Node.js** versi `v24.12.0` atau lebih tinggi (sesuai kebutuhan dependensi Firebase)
-- Package manager: `npm` atau `pnpm`
-- Akun **Google AI Studio** (untuk API Key Gemini)
-- Akun **Google Cloud Platform** (untuk Google Maps Platform API Key)
+- **Node.js** versi `v24.12.0` atau lebih tinggi
+- **npm** (atau package manager kompatibel)
+- **Docker Desktop** (opsional namun direkomendasikan untuk menjalankan database `pgvector` Rusdi secara lokal)
+- **Google AI Studio API Key** (untuk analisis Gemini, embedding semantik, dan suara live Rusdi)
+- **Google Cloud Platform API Key** (untuk Google Maps JavaScript API, Places API New, dan Geocoding API)
+- **Firebase Service Account JSON** _(opsional)_ untuk operasi admin tingkat lanjut (`GOOGLE_APPLICATION_CREDENTIALS`)
 
-### 2. Kloning Repositori
+### 2. Kloning Repositori & Instalasi Dependensi
 
 ```bash
 git clone https://github.com/airlanggapradana/kindo.git
 cd kindo
-```
-
-### 3. Instalasi Dependensi
-
-```bash
 npm install
 ```
 
-### 4. Konfigurasi Environment Variables
+### 3. Konfigurasi Environment Variables
 
-Salin file `.env.example` menjadi `.env` di root direktori proyek:
+Salin file [`.env.example`](.env.example) menjadi `.env` di root proyek:
 
 ```bash
 cp .env.example .env
 ```
 
-Lalu lengkapi nilai variabel berikut:
+Lengkapi variabel utama sesuai kebutuhan lingkungan Anda:
 
 ```env
-# Google Gemini API Key (diperoleh dari https://aistudio.google.com)
-GEMINI_API_KEY="isi_key_server"
-GEMINI_GENERATION_MODEL="isi_model_generatif_yang_tersedia_di_akun"
-RUSDI_GENERATION_MODEL="isi_model_generatif_yang_tersedia_di_akun"
+# ── Google Gemini & Rusdi ─────────────────────────────────────────────────────
+GEMINI_API_KEY=""
+GEMINI_GENERATION_MODEL=""
+RUSDI_GENERATION_MODEL=""
+RUSDI_EMBEDDING_MODEL="gemini-embedding-001"
+RUSDI_EMBEDDING_DIMENSIONS=768
+RUSDI_ENABLED=true
 
-# Pisahkan key server Places/Geocoding dan key browser Maps JavaScript
-GOOGLE_PLACES_SERVER_KEY="isi_key_server"
-VITE_GOOGLE_MAPS_BROWSER_KEY="isi_key_browser_dengan_batas_referrer"
+# ── Gemini Live Voice (Rusdi Suara Real-Time) ─────────────────────────────────
+RUSDI_LIVE_ENABLED=true
+RUSDI_LIVE_MODEL="gemini-3.8-live"
+RUSDI_LIVE_VOICE="Achird"
 
-# Port server (opsional, default 3000)
+# ── Google Maps & Places (Pisahkan Key Server & Key Browser) ──────────────────
+GOOGLE_PLACES_SERVER_KEY=""
+VITE_GOOGLE_MAPS_BROWSER_KEY=""
+VITE_GOOGLE_MAP_ID=""
+
+# ── PostgreSQL + pgvector (Docker Lokal) ──────────────────────────────────────
+POSTGRES_PASSWORD="CHANGE_ADMIN_PASSWORD"
+RUSDI_DB_PASSWORD="CHANGE_RUNTIME_PASSWORD"
+RUSDI_DB_PORT=15432
+DATABASE_MIGRATION_URL="postgresql://kindo_admin:CHANGE_ADMIN_PASSWORD@127.0.0.1:15432/kindo_knowledge"
+DATABASE_URL="postgresql://rusdi_runtime:CHANGE_RUNTIME_PASSWORD@127.0.0.1:15432/kindo_knowledge"
+
+# ── Firebase Admin SDK & Server ───────────────────────────────────────────────
+FIREBASE_PROJECT_ID=""
+GOOGLE_APPLICATION_CREDENTIALS=""
+VITE_SIP_VERIFY_URL="https://satusehat.kemkes.go.id/sdmk"
 PORT=3000
 ```
 
-### 5. Jalankan Aplikasi
+> **Catatan Keamanan & Development**:
+>
+> - Jangan pernah memberi awalan `VITE_` pada kunci server rahasia (`GEMINI_API_KEY`, `GOOGLE_PLACES_SERVER_KEY`, `DATABASE_URL`).
+> - Variabel `VITE_QUICK_LOGIN_*` di `.env.example` hanya mengaktifkan tombol _1-click quick login_ pada `/auth/login` saat mode development dan otomatis dihapus dari bundle produksi.
+
+### 4. Siapkan Knowledge & Database Rusdi _(Opsional untuk Lokal)_
+
+Tanpa PostgreSQL maupun `GEMINI_API_KEY`, server tetap berjalan menggunakan _knowledge snapshot_ bawaan dan _Rule-Based Clinical Fallback_. Untuk mengaktifkan database pengetahuan PostgreSQL + `pgvector`:
 
 ```bash
-# Mode Pengembangan (Hot Reload dengan Vite & tsx)
+docker compose up -d --wait
+npm run knowledge:build
+npm run knowledge:migrate
+npm run knowledge:ingest
+```
+
+Untuk menyertakan embedding semantik Gemini saat ingest:
+
+```bash
+npm run knowledge:ingest -- --require-embeddings
+```
+
+### 5. Jalankan Aplikasi (Development)
+
+```bash
 npm run dev
 ```
 
-Buka browser Anda dan akses aplikasi di:
+Buka browser dan akses aplikasi di:
 
 ```text
 http://localhost:3000
 ```
 
-### 6. Build untuk Produksi
+Rute publik yang tersedia tanpa login meliputi `/` (Landing Page), `/panduan` (Buku Panduan Pengguna), `/privacy-policy`, `/terms-of-service`, `/auth/login`, dan `/auth/register`.
+
+---
+
+## 🧪 Pengujian & Deployment
+
+### Pengujian & Pemeriksaan Kode
 
 ```bash
-# Menghasilkan bundle static frontend & bundle server
+# Menjalankan unit & integration test (backend, HTTP, Puskesmas, Rusdi, Admin)
+npm test
+
+# Pemeriksaan tipe TypeScript
+npm run lint
+
+# Benchmark performa query statistik Rusdi
+npm run benchmark:rusdi
+
+# Pengujian aturan keamanan Firestore menggunakan Firebase Emulator
+npm --prefix tests/firestore ci
+npm --prefix tests/firestore test
+```
+
+### Build Produksi
+
+```bash
+# Membangun snapshot knowledge, bundle frontend Vite, dan bundle server dist/server.cjs
 npm run build
 
-# Menjalankan server hasil build produksi
+# Menjalankan server produksi
 npm start
 ```
+
+Untuk membersihkan hasil build (`dist/` dan artefak build lama), jalankan `npm run clean`.
+
+### Deployment Container / Google Cloud Run
+
+Repositori sudah dilengkapi [`Dockerfile`](Dockerfile) (multi-stage build Node 24) dan [`cloudbuild.yaml`](cloudbuild.yaml) untuk deployment langsung ke **Google Cloud Run**. Variabel build-time frontend (`VITE_GOOGLE_MAPS_BROWSER_KEY`, `VITE_GOOGLE_MAP_ID`) dikirim sebagai `--build-arg`, sedangkan secret runtime (`GEMINI_API_KEY`, `GOOGLE_PLACES_SERVER_KEY`, `DATABASE_URL`, dll.) dikelola melalui konfigurasi _Variables & Secrets_ Cloud Run.
 
 ---
 
@@ -321,27 +455,27 @@ Platform ini dirancang dan dikembangkan dengan dedikasi tinggi oleh mahasiswa **
       <td align="center" width="20%">
         <img src="public/team/asrofi.webp" width="100px;" alt="Asrofi Noor Masithoh" style="border-radius:50%;" /><br />
         <sub><b>Asrofi Noor Masithoh</b></sub><br />
-        <sub>Developer</sub>
+        <sub>Project Leader</sub>
       </td>
       <td align="center" width="20%">
         <img src="public/team/putri.webp" width="100px;" alt="Putri Azzahra Namora" style="border-radius:50%;" /><br />
         <sub><b>Putri Azzahra Namora</b></sub><br />
-        <sub>Developer</sub>
+        <sub>Project Assistant</sub>
       </td>
       <td align="center" width="20%">
         <img src="public/team/reja.webp" width="100px;" alt="Reja Arrafi" style="border-radius:50%;" /><br />
         <sub><b>Reja Arrafi</b></sub><br />
-        <sub>Developer</sub>
+        <sub>Project Assistant</sub>
       </td>
       <td align="center" width="20%">
         <img src="public/team/rangga.webp" width="100px;" alt="Airlangga Pradana Prakusa" style="border-radius:50%;" /><br />
         <sub><b>Airlangga Pradana Prakusa</b></sub><br />
-        <sub>Developer</sub>
+        <sub>Fullstack Developer</sub>
       </td>
       <td align="center" width="20%">
         <img src="public/team/shafwan.webp" width="100px;" alt="Shafwan Aulia Rahman" style="border-radius:50%;" /><br />
         <sub><b>Shafwan Aulia Rahman</b></sub><br />
-        <sub>Developer</sub>
+        <sub>DevOps Engineer</sub>
       </td>
     </tr>
   </table>
@@ -351,11 +485,11 @@ Platform ini dirancang dan dikembangkan dengan dedikasi tinggi oleh mahasiswa **
 
 ## 📜 Lisensi & Penghargaan
 
-- **Lisensi**: Proyek ini dilindungi di bawah lisensi [MIT License](LICENSE).
+- **Lisensi**: Proyek ini dirilis di bawah ketentuan **MIT License**.
 - **Ucapan Terima Kasih**:
   - **Kementerian Kesehatan Republik Indonesia (Kemenkes RI)** atas standarisasi instrumen skrining KPSP dan Buku KIA.
   - **Universitas Muhammadiyah Surakarta (UMS)** atas dukungan akademis dan fasilitas riset inovasi.
-  - **Google AI for Developers** atas dukungan teknologi Google Gemini API.
+  - **Google AI for Developers** atas dukungan teknologi Google Gemini API & Gemini Live API.
 
 <div align="center">
   <br />
