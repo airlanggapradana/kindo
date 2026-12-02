@@ -3,10 +3,11 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import type { AgeCategory, ChildProfile, UserProfile } from './types';
 import { cn, formatIndonesianName } from './lib/utils';
-import { CheckCircle2, Activity, Smile, ArrowLeft, LogOut, Moon, Sun, MessageSquare, Languages, PanelLeftClose, PanelLeftOpen, Menu, X, BookOpen, BookMarked, LifeBuoy, Ban, Link2 } from 'lucide-react';
-import { GoogleAuthProvider, linkWithPopup, onAuthStateChanged, signOut, type User } from 'firebase/auth';
+import { CheckCircle2, Activity, Smile, ArrowLeft, LogOut, Moon, Sun, MessageSquare, Languages, PanelLeftClose, PanelLeftOpen, Menu, X, BookOpen, BookMarked, LifeBuoy, Ban, Link2, Loader2 } from 'lucide-react';
+import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { doc, setDoc, updateDoc, serverTimestamp, collection, query, where, getDocs, onSnapshot, runTransaction } from 'firebase/firestore';
 import { auth, db } from './lib/firebase';
+import { consumeGoogleRedirectResult, getGoogleAuthErrorMessage, isGoogleLinked, linkGoogleAccount } from './lib/googleAuth';
 import BottomNav from './components/domain/BottomNav';
 import { KindoTransitionCurtain, PageMotionWrapper, KINDO_LOGO_URL } from './components/PageTransition';
 import { useLanguage } from './contexts/LanguageContext';
@@ -46,6 +47,7 @@ export default function App() {
   const [linkingGoogle, setLinkingGoogle] = useState(false);
   const [googleLinked, setGoogleLinked] = useState(false);
   const [googleLinkMessage, setGoogleLinkMessage] = useState('');
+  const [redirectAuthError, setRedirectAuthError] = useState('');
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('theme') as 'light' | 'dark' || 'light';
@@ -210,6 +212,29 @@ export default function App() {
   }, [accountActive, effectiveUid]);
 
   useEffect(() => {
+    let active = true;
+    void consumeGoogleRedirectResult(auth)
+      .then((result) => {
+        if (!active || !result) return;
+        if (result.operationType === 'link' || isGoogleLinked(result.user)) {
+          setGoogleLinked(true);
+          if (result.operationType === 'link') {
+            setGoogleLinkMessage(language === 'en' ? 'Google account linked.' : 'Akun Google berhasil dihubungkan.');
+          }
+        }
+      })
+      .catch((error) => {
+        if (!active) return;
+        if (auth.currentUser) {
+          setGoogleLinkMessage(getGoogleAuthErrorMessage(error, 'link', language === 'en' ? 'en' : 'id'));
+        } else {
+          setRedirectAuthError(getGoogleAuthErrorMessage(error, 'signin', language === 'en' ? 'en' : 'id'));
+        }
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     return onAuthStateChanged(auth, currentUser => {
       setUser(currentUser);
       setUserProfile(null);
@@ -217,8 +242,9 @@ export default function App() {
       setActiveProfileId(null);
       setTargetChatUser(null);
       setLoadingAccount(Boolean(currentUser));
-      setGoogleLinked(Boolean(currentUser?.providerData.some(({ providerId }) => providerId === GoogleAuthProvider.PROVIDER_ID)));
+      setGoogleLinked(isGoogleLinked(currentUser));
       setGoogleLinkMessage('');
+      if (currentUser) setRedirectAuthError('');
       setLoadingUser(false);
     });
   }, []);
@@ -226,7 +252,7 @@ export default function App() {
   useEffect(() => {
     if (!user) return;
     const profileRef = doc(db, 'users', user.uid);
-    const isGoogleUser = user.emailVerified && user.providerData.some(({ providerId }) => providerId === GoogleAuthProvider.PROVIDER_ID);
+    const isGoogleUser = user.emailVerified && isGoogleLinked(user);
     let active = true;
     let creatingProfile = false;
     const unsubscribe = onSnapshot(profileRef, { includeMetadataChanges: true }, snapshot => {
@@ -347,15 +373,16 @@ export default function App() {
     setLinkingGoogle(true);
     setGoogleLinkMessage('');
     try {
-      await linkWithPopup(user, new GoogleAuthProvider());
+      const outcome = await linkGoogleAccount(user);
+      if (outcome.status === 'redirected' || outcome.status === 'cancelled') return;
       setGoogleLinked(true);
-      setGoogleLinkMessage(language === 'en' ? 'Google account linked.' : 'Akun Google berhasil dihubungkan.');
-    } catch (error: any) {
-      if (error?.code === 'auth/popup-closed-by-user') return;
-      const alreadyUsed = error?.code === 'auth/credential-already-in-use' || error?.code === 'auth/email-already-in-use';
-      setGoogleLinkMessage(alreadyUsed
-        ? (language === 'en' ? 'This Google account is already linked to another account.' : 'Akun Google ini sudah terhubung ke akun lain.')
-        : (language === 'en' ? 'Could not link Google. Sign in again and retry.' : 'Google belum bisa dihubungkan. Masuk ulang dan coba lagi.'));
+      setGoogleLinkMessage(
+        outcome.status === 'already_linked'
+          ? (language === 'en' ? 'Google account is already linked.' : 'Akun Google sudah terhubung.')
+          : (language === 'en' ? 'Google account linked.' : 'Akun Google berhasil dihubungkan.'),
+      );
+    } catch (error: unknown) {
+      setGoogleLinkMessage(getGoogleAuthErrorMessage(error, 'link', language === 'en' ? 'en' : 'id'));
     } finally {
       setLinkingGoogle(false);
     }
@@ -505,8 +532,8 @@ export default function App() {
           <PageMotionWrapper key={location.pathname} pageKey={location.pathname} disableTransform>
             <Routes location={location}>
               <Route path="/" element={<LandingView />} />
-              <Route path="/auth/login" element={<AuthView initialMode="login" onBack={() => navigate('/')} />} />
-              <Route path="/auth/register" element={<AuthView initialMode="register" onBack={() => navigate('/')} />} />
+              <Route path="/auth/login" element={<AuthView initialMode="login" initialError={redirectAuthError} onClearInitialError={() => setRedirectAuthError('')} onBack={() => navigate('/')} />} />
+              <Route path="/auth/register" element={<AuthView initialMode="register" initialError={redirectAuthError} onClearInitialError={() => setRedirectAuthError('')} onBack={() => navigate('/')} />} />
               <Route path="*" element={<Navigate to="/" />} />
             </Routes>
           </PageMotionWrapper>
@@ -563,8 +590,8 @@ export default function App() {
     <button type="button" onClick={handleLinkGoogle} disabled={linkingGoogle}
       aria-label={language === 'en' ? 'Link Google account' : 'Hubungkan Google'}
       title={language === 'en' ? 'Link Google account' : 'Hubungkan Google'}
-      className={cn('flex items-center gap-3 rounded-xl text-white/70 hover:bg-white/10 hover:text-white disabled:opacity-60', compact ? 'mx-auto w-11 h-11 justify-center' : 'w-full px-4 py-2.5 text-sm font-semibold')}>
-      <Link2 className="w-5 h-5" />
+      className={cn('flex items-center gap-3 rounded-xl text-white/70 hover:bg-white/10 hover:text-white transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed', compact ? 'mx-auto w-11 h-11 justify-center' : 'w-full px-4 py-2.5 text-sm font-semibold')}>
+      {linkingGoogle ? <Loader2 className="w-5 h-5 animate-spin shrink-0" /> : <Link2 className="w-5 h-5 shrink-0" />}
       {!compact && (language === 'en' ? 'Link Google account' : 'Hubungkan Google')}
     </button>
   );

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { createUserWithEmailAndPassword, GoogleAuthProvider, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut } from 'firebase/auth';
+import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { Loader2, Users, Stethoscope, ArrowLeft, AlertCircle, ShieldCheck, Zap } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -9,7 +9,31 @@ import { UserRole } from '../types';
 import { applySEO, PAGE_SEO } from '../lib/seo';
 import { resolveQuickLoginAccounts, type QuickLoginAccount } from '../lib/quickLogin';
 import { auth, db } from '../lib/firebase';
+import { getGoogleAuthErrorMessage, signInWithGoogle } from '../lib/googleAuth';
 import { KINDO_LOGO_URL } from './PageTransition';
+
+function GoogleMark({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3.01h3.88c2.27-2.09 3.54-5.17 3.54-8.88z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.88-3.01c-1.07.72-2.44 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.1A12 12 0 0 0 12 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28V6.62H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.38l4-3.1z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.62l4 3.1c.95-2.84 3.6-4.95 6.72-4.95z"
+      />
+    </svg>
+  );
+}
 
 const QUICK_LOGIN_ACCOUNTS: QuickLoginAccount[] = import.meta.env.DEV
   ? resolveQuickLoginAccounts(true, {
@@ -53,16 +77,31 @@ function getAuthErrorMessage(err: any): string {
   if (code === 'auth/too-many-requests') {
     return 'Terlalu banyak percobaan gagal. Silakan tunggu beberapa saat sebelum mencoba kembali.';
   }
-  if (code === 'auth/account-exists-with-different-credential') {
-    return 'Masuk dengan metode akun lama Anda, lalu pilih Hubungkan Google dari menu akun.';
+  if (code === 'auth/network-request-failed') {
+    return 'Koneksi jaringan bermasalah. Periksa koneksi internet Anda lalu coba lagi.';
   }
-  if (code === 'auth/popup-blocked') {
-    return 'Izinkan jendela pop-up untuk membuka login Google.';
+  if (
+    code === 'auth/account-exists-with-different-credential' ||
+    code === 'auth/popup-blocked' ||
+    code === 'auth/operation-not-allowed' ||
+    code === 'auth/unauthorized-domain'
+  ) {
+    return getGoogleAuthErrorMessage(err, 'signin', 'id');
   }
   return 'Terjadi kendala. Silakan coba lagi.';
 }
 
-export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: () => void, initialMode?: 'login' | 'register' }) {
+export default function AuthView({
+  onBack,
+  initialMode = 'login',
+  initialError = '',
+  onClearInitialError,
+}: {
+  onBack?: () => void;
+  initialMode?: 'login' | 'register';
+  initialError?: string;
+  onClearInitialError?: () => void;
+}) {
   const navigate = useNavigate();
   const [isLogin, setIsLogin] = useState(initialMode === 'login');
 
@@ -86,9 +125,17 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
   const [sip, setSip] = useState('');
   const [role, setRole] = useState<UserRole>('orang_tua');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [quickLoginRole, setQuickLoginRole] = useState<UserRole | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(initialError);
   const [notice, setNotice] = useState('');
+  const isBusy = loading || googleLoading;
+
+  useEffect(() => {
+    if (initialError) {
+      setError(initialError);
+    }
+  }, [initialError]);
 
   const [provinces, setProvinces] = useState<any[]>([]);
   const [regencies, setRegencies] = useState<any[]>([]);
@@ -153,9 +200,10 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (loading) return;
+    if (isBusy) return;
     setError('');
     setNotice('');
+    onClearInitialError?.();
     
     if (!email || !password) {
       setError('Email dan kata sandi harus diisi.');
@@ -223,23 +271,28 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
   };
 
   const handleGoogleLogin = async () => {
-    if (loading) return;
+    if (isBusy) return;
     setError('');
     setNotice('');
-    setLoading(true);
+    onClearInitialError?.();
+    setGoogleLoading(true);
     try {
-      await signInWithPopup(auth, new GoogleAuthProvider());
+      const outcome = await signInWithGoogle(auth);
+      if (outcome.status === 'redirected') {
+        return;
+      }
     } catch (err: any) {
-      if (err?.code !== 'auth/popup-closed-by-user') setError(getAuthErrorMessage(err));
+      setError(getGoogleAuthErrorMessage(err, 'signin', 'id'));
     } finally {
-      setLoading(false);
+      setGoogleLoading(false);
     }
   };
 
   const handlePasswordReset = async () => {
-    if (loading) return;
+    if (isBusy) return;
     setError('');
     setNotice('');
+    onClearInitialError?.();
     if (!email.trim()) {
       setError('Isi alamat email untuk mengatur ulang kata sandi.');
       return;
@@ -261,8 +314,9 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
 
   const handleQuickLogin = async (account: QuickLoginAccount) => {
     if (!import.meta.env.DEV) return;
-    if (loading || quickLoginRole) return;
+    if (isBusy || quickLoginRole) return;
     setError('');
+    onClearInitialError?.();
 
     if (!account.isConfigured) {
       setError(
@@ -550,7 +604,7 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
 
           <button 
             type="submit" 
-            disabled={loading}
+            disabled={isBusy}
             className="w-full h-12 mt-4 bg-[#0F766E] hover:bg-[#115E59] text-white font-bold rounded-xl transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer active:scale-[0.99]"
           >
             {loading && !quickLoginRole ? (
@@ -561,16 +615,41 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
           </button>
         </form>
 
-        {isLogin && (
-          <div className="mt-4 space-y-3">
-            <button type="button" onClick={handleGoogleLogin} disabled={loading}
-              className="w-full min-h-12 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold cursor-pointer disabled:opacity-60">
-              Masuk dengan Google
+        {(isLogin || role === 'orang_tua') && (
+          <div className="mt-5 space-y-3">
+            <div className="relative flex items-center py-0.5">
+              <div className="flex-1 border-t border-slate-200 dark:border-slate-800" />
+              <span className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                atau
+              </span>
+              <div className="flex-1 border-t border-slate-200 dark:border-slate-800" />
+            </div>
+
+            <button
+              type="button"
+              onClick={handleGoogleLogin}
+              disabled={isBusy}
+              aria-busy={googleLoading}
+              className="w-full min-h-12 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900/80 hover:bg-slate-50 dark:hover:bg-slate-800/80 text-slate-800 dark:text-slate-100 text-sm font-semibold transition-all shadow-xs flex items-center justify-center gap-3 cursor-pointer active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 dark:focus-visible:ring-[#5EEAD4] dark:focus-visible:ring-offset-[#111A2B] disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {googleLoading ? (
+                <Loader2 className="w-5 h-5 animate-spin text-[#0F766E] dark:text-[#5EEAD4]" />
+              ) : (
+                <GoogleMark className="w-5 h-5 shrink-0" />
+              )}
+              <span>{isLogin ? 'Masuk dengan Google' : 'Daftar Cepat dengan Google'}</span>
             </button>
-            <button type="button" onClick={handlePasswordReset} disabled={loading}
-              className="block mx-auto text-sm font-medium text-teal-800 dark:text-teal-300 cursor-pointer disabled:opacity-60">
-              Lupa kata sandi?
-            </button>
+
+            {isLogin && (
+              <button
+                type="button"
+                onClick={handlePasswordReset}
+                disabled={isBusy}
+                className="block mx-auto text-sm font-medium text-teal-800 dark:text-teal-300 hover:underline cursor-pointer disabled:opacity-60"
+              >
+                Lupa kata sandi?
+              </button>
+            )}
           </div>
         )}
 
@@ -594,7 +673,7 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
                   <button
                     key={account.role}
                     type="button"
-                    disabled={loading}
+                    disabled={isBusy}
                     aria-busy={isRoleLoading}
                     title={
                       account.isConfigured
@@ -647,6 +726,7 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
             onClick={() => {
               setError('');
               setNotice('');
+              onClearInitialError?.();
               setPassword('');
               setConfirmPassword('');
               if (isLogin) {
