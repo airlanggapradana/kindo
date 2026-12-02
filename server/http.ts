@@ -1,40 +1,55 @@
 import type { RequestHandler } from 'express';
-import { getAuth } from 'firebase-admin/auth';
-import { fromNodeHeaders } from 'better-auth/node';
-import { getAdminApp } from './admin/auth.ts';
-import { getAuthInstance, getEffectiveUid, isBetterAuthConfigured } from './lib/auth.ts';
+import { getAdminAuth, getAdminDb } from './admin/auth.ts';
 
-export const requireUser: RequestHandler = async (req, res, next) => {
-  const token = req.headers.authorization?.match(/^Bearer ([^\s]+)$/)?.[1];
-  if (token) {
-    try {
-      const decoded = await getAuth(getAdminApp()).verifyIdToken(token);
-      res.locals.uid = decoded.uid;
-      next();
+export function createRequireUser(
+  verifyToken: (token: string) => Promise<{ uid: string; auth_time: number; firebase: { sign_in_provider: string } }> =
+    token => getAdminAuth().verifyIdToken(token, true),
+  canUseApp = async (uid: string, authenticatedAt: number) => {
+    const profile = await getAdminDb().collection('users').doc(uid).get();
+    const cutoff = profile.get('sessionsRevokedAt') ?? 0;
+    return profile.exists && (profile.get('status') ?? 'active') === 'active'
+      && (cutoff === 0 || authenticatedAt > cutoff);
+  },
+): RequestHandler {
+  return async (req, res, next) => {
+    const token = req.headers.authorization?.match(/^Bearer ([^\s]+)$/)?.[1];
+    if (!token) {
+      res.status(401).json({ error: 'Silakan masuk kembali untuk menggunakan fitur ini.' });
       return;
+    }
+
+    let uid: string;
+    let authenticatedAt: number;
+    try {
+      const decoded = await verifyToken(token);
+      const provider = decoded.firebase.sign_in_provider;
+      if (provider !== 'password' && provider !== 'google.com') {
+        res.status(401).json({ error: 'Silakan masuk dengan email dan kata sandi atau Google.' });
+        return;
+      }
+      uid = decoded.uid;
+      authenticatedAt = decoded.auth_time;
     } catch {
       res.status(401).json({ error: 'Sesi tidak valid atau kedaluwarsa. Silakan masuk kembali.' });
       return;
     }
-  }
 
-  if (req.headers.cookie && isBetterAuthConfigured()) {
     try {
-      const session = await getAuthInstance().api.getSession({
-        headers: fromNodeHeaders(req.headers),
-      });
-      if (session?.user) {
-        res.locals.uid = getEffectiveUid(session.user as { id: string; firebaseUid?: string | null });
-        next();
+      if (!await canUseApp(uid, authenticatedAt)) {
+        res.status(403).json({ error: 'Akun Anda belum dapat menggunakan fitur ini.' });
         return;
       }
     } catch {
-      // Fall through to 401
+      res.status(503).json({ error: 'Status akun belum dapat diverifikasi.' });
+      return;
     }
-  }
 
-  res.status(401).json({ error: 'Silakan masuk kembali untuk menggunakan fitur ini.' });
-};
+    res.locals.uid = uid;
+    next();
+  };
+}
+
+export const requireUser = createRequireUser();
 
 // In-memory quotas are bounded and deliberately reset on restart; run one API instance
 // or replace this store with a shared quota store before horizontal scaling.

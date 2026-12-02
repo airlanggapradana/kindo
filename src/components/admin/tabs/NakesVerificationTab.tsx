@@ -285,7 +285,7 @@ export default function NakesVerificationTab({
         const batch = writeBatch(db);
         const nextNakesId = reassignTargetNakesId || null;
         assignedSnap.docs.forEach((pDoc) => {
-          batch.update(pDoc.ref, { assignedNakesId: nextNakesId });
+          batch.update(pDoc.ref, { assignedNakesId: nextNakesId, approvedNakesId: nextNakesId });
         });
         await batch.commit();
         reassignedCount = assignedSnap.size;

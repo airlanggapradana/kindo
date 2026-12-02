@@ -135,13 +135,19 @@ export function mountAdminUserRoutes(router: Router) {
         return;
       }
 
+      const userRef = db.collection('users').doc(targetUid);
+      await db.runTransaction(async transaction => {
+        const profile = await transaction.get(userRef);
+        if (profile.get('role') === 'admin') throw new Error('Admin account');
+        transaction.update(userRef, {
+          status: 'suspended',
+          suspendedReason: reason,
+          suspendedAt: FieldValue.serverTimestamp(),
+          sessionsRevokedAt: Math.floor(Date.now() / 1000),
+        });
+      });
       await auth.updateUser(targetUid, { disabled: true });
       await auth.revokeRefreshTokens(targetUid);
-      await db.collection('users').doc(targetUid).update({
-        status: 'suspended',
-        suspendedReason: reason,
-        suspendedAt: FieldValue.serverTimestamp(),
-      });
       await db.collection('adminLogs').add({
         action: 'SUSPEND_USER',
         adminId: res.locals.uid,
@@ -177,11 +183,18 @@ export function mountAdminUserRoutes(router: Router) {
       const auth = getAdminAuth();
       const db = getAdminDb();
       const targetDoc = await db.collection('users').doc(targetUid).get();
+      const deletedAccount = await db.collection('deletedAccounts').doc(targetUid).get();
+      if (!targetDoc.exists || deletedAccount.exists) {
+        res.status(404).json({ error: 'Akun pengguna tidak tersedia.' });
+        return;
+      }
+      await auth.revokeRefreshTokens(targetUid);
       await auth.updateUser(targetUid, { disabled: false });
       await db.collection('users').doc(targetUid).update({
         status: 'active',
         suspendedReason: FieldValue.delete(),
         suspendedAt: FieldValue.delete(),
+        sessionsRevokedAt: Math.floor(Date.now() / 1000),
       });
       await db.collection('adminLogs').add({
         action: 'REACTIVATE_USER',
@@ -257,6 +270,19 @@ export function mountAdminUserRoutes(router: Router) {
       }
 
       if (data.type === 'deletion') {
+        const profileRef = db.collection('users').doc(targetUid);
+        const deletedRef = db.collection('deletedAccounts').doc(targetUid);
+        await db.runTransaction(async transaction => {
+          const profile = await transaction.get(profileRef);
+          transaction.set(deletedRef, { deletedAt: FieldValue.serverTimestamp() });
+          if (profile.exists) transaction.update(profileRef, { status: 'suspended' });
+        });
+        try {
+          await auth.deleteUser(targetUid);
+        } catch (error: any) {
+          if (error?.code !== 'auth/user-not-found') throw error;
+        }
+
         const [childrenSnap, resultsSnap, sentSnap, recvSnap] = await Promise.all([
           db.collection('childProfiles').where('userId', '==', targetUid).get(),
           db.collection('questionnaireResults').where('userId', '==', targetUid).get(),
@@ -277,8 +303,7 @@ export function mountAdminUserRoutes(router: Router) {
           docsToDelete.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
           await batch.commit();
         }
-        await db.collection('users').doc(targetUid).delete();
-        await auth.deleteUser(targetUid).catch(() => {});
+        await profileRef.delete();
 
         await reqRef.update({
           status: 'completed',

@@ -56,7 +56,7 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
         title: text('Pilih panduan sesuai peran', 'Find guidance for your role'),
         bullets: [
           text('Orang Tua: membuat profil anak, mencatat pertumbuhan, melakukan skrining, dan berkonsultasi.', 'Parents: create child profiles, record growth, complete screenings, and consult a health professional.'),
-          text('Tenaga Kesehatan: menunggu verifikasi akun, mengklaim pasien, meninjau data, dan mendampingi orang tua.', 'Health professionals: complete account verification, claim patients, review records, and support parents.'),
+          text('Tenaga Kesehatan: menunggu verifikasi akun, lalu meninjau data dan mendampingi pasien yang ditugaskan Admin.', 'Health professionals: complete account verification, then review records and support patients assigned by an administrator.'),
           text('Admin: memverifikasi tenaga kesehatan, menambahkan akun Nakes, dan meninjau aktivitas administratif.', 'Administrators: verify health professionals, add professional accounts, and review administrative activity.'),
         ],
       },
@@ -245,7 +245,7 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
         steps: [
           text('Buka Konsultasi Nakes dari menu aplikasi.', 'Open Health Consultation from the application menu.'),
           text('Jika belum ada Nakes rujukan, lengkapi profil dan skrining anak agar dapat ditinjau oleh tenaga kesehatan.', 'If no professional has been assigned, complete your child’s profile and screening so a health professional can review them.'),
-          text('Setelah Nakes terverifikasi mengklaim akun Anda sebagai pasien dampingan, kontak pendamping muncul pada daftar konsultasi.', 'After a verified professional claims your account as a patient, their contact appears in your consultation list.'),
+          text('Setelah Admin menetapkan Nakes terverifikasi sebagai pendamping, kontaknya muncul pada daftar konsultasi.', 'After an administrator assigns a verified professional, their contact appears in your consultation list.'),
           text('Pilih kontak pendamping, ketik pesan, lalu kirim. Pesan tetap tersimpan saat penerima sedang offline.', 'Select the assigned contact, type your message, and send it. Messages are retained when the recipient is offline.'),
         ],
         note: text('Orang tua hanya dapat berkonsultasi dengan Nakes rujukan yang ditugaskan. Petunjuk di sini mencakup chat teks; panggilan suara/video serta pengiriman berkas dan rekaman suara belum menjadi layanan lengkap.', 'Parents can consult only with their assigned professional. These instructions cover text chat; voice/video calls, file transfers, and voice recordings are not yet complete services.'),
@@ -263,7 +263,7 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
       {
         title: text('Jika kontak atau hasil pencarian belum muncul', 'If contacts or search results do not appear'),
         questions: [
-          { question: text('Mengapa saya tidak bisa chat Nakes?', 'Why can’t I chat with a professional?'), answer: text('Periksa apakah akun sudah memiliki Nakes pendamping. Melengkapi skrining tidak otomatis menugaskan Nakes; penugasan dilakukan oleh Nakes terverifikasi.', 'Check whether a professional is assigned to your account. Completing screening does not automatically assign one; assignment is performed by a verified professional.') },
+          { question: text('Mengapa saya tidak bisa chat Nakes?', 'Why can’t I chat with a professional?'), answer: text('Periksa apakah Admin sudah menugaskan Nakes pendamping untuk akun Anda.', 'Check whether an administrator has assigned a health professional to your account.') },
           { question: text('Puskesmas tidak ditemukan?', 'No health centers found?'), answer: text('Periksa titik atau wilayah pencarian, lalu perluas radius. Periksa juga pesan status layanan yang ditampilkan. Aplikasi tidak membuat daftar fasilitas pengganti ketika layanan gagal.', 'Check the search point or region, then expand the radius. Also review any service status message. The application does not invent replacement facilities when the service fails.') },
         ],
       },
@@ -280,15 +280,13 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
     sections: [
       {
         title: text('Verifikasi akun Nakes', 'Professional account verification'),
-        paragraphs: [text('Akun Nakes yang mendaftar melalui formulir publik menunggu pemeriksaan SIP oleh Admin. Selama belum terverifikasi, fitur klaim pasien dinonaktifkan. Periksa status verifikasi pada dashboard; akun yang ditambahkan langsung oleh Admin dapat langsung berstatus terverifikasi.', 'Professional accounts created through public registration await administrator review of the SIP license. Patient claiming is disabled until verification. Check the verification status on your dashboard; accounts added directly by an administrator may already be verified.')],
+        paragraphs: [text('Akun Nakes yang mendaftar melalui formulir publik menunggu pemeriksaan SIP oleh Admin. Setelah akun terverifikasi, Nakes bisa mendampingi pasien yang ditugaskan oleh Admin.', 'Professional accounts created through public registration await administrator review of the SIP license. Verified professionals can support patients assigned by an administrator.')],
       },
       {
-        title: text('Mengklaim dan meninjau pasien', 'Claim and review patients'),
+        title: text('Meninjau pasien dampingan', 'Review assigned patients'),
         steps: [
-          text('Buka Dashboard Nakes dan pilih daftar orang tua yang belum ditugaskan.', 'Open the Professional Dashboard and select the list of unassigned parents.'),
-          text('Cari nama orang tua, email, atau nama anak; tinjau data yang ditampilkan.', 'Search for a parent’s name, email, or child’s name and review the displayed records.'),
-          text('Pilih / Layani Pasien untuk menetapkan pendampingan. Akun harus sudah terverifikasi.', 'Select Serve / Claim Patient to assign care. Your account must be verified.'),
           text('Buka Pasien Saya untuk meninjau anak dan hasil skrining pasien dampingan.', 'Open My Patients to review children and screening results for your assigned patients.'),
+          text('Cari pasien dampingan berdasarkan nama orang tua, email, atau nama anak.', 'Search assigned patients by parent name, email, or child name.'),
         ],
         note: text('Daftar pasien membantu menyorot hasil skrining yang perlu perhatian. Gunakan pemeriksaan dan pertimbangan profesional saat menentukan tindak lanjut.', 'The patient list highlights screening results that need attention. Use clinical assessment and professional judgment when determining follow-up.'),
       },

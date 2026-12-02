@@ -1,7 +1,7 @@
 {
-  "version": "9da73c64a2d35e2e9b6cc61978592acac104eb626b815c6970f583ad6e04a209",
+  "version": "ee77812cc0758f30fe4408082882203985327737dde8861ce143449ed48c753d",
   "bankHash": "e6b319c389c29ab96a3fcd8a9a03c0f4fc2082d90288f5d81c0da89106fff8b6",
-  "sourceHash": "908a555141fff14931de04d6376866982583f9edbcd341f27cb83b1a9d97b51f",
+  "sourceHash": "acebd501149629dd4371be60c5942e53a8cff036372064fea2574ec8e1f5c4ae",
   "documents": [
     {
       "id": "01-apa-itu-kindo",
@@ -1109,23 +1109,16 @@
         "rute",
         "gps",
         "lokasi",
-        "grafik pertumbuhan",
-        "kurva pertumbuhan",
-        "berat badan",
-        "tinggi badan",
-        "lingkar kepala",
-        "input pengukuran",
-        "who",
         "konsultasi",
         "konsultasi nakes",
         "hubungi nakes",
         "tanya dokter",
-        "verifikasi sip",
-        "klaim pasien",
-        "dashboard nakes",
-        "pasien saya"
+        "admin",
+        "dashboard admin",
+        "tambah nakes",
+        "audit log"
       ],
-      "answer": "KINDO menyediakan fitur Konsultasi Nakes berbasis Cloud Firestore yang menyinkronkan pesan secara real-time, lengkap dengan penghitung pesan belum dibaca (unread badge), status kehadiran Online/Offline, dan pertanyaan/balasan cepat.\n\nDi KINDO, komunikasi klinis bagi Orang Tua mengikuti mekanisme Khusus Nakes Rujukan Resmi:\n- Orang tua tidak dapat memilih atau menghubungi sembarang Nakes secara langsung sebelum ada penetapan rujukan pendampingan.\n- Rujukan pendampingan diterbitkan langsung oleh Tenaga Kesehatan terverifikasi (Dokter, Bidan, Ahli Gizi, atau Kader Posyandu/Puskesmas) dengan cara mengklaim/menugaskan akun orang tua melalui Dashboard Nakes (assignedNakesId).\n- Jika akun Orang Tua belum memiliki Nakes Rujukan, halaman Konsultasi Nakes akan menampilkan status \"Belum Ada Nakes Rujukan\" beserta 3 tahapan alur penerbitan rujukan:\n  1. Skrining KPSP Balita: Orang tua mengisi profil anak dan melakukan skrining KPSP 10 pertanyaan di Dashboard.\n  2. Tinjauan Klinis Nakes: Tenaga medis wilayah/Posyandu/Puskesmas memeriksa profil anak, hasil evaluasi KPSP, dan kurva pertumbuhan.\n  3. Rujukan Otomatis Terhubung: Setelah Nakes menerbitkan rujukan (mengklaim pasien), ruang chat konsultasi langsung otomatis terbuka bagi Orang Tua.\n- Jika Orang Tua mencoba membuka kontak Nakes yang bukan Nakes Rujukan resminya, akses pengiriman pesan serta panggilan suara/video akan terkunci dengan keterangan \"Konsultasi Terkunci: Khusus Nakes Rujukan\", disertai tombol cepat untuk berpindah ke chat Nakes Rujukan.",
+      "answer": "KINDO menyediakan fitur Konsultasi Nakes berbasis Cloud Firestore yang menyinkronkan pesan secara real-time, lengkap dengan penghitung pesan belum dibaca (unread badge), status kehadiran Online/Offline, dan pertanyaan/balasan cepat.\n\nDi KINDO, komunikasi klinis bagi Orang Tua mengikuti mekanisme Khusus Nakes Rujukan Resmi:\n- Orang tua tidak dapat memilih atau menghubungi sembarang Nakes secara langsung sebelum ada penetapan rujukan pendampingan.\n- Administrator menugaskan Nakes terverifikasi sebagai pendamping melalui Dashboard Admin. Penugasan yang disetujui memberikan akses ke profil anak dan hasil skrining untuk Nakes tersebut.\n- Jika akun Orang Tua belum memiliki Nakes Rujukan, halaman Konsultasi Nakes akan menampilkan status \"Belum Ada Nakes Rujukan\" beserta 3 tahapan alur penerbitan rujukan:\n  1. Skrining KPSP Balita: Orang tua mengisi profil anak dan melakukan skrining KPSP 10 pertanyaan di Dashboard.\n  2. Penugasan Nakes: Administrator menetapkan Nakes terverifikasi sebagai pendamping.\n  3. Konsultasi Terhubung: Orang tua dapat berkonsultasi dengan Nakes yang ditugaskan melalui menu Konsultasi Nakes.\n- Jika Orang Tua mencoba membuka kontak Nakes yang bukan Nakes Rujukan resminya, akses pengiriman pesan serta panggilan suara/video akan terkunci dengan keterangan \"Konsultasi Terkunci: Khusus Nakes Rujukan\", disertai tombol cepat untuk berpindah ke chat Nakes Rujukan.",
       "action": "open_consultation",
       "sourceFile": "06_panduan_konsultasi_nakes_dan_puskesmas_finder.md",
       "category": "consultation_and_facilities"
@@ -1293,16 +1286,17 @@
         "bidan",
         "kader",
         "verifikasi sip",
-        "klaim pasien",
+        "penugasan pasien",
         "pasien saya",
         "prioritas penyimpangan",
         "admin",
         "dashboard admin",
         "tambah nakes",
         "audit log",
+        "klaim pasien",
         "dashboard nakes"
       ],
-      "answer": "1. Nakes yang mendaftar sendiri melalui halaman /auth/register wajib mengisi Nama Lengkap & Gelar, Nomor SIP (Surat Izin Praktik), Email, Kata Sandi, dan Wilayah Faskes (Provinsi s.d. Kelurahan/Desa).\n2. Sebelum disetujui Admin, akun berstatus Menunggu Verifikasi SIP (isVerified = false). Sebuah panel peringatan kuning akan tampil di bagian atas Dashboard Nakes.\n3. Selama belum terverifikasi, tombol Pilih / Layani Pasien (Klaim Pasien) dalam keadaan nonaktif. Setelah Admin menyetujui SIP, lencana berubah menjadi Terverifikasi (hijau) dan seluruh fitur pendampingan aktif penuh.\n4. Alternatifnya, akun Nakes yang didaftarkan langsung oleh Administrator melalui Admin Dashboard akan otomatis terverifikasi dan langsung aktif digunakan.",
+      "answer": "1. Nakes yang mendaftar sendiri melalui halaman /auth/register wajib mengisi Nama Lengkap & Gelar, Nomor SIP (Surat Izin Praktik), Email, Kata Sandi, dan Wilayah Faskes (Provinsi s.d. Kelurahan/Desa).\n2. Sebelum disetujui Admin, akun berstatus Menunggu Verifikasi SIP (isVerified = false). Sebuah panel peringatan kuning akan tampil di bagian atas Dashboard Nakes.\n3. Setelah Admin menyetujui SIP, lencana berubah menjadi Terverifikasi (hijau). Nakes dapat melihat pasien yang ditugaskan oleh Admin.\n4. Alternatifnya, akun Nakes yang didaftarkan langsung oleh Administrator melalui Admin Dashboard akan otomatis terverifikasi dan langsung aktif digunakan.",
       "action": "open_dashboard",
       "sourceFile": "07_panduan_nakes_dan_admin.md",
       "category": "role_guides"
@@ -1315,6 +1309,7 @@
         "nakes",
         "tenaga kesehatan",
         "pasien saya",
+        "admin",
         "arti skor",
         "makna hasil",
         "hasil meragukan",
@@ -1328,29 +1323,21 @@
         "klaim pasien",
         "dashboard nakes"
       ],
-      "answer": "Dashboard Nakes dirancang untuk membantu tenaga medis memprioritaskan anak yang paling membutuhkan perhatian klinis:\n\n3 Kartu Indikator Utama (KPI):\n1. Total Pasien Dampingan: Jumlah orang tua yang telah diklaim dan berada di bawah pendampingan Nakes tersebut.\n2. Pesan Masuk Belum Dibaca: Jumlah pesan chat dari pasien dampingan yang belum dibaca oleh Nakes (dilengkapi lencana Baru).\n3. Kasus Butuh Perhatian Khusus: Jumlah anak dari pasien dampingan yang skor KPSP terakhirnya di bawah 9 (kategori Meragukan atau Penyimpangan).\n\nDua Tab Manajemen Pasien & Pencarian:\n- Tab Pasien Saya: Menampilkan daftar akun Orang Tua yang sudah menjadi pasien rujukan resmi Nakes tersebut, lengkap dengan seluruh profil anak dan skor KPSP terakhirnya.\n- Tab Daftar Orang Tua (Belum Ditugaskan): Menampilkan daftar Orang Tua terdaftar yang belum memiliki Nakes pendamping (assignedNakesId masih kosong).\n- Kotak Pencarian: Nakes dapat mencari berdasarkan nama orang tua, alamat email, atau nama anak.\n\nPrioritas Pengurutan Otomatis (Triage Visual):\nDaftar pasien pada Dashboard Nakes secara otomatis diurutkan berdasarkan skor KPSP terendah di posisi paling atas:\n- Anak dengan skor < 7 (Penyimpangan) disorot dengan kartu merah/rose dan berada di urutan teratas.\n- Anak dengan skor 7–8 (Meragukan) disorot dengan kartu kuning/amber.\n- Anak dengan skor 9–10 (Sesuai) tampil dengan gaya netral standar.",
+      "answer": "Dashboard Nakes dirancang untuk membantu tenaga medis memprioritaskan anak yang paling membutuhkan perhatian klinis:\n\n3 Kartu Indikator Utama (KPI):\n1. Total Pasien Dampingan: Jumlah orang tua yang ditugaskan oleh Admin kepada Nakes tersebut.\n2. Pesan Masuk Belum Dibaca: Jumlah pesan chat dari pasien dampingan yang belum dibaca oleh Nakes (dilengkapi lencana Baru).\n3. Kasus Butuh Perhatian Khusus: Jumlah anak dari pasien dampingan yang skor KPSP terakhirnya di bawah 9 (kategori Meragukan atau Penyimpangan).\n\nPasien Dampingan dan Pencarian:\n- Tab Pasien Saya: Menampilkan daftar akun Orang Tua yang sudah menjadi pasien rujukan resmi Nakes tersebut, lengkap dengan seluruh profil anak dan skor KPSP terakhirnya.\n- Kotak Pencarian: Nakes dapat mencari berdasarkan nama orang tua, alamat email, atau nama anak.\n\nPrioritas Pengurutan Otomatis (Triage Visual):\nDaftar pasien pada Dashboard Nakes secara otomatis diurutkan berdasarkan skor KPSP terendah di posisi paling atas:\n- Anak dengan skor < 7 (Penyimpangan) disorot dengan kartu merah/rose dan berada di urutan teratas.\n- Anak dengan skor 7–8 (Meragukan) disorot dengan kartu kuning/amber.\n- Anak dengan skor 9–10 (Sesuai) tampil dengan gaya netral standar.",
       "action": "open_dashboard",
       "sourceFile": "07_panduan_nakes_dan_admin.md",
       "category": "role_guides"
     },
     {
-      "id": "07-cara-mengklaim-pasien-dan-memulai-konsultasi-pas",
-      "title": "Cara Mengklaim Pasien dan Memulai Konsultasi Pasien",
+      "id": "07-cara-memulai-konsultasi-pasien",
+      "title": "Cara Memulai Konsultasi Pasien",
       "keywords": [
-        "cara mengklaim pasien dan memulai konsultasi pasien",
+        "cara memulai konsultasi pasien",
         "nakes",
-        "klaim pasien",
         "pasien saya",
-        "konsultasi",
-        "konsultasi nakes",
-        "chat nakes",
-        "hubungi nakes",
-        "tanya dokter",
-        "rujukan",
-        "verifikasi sip",
-        "dashboard nakes"
+        "admin"
       ],
-      "answer": "1. Buka tab Daftar Orang Tua (Belum Ditugaskan) pada Dashboard Nakes.\n2. Tinjau data orang tua, domisili, dan daftar anak beserta hasil skrining KPSP terakhirnya.\n3. Klik tombol Pilih / Layani Pasien pada kartu orang tua yang ingin didampingi. (Hanya bisa dilakukan jika akun Nakes sudah Terverifikasi).\n4. Setelah berhasil diklaim, akun orang tua otomatis berpindah ke tab Pasien Saya dan ruang chat Konsultasi Nakes pada akun orang tua tersebut langsung terbuka untuk Nakes yang bersangkutan.\n5. Untuk berkonsultasi, klik tombol Chat Orang Tua pada kartu pasien atau buka menu Konsultasi Pasien di sidebar.",
+      "answer": "1. Buka Pasien Saya pada Dashboard Nakes setelah Admin mengonfirmasi penugasan.\n2. Tinjau profil anak dan hasil skrining KPSP pasien yang ditugaskan.\n3. Klik Chat Orang Tua pada kartu pasien atau buka menu Konsultasi Pasien di sidebar.",
       "action": "open_consultation",
       "sourceFile": "07_panduan_nakes_dan_admin.md",
       "category": "role_guides"

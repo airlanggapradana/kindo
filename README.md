@@ -94,7 +94,7 @@ Melalui digitalisasi **Buku KIA (Kesehatan Ibu dan Anak)** dan instrumen resmi *
       <ul>
         <li>Pesan <i>real-time</i> berbasis Cloud Firestore dengan status baca (<i>read receipt</i>), penghitung pesan belum dibaca, dan pelacakan status aktif (<i>presence heartbeat</i>).</li>
         <li>Pengelompokan Nakes (Dokter, Bidan, Ahli Gizi, Kader Posyandu) dengan validasi pasangan perawatan (<i>care pair</i>) di aturan Firestore.</li>
-        <li>Alur klaim pasien baru maupun penugasan ulang oleh Admin secara terpadu.</li>
+        <li>Penugasan dan penugasan ulang pasien oleh Admin kepada Nakes terverifikasi.</li>
       </ul>
     </td>
     <td width="50%">
@@ -217,7 +217,7 @@ flowchart LR
 | **Overview**         | Ringkasan metrik inti pengguna, profil anak, dan antrean verifikasi Nakes                          |
 | **Verifikasi Nakes** | Terima, tolak dengan alasan, cabut verifikasi, dan tambah akun Nakes atomik via Admin SDK          |
 | **Pengguna**         | Daftar seluruh akun dengan pencarian, filter peran/status, penangguhan (_suspend_), dan hapus akun |
-| **Penugasan**        | Tinjau dan atur ulang penugasan Nakes pendamping (`assignedNakesId`) untuk orang tua               |
+| **Penugasan**        | Setujui dan atur ulang penugasan Nakes pendamping sebelum akses skrining dibuka                     |
 | **Analitik**         | Agregasi statistik menggunakan `getCountFromServer` dan ekspor tren CSV                            |
 | **Tindak Lanjut**    | Pantau hasil skrining berisiko (_penyimpangan_, skor `< 7`) yang memerlukan atensi                 |
 | **Rusdi**            | Statistik penggunaan, rilis knowledge aktif, feedback _helpful_, dan toggle aktif/nonaktif live    |
@@ -239,7 +239,7 @@ flowchart LR
 | **AI & Live Voice**    | **@google/genai**                                     | Analisis skrining, terjemahan, embedding semantik, & Gemini Live API suara   |
 | **Knowledge Rusdi**    | **PostgreSQL + pgvector**, **Docker**                 | Rilis versi FAQ terkurasi, pencarian cosine similarity (768d), dan feedback  |
 | **Backend & BFF**      | **Express.js v5**, **Node.js**, **tsx**, **esbuild**  | Server REST API modular, proxy wilayah, telemetri admin, & penyaji SPA       |
-| **Database & Auth**    | **Firebase Auth**, **Cloud Firestore**, **Admin SDK** | Autentikasi, sinkronisasi real-time, aturan keamanan, & manajemen user admin |
+| **Database & Auth**    | **Firebase Auth**, **Cloud Firestore**, **Admin SDK** | Login email/kata sandi dan Google, sinkronisasi real-time, aturan akses, dan manajemen akun |
 | **Maps & Lokasi**      | **@vis.gl/react-google-maps**                         | Peta interaktif, Google Places API (New), Geocoding API, & IP fallback       |
 | **Visualisasi Data**   | **Recharts**                                          | Grafik kurva pertumbuhan antropometri (BB, TB, LK) dan analitik admin        |
 | **PDF & Ekspor**       | **jspdf**, **html-to-image**, **CSV**                 | Ekspor laporan klinis hasil skrining, riwayat anak, serta laporan admin      |
@@ -317,7 +317,7 @@ Panduan penempatan file selengkapnya tersedia di [docs/repository.md](docs/repos
 - **Docker Desktop** (opsional namun direkomendasikan untuk menjalankan database `pgvector` Rusdi secara lokal)
 - **Google AI Studio API Key** (untuk analisis Gemini, embedding semantik, dan suara live Rusdi)
 - **Google Cloud Platform API Key** (untuk Google Maps JavaScript API, Places API New, dan Geocoding API)
-- **Firebase Service Account JSON** _(opsional)_ untuk operasi admin tingkat lanjut (`GOOGLE_APPLICATION_CREDENTIALS`)
+- **Kredensial Firebase Admin SDK** untuk API yang dilindungi dan operasi admin. Gunakan Application Default Credentials atau `GOOGLE_APPLICATION_CREDENTIALS` saat development.
 
 ### 2. Kloning Repositori & Instalasi Dependensi
 
@@ -374,6 +374,15 @@ PORT=3000
 >
 > - Jangan pernah memberi awalan `VITE_` pada kunci server rahasia (`GEMINI_API_KEY`, `GOOGLE_PLACES_SERVER_KEY`, `DATABASE_URL`).
 > - Variabel `VITE_QUICK_LOGIN_*` di `.env.example` hanya mengaktifkan tombol _1-click quick login_ pada `/auth/login` saat mode development dan otomatis dihapus dari bundle produksi.
+
+### Autentikasi Firebase dan Penugasan Nakes
+
+1. Aktifkan penyedia **Email/Password** dan **Google** di Firebase Authentication untuk proyek yang dipakai frontend. Tambahkan domain frontend pada daftar **Authorized domains**, termasuk domain pengujian yang dipakai.
+2. Pengguna lama masuk dengan metode akun yang sudah ada, lalu memilih **Hubungkan Google** dari menu akun. Penautan mempertahankan UID Firebase, profil anak, dan riwayat skrining. Pengguna baru yang masuk lewat Google mendapat profil orang tua.
+3. Sediakan kredensial Firebase Admin SDK pada backend. Verifikasi token yang dicabut dan pemeriksaan status akun memerlukan akses ke Firebase Authentication dan Firestore pada proyek KINDO.
+4. Admin menetapkan Nakes pendamping melalui menu **Penugasan**. Penugasan lama perlu disetujui ulang sebelum Nakes bisa membuka profil anak dan hasil skrining.
+
+Rincian kontrol akses, hasil pengujian, dan temuan yang masih terbuka tersedia pada [laporan audit keamanan Firebase](docs/security-audit-firebase.md).
 
 ### 4. Siapkan Knowledge & Database Rusdi _(Opsional untuk Lokal)_
 
@@ -442,6 +451,10 @@ Untuk membersihkan hasil build (`dist/` dan artefak build lama), jalankan `npm r
 ### Deployment Container / Google Cloud Run
 
 Repositori sudah dilengkapi [`Dockerfile`](Dockerfile) (multi-stage build Node 24) dan [`cloudbuild.yaml`](cloudbuild.yaml) untuk deployment langsung ke **Google Cloud Run**. Variabel build-time frontend (`VITE_GOOGLE_MAPS_BROWSER_KEY`, `VITE_GOOGLE_MAP_ID`) dikirim sebagai `--build-arg`, sedangkan secret runtime (`GEMINI_API_KEY`, `GOOGLE_PLACES_SERVER_KEY`, `DATABASE_URL`, dll.) dikelola melalui konfigurasi _Variables & Secrets_ Cloud Run.
+
+Terapkan [aturan Firestore](firestore.rules) dan [indeks](firestore.indexes.json) pada database yang ditetapkan di [firebase.json](firebase.json) sebagai bagian dari rilis aplikasi. Pastikan indeks siap, penyedia Google aktif, dan service account Cloud Run dapat memverifikasi sesi serta membaca profil pengguna. Uji login email, penautan Google pada akun lama, pemblokiran akun, dan akses skrining Nakes di staging sebelum rollout produksi.
+
+Jika Better Auth sudah pernah digunakan, tinjau penautan lama dan siapkan pemulihan akses untuk akun yang hanya memiliki kata sandi Better Auth. Pertahankan UID Firebase yang terkait dengan data pengguna.
 
 ---
 

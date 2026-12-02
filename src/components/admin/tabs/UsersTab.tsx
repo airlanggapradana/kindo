@@ -147,7 +147,7 @@ export default function UsersTab({ userProfile, pushToast, onStatsChanged }: Use
           ? getCountFromServer(query(collection(db, 'questionnaireResults'), where('userId', '==', u.uid))).catch(() => null)
           : Promise.resolve(null),
         u.role === 'nakes'
-          ? getCountFromServer(query(collection(db, 'users'), where('role', '==', 'orang_tua'), where('assignedNakesId', '==', u.uid))).catch(() => null)
+          ? getCountFromServer(query(collection(db, 'users'), where('role', '==', 'orang_tua'), where('approvedNakesId', '==', u.uid))).catch(() => null)
           : Promise.resolve(null),
         getDocs(query(collection(db, 'adminLogs'), orderBy('timestamp', 'desc'), limit(20))).catch(() => null),
       ]);
@@ -190,6 +190,7 @@ export default function UsersTab({ userProfile, pushToast, onStatsChanged }: Use
           status: 'suspended',
           suspendedReason: reason,
           suspendedAt: serverTimestamp(),
+          sessionsRevokedAt: Math.floor(Date.now() / 1000),
         });
         await writeAdminLog({
           action: 'SUSPEND_USER',
@@ -229,6 +230,7 @@ export default function UsersTab({ userProfile, pushToast, onStatsChanged }: Use
         await updateDoc(doc(db, 'users', u.uid), {
           status: 'active',
           suspendedReason: '',
+          sessionsRevokedAt: Math.floor(Date.now() / 1000),
         });
         await writeAdminLog({
           action: 'REACTIVATE_USER',

@@ -4,7 +4,11 @@ import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebas
 import { doc, setDoc, getDoc, updateDoc, collection, query, where, or, and, getDocs, serverTimestamp, orderBy } from 'firebase/firestore';
 
 let environment;
-const db = uid => environment.authenticatedContext(uid).firestore();
+const db = (uid, signInProvider = 'password', authTime) =>
+  environment.authenticatedContext(uid, {
+    firebase: { sign_in_provider: signInProvider },
+    ...(authTime === undefined ? {} : { auth_time: authTime }),
+  }).firestore();
 const user = (uid, role, extra = {}) => ({ uid, role, name: uid, email: `${uid}@test.invalid`, ...extra });
 before(async () => {
   const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:18095').split(':');
@@ -15,15 +19,17 @@ beforeEach(async () => {
   await environment.withSecurityRulesDisabled(async context => {
     const store = context.firestore();
     const fixtures = {
-      'users/parent1': user('parent1','orang_tua',{ assignedNakesId:'nakes1' }),
-      'users/parent2': user('parent2','orang_tua',{ assignedNakesId:'nakes2' }),
-      'users/unassigned': user('unassigned','orang_tua'),
+      'users/parent1': user('parent1','orang_tua',{ assignedNakesId:'nakes1', approvedNakesId:'nakes1' }),
+      'users/parent2': user('parent2','orang_tua',{ assignedNakesId:'nakes2', approvedNakesId:'nakes2' }),
+      'users/unassigned': user('unassigned','orang_tua',{ assignedNakesId:'nakes1' }),
+      'deletedAccounts/deleted': { deletedAt: new Date() },
       'users/nakes1': user('nakes1','nakes',{ isVerified:true }),
       'users/nakes2': user('nakes2','nakes',{ isVerified:true }),
       'users/pending': user('pending','nakes',{ isVerified:false }),
       'users/admin': user('admin','admin'),
       'childProfiles/child1': { userId:'parent1',name:'Test Child',ageInMonths:12,heightCm:70,weightKg:8,gender:'Perempuan',updatedAt:new Date() },
       'childProfiles/child2': { userId:'parent2',name:'Other Child',ageInMonths:12,heightCm:70,weightKg:8,gender:'Perempuan',updatedAt:new Date() },
+      'childProfiles/child3': { userId:'unassigned',name:'Unassigned Child',ageInMonths:12,heightCm:70,weightKg:8,gender:'Perempuan',updatedAt:new Date() },
       'questionnaireResults/result1': { userId:'parent1',profileId:'child1',ageCategory:'3_bulan',answers:{},totalScore:9,createdAt:new Date() },
       'messages/message1': { chatId:'nakes1_parent1',senderId:'parent1',receiverId:'nakes1',text:'Test message',read:false,createdAt:new Date() },
     };
@@ -34,6 +40,10 @@ after(async () => { await environment?.cleanup(); });
 
 test('anonymous cannot read health records', () => assertFails(getDoc(doc(environment.unauthenticatedContext().firestore(),'childProfiles/child1'))));
 test('parent can read own child', () => assertSucceeds(getDoc(doc(db('parent1'),'childProfiles/child1'))));
+test('Google can use the same UID and the removed bridge custom session is denied', async () => {
+  await assertSucceeds(getDoc(doc(db('parent1', 'google.com'), 'childProfiles/child1')));
+  await assertFails(getDoc(doc(db('parent1', 'custom'), 'childProfiles/child1')));
+});
 test('parent cannot read another child', () => assertFails(getDoc(doc(db('parent2'),'childProfiles/child1'))));
 test('assigned verified nakes can read child and screening', async () => { await assertSucceeds(getDoc(doc(db('nakes1'),'childProfiles/child1'))); await assertSucceeds(getDoc(doc(db('nakes1'),'questionnaireResults/result1'))); });
 test('unassigned verified nakes cannot read child', () => assertFails(getDoc(doc(db('nakes2'),'childProfiles/child1'))));
@@ -45,10 +55,22 @@ test('owner cannot change UID or assign a clinician unilaterally', async () => {
 test('new user can create parent profile but not administrator', async () => { await assertSucceeds(setDoc(doc(db('newparent'),'users/newparent'),user('newparent','orang_tua'))); await assertFails(setDoc(doc(db('newadmin'),'users/newadmin'),user('newadmin','admin'))); });
 test('new nakes cannot self-verify', () => assertFails(setDoc(doc(db('newnakes'),'users/newnakes'),user('newnakes','nakes',{isVerified:true}))));
 test('owner can update own presence but not another user presence', async () => { await assertSucceeds(updateDoc(doc(db('parent1'),'users/parent1'),{isOnline:true,lastActive:serverTimestamp()})); await assertFails(updateDoc(doc(db('parent1'),'users/parent2'),{isOnline:true})); });
-test('verified clinician can claim an unassigned parent once', async () => { await assertSucceeds(updateDoc(doc(db('nakes1'),'users/unassigned'),{assignedNakesId:'nakes1'})); await assertFails(updateDoc(doc(db('nakes2'),'users/unassigned'),{assignedNakesId:'nakes2'})); });
-test('pending nakes cannot claim parent', () => assertFails(updateDoc(doc(db('pending'),'users/unassigned'),{assignedNakesId:'pending'})));
+test('legacy assignments need admin approval before the clinician can read screening data', async () => {
+  const child = doc(db('nakes1'), 'childProfiles/child3');
+  await assertFails(getDoc(child));
+  await assertFails(updateDoc(doc(db('nakes1'), 'users/unassigned'), { approvedNakesId:'nakes1' }));
+  await assertFails(updateDoc(doc(db('unassigned'), 'users/unassigned'), { approvedNakesId:'nakes1' }));
+  await assertSucceeds(updateDoc(doc(db('admin'), 'users/unassigned'), { approvedNakesId:'nakes1' }));
+  await assertSucceeds(getDoc(child));
+});
+test('a deleted account cannot recreate a profile with its old identity', () =>
+  assertFails(setDoc(doc(db('deleted'), 'users/deleted'), user('deleted', 'orang_tua'))));
 test('parent cannot read other parent profile', () => assertFails(getDoc(doc(db('parent1'),'users/parent2'))));
-test('clinician can list parent metadata but not other clinicians health records', () => assertSucceeds(getDocs(query(collection(db('nakes1'),'users'),where('role','==','orang_tua')))));
+test('clinician can list only their approved parents', async () => {
+  const users = collection(db('nakes1'), 'users');
+  await assertSucceeds(getDocs(query(users, where('role','==','orang_tua'), where('approvedNakesId','==','nakes1'))));
+  await assertFails(getDocs(query(users, where('role','==','orang_tua'))));
+});
 test('only participants can read a message', async () => { await assertSucceeds(getDoc(doc(db('parent1'),'messages/message1'))); await assertFails(getDoc(doc(db('parent2'),'messages/message1'))); });
 test('chat query constrained to participant is permitted', () => assertSucceeds(getDocs(query(collection(db('parent1'),'messages'),and(where('chatId','==','nakes1_parent1'),or(where('senderId','==','parent1'),where('receiverId','==','parent1'))),orderBy('createdAt','asc')))));
 test('messages cannot forge sender or contact unassigned clinician', async () => {
@@ -88,6 +110,23 @@ test('single admin cannot suspend or demote themselves in Firestore rules', asyn
   await assertFails(updateDoc(doc(db('admin'),'users/admin'), { status:'suspended' }));
   await assertFails(updateDoc(doc(db('admin'),'users/admin'), { role:'orang_tua' }));
   await assertSucceeds(updateDoc(doc(db('admin'),'users/parent1'), { status:'suspended' }));
+});
+
+test('suspension blocks profile, child data, chat, and support access for an existing session', async () => {
+  const parent = db('parent1');
+  await assertSucceeds(updateDoc(doc(db('admin'), 'users/parent1'), { status:'suspended' }));
+  await assertFails(getDoc(doc(parent, 'users/parent1')));
+  await assertFails(getDoc(doc(parent, 'childProfiles/child1')));
+  await assertFails(getDoc(doc(parent, 'messages/message1')));
+  await assertFails(setDoc(doc(parent, 'supportTickets/t2'), { userId:'parent1', subject:'Bantuan', message:'Detail masalah', status:'open' }));
+});
+
+test('a reactivated account must use a new session', async () => {
+  await assertSucceeds(updateDoc(doc(db('admin'), 'users/parent1'), { status: 'active', sessionsRevokedAt: 1000 }));
+  const oldSession = db('parent1', 'password', 500);
+  const newSession = db('parent1', 'password', 2000);
+  await assertFails(getDoc(doc(oldSession, 'childProfiles/child1')));
+  await assertSucceeds(getDoc(doc(newSession, 'childProfiles/child1')));
 });
 
 test('content overrides are readable by signed-in users and writable only by admin', async () => {

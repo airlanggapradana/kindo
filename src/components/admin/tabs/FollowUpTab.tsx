@@ -109,7 +109,7 @@ export default function FollowUpTab({ userProfile, pushToast }: FollowUpTabProps
           childInitials: getInitials(child?.name),
           childAgeMonths: child?.ageInMonths,
           regionLabel: parent?.regency ? `${parent.regency}, ${parent.province}` : parent?.province || 'Wilayah -',
-          assignedNakesId: fu?.assignedNakesId ?? parent?.assignedNakesId ?? null,
+          assignedNakesId: parent?.approvedNakesId ?? null,
           followUp: fu,
           ageDays: formatRelativeDays(res.createdAt),
         };
@@ -143,7 +143,7 @@ export default function FollowUpTab({ userProfile, pushToast }: FollowUpTabProps
     try {
       const targetNakesId = assignNakesId !== undefined ? assignNakesId : row.assignedNakesId ?? null;
       if (assignNakesId !== undefined && assignNakesId !== row.assignedNakesId) {
-        await updateDoc(doc(db, 'users', row.result.userId), { assignedNakesId: targetNakesId });
+        await updateDoc(doc(db, 'users', row.result.userId), { assignedNakesId: targetNakesId, approvedNakesId: targetNakesId });
       }
 
       await setDoc(

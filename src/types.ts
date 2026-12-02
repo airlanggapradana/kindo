@@ -15,6 +15,7 @@ export interface UserProfile {
   role: UserRole;
   name?: string;
   assignedNakesId?: string | null;
+  approvedNakesId?: string | null;
   province?: string;
   regency?: string;
   district?: string;

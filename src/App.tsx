@@ -3,11 +3,10 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import type { AgeCategory, ChildProfile, UserProfile } from './types';
 import { cn, formatIndonesianName } from './lib/utils';
-import { CheckCircle2, Activity, Smile, ArrowLeft, LogOut, Moon, Sun, MessageSquare, Languages, PanelLeftClose, PanelLeftOpen, Menu, X, BookOpen, BookMarked, LifeBuoy, Ban } from 'lucide-react';
-import { onAuthStateChanged, User } from 'firebase/auth';
-import { doc, getDoc, setDoc, updateDoc, serverTimestamp, collection, query, where, getDocs, onSnapshot } from 'firebase/firestore';
+import { CheckCircle2, Activity, Smile, ArrowLeft, LogOut, Moon, Sun, MessageSquare, Languages, PanelLeftClose, PanelLeftOpen, Menu, X, BookOpen, BookMarked, LifeBuoy, Ban, Link2 } from 'lucide-react';
+import { GoogleAuthProvider, linkWithPopup, onAuthStateChanged, signOut, type User } from 'firebase/auth';
+import { doc, setDoc, updateDoc, serverTimestamp, collection, query, where, getDocs, onSnapshot, runTransaction } from 'firebase/firestore';
 import { auth, db } from './lib/firebase';
-import { authClient, signOutBetterAuth, syncBetterAuthToFirebase } from './lib/auth-client';
 import BottomNav from './components/domain/BottomNav';
 import { KindoTransitionCurtain, PageMotionWrapper, KINDO_LOGO_URL } from './components/PageTransition';
 import { useLanguage } from './contexts/LanguageContext';
@@ -43,6 +42,10 @@ export default function App() {
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [targetChatUser, setTargetChatUser] = useState<any>(null);
   const [loadingUser, setLoadingUser] = useState(true);
+  const [loadingAccount, setLoadingAccount] = useState(false);
+  const [linkingGoogle, setLinkingGoogle] = useState(false);
+  const [googleLinked, setGoogleLinked] = useState(false);
+  const [googleLinkMessage, setGoogleLinkMessage] = useState('');
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('theme') as 'light' | 'dark' || 'light';
@@ -116,9 +119,10 @@ export default function App() {
   }, [view, age, user, location.pathname, language]);
 
   const effectiveUid = user?.uid;
+  const accountActive = Boolean(userProfile && (userProfile.status ?? 'active') === 'active');
 
   useEffect(() => {
-    if (!user || !effectiveUid) {
+    if (!accountActive || !effectiveUid) {
       setUnreadCount(0);
       setUnreadCountsBySender({});
       return;
@@ -132,13 +136,16 @@ export default function App() {
          counts[senderId] = (counts[senderId] || 0) + 1;
       });
       setUnreadCountsBySender(counts);
+    }, () => {
+      setUnreadCount(0);
+      setUnreadCountsBySender({});
     });
     return () => unsubscribeUnread();
-  }, [user, effectiveUid]);
+  }, [accountActive, effectiveUid]);
 
   // Live user presence tracking in Firestore (with heartbeat & visibility sync)
   useEffect(() => {
-    if (!user || !effectiveUid) return;
+    if (!accountActive || !effectiveUid) return;
     const userRef = doc(db, 'users', effectiveUid);
 
     const markOnline = () => {
@@ -200,82 +207,97 @@ export default function App() {
         markOffline();
       }
     };
-  }, [user, effectiveUid]);
+  }, [accountActive, effectiveUid]);
 
   useEffect(() => {
-    let active = true;
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      if (!active) return;
-
-      if (!currentUser) {
-        // Restore Firebase session automatically if an active Better Auth session cookie exists
-        try {
-          const { data: betterSession } = await authClient.getSession();
-          if (betterSession?.user) {
-            await syncBetterAuthToFirebase();
-            return;
-          }
-        } catch {
-          // No active Better Auth session; proceed as signed out
-        }
-      }
-
+    return onAuthStateChanged(auth, currentUser => {
       setUser(currentUser);
-      if (currentUser) {
-        if (window.location.pathname.startsWith('/auth')) {
-          navigate('/');
-        }
-        setLoadingProfile(true);
-        try {
-          const targetUid = currentUser.uid;
-          const userDocSnap = await getDoc(doc(db, 'users', targetUid));
-          let currentRole = 'orang_tua'; // default
-          if (userDocSnap.exists()) {
-            const data = userDocSnap.data();
-            currentRole = data.role || 'orang_tua';
-            setUserProfile({ ...data, uid: targetUid } as UserProfile);
-          } else {
-            // Provide a default user profile if none exists
-            const fallbackProfile: UserProfile = { uid: targetUid, email: currentUser.email || '', role: 'orang_tua' };
-            setUserProfile(fallbackProfile);
-          }
-
-          if (currentRole === 'admin') {
-             setView('ADMIN_DASHBOARD');
-          } else if (currentRole === 'nakes') {
-             setView('NAKES_DASHBOARD');
-          } else {
-            const q = query(collection(db, 'childProfiles'), where('userId', '==', targetUid));
-            const querySnapshot = await getDocs(q);
-            const profiles: ChildProfile[] = [];
-            querySnapshot.forEach((docSnap) => {
-              profiles.push({ id: docSnap.id, ...docSnap.data() } as ChildProfile);
-            });
-            setChildProfiles(profiles);
-            if (profiles.length > 0) {
-              setActiveProfileId(profiles[0].id || null);
-              setView('DASHBOARD');
-            } else {
-              setView('ONBOARDING');
-            }
-          }
-        } catch (err) {
-          console.error("Error fetching user data", err);
-        } finally {
-          setLoadingProfile(false);
-        }
-      } else {
-        setUserProfile(null);
-        setChildProfiles([]);
-        setActiveProfileId(null);
-      }
+      setUserProfile(null);
+      setChildProfiles([]);
+      setActiveProfileId(null);
+      setTargetChatUser(null);
+      setLoadingAccount(Boolean(currentUser));
+      setGoogleLinked(Boolean(currentUser?.providerData.some(({ providerId }) => providerId === GoogleAuthProvider.PROVIDER_ID)));
+      setGoogleLinkMessage('');
       setLoadingUser(false);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    const profileRef = doc(db, 'users', user.uid);
+    const isGoogleUser = user.emailVerified && user.providerData.some(({ providerId }) => providerId === GoogleAuthProvider.PROVIDER_ID);
+    let active = true;
+    let creatingProfile = false;
+    const unsubscribe = onSnapshot(profileRef, { includeMetadataChanges: true }, snapshot => {
+      if (auth.currentUser?.uid !== user.uid || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
+      if (snapshot.exists()) {
+        setUserProfile({ ...snapshot.data(), uid: user.uid } as UserProfile);
+        setLoadingAccount(false);
+        return;
+      }
+
+      setUserProfile(null);
+      if (isGoogleUser && !creatingProfile) {
+        creatingProfile = true;
+        void runTransaction(db, async transaction => {
+          const existing = await transaction.get(profileRef);
+          if (!existing.exists()) {
+            transaction.set(profileRef, {
+              uid: user.uid,
+              email: user.email ?? '',
+              name: user.displayName || user.email?.split('@')[0] || '',
+              role: 'orang_tua',
+              status: 'active',
+              createdAt: new Date().toISOString(),
+            });
+          }
+        }).catch(() => {
+          if (active) setLoadingAccount(false);
+        });
+        return;
+      }
+      if (!creatingProfile) setLoadingAccount(false);
+    }, () => {
+      setUserProfile(null);
+      setLoadingAccount(false);
     });
     return () => {
       active = false;
       unsubscribe();
     };
-  }, []);
+  }, [user]);
+
+  const accountRole = userProfile?.role;
+  useEffect(() => {
+    if (!effectiveUid || !accountActive) {
+      setChildProfiles([]);
+      setActiveProfileId(null);
+      setLoadingProfile(false);
+      return;
+    }
+    if (window.location.pathname.startsWith('/auth/')) navigate('/');
+    if (accountRole === 'admin' || accountRole === 'nakes') {
+      setView(accountRole === 'admin' ? 'ADMIN_DASHBOARD' : 'NAKES_DASHBOARD');
+      return;
+    }
+
+    let active = true;
+    setLoadingProfile(true);
+    const profilesQuery = query(collection(db, 'childProfiles'), where('userId', '==', effectiveUid));
+    void getDocs(profilesQuery).then(snapshot => {
+      if (!active) return;
+      const profiles = snapshot.docs.map(record => ({ id: record.id, ...record.data() } as ChildProfile));
+      setChildProfiles(profiles);
+      setActiveProfileId(profiles[0]?.id ?? null);
+      setView(profiles.length ? 'DASHBOARD' : 'ONBOARDING');
+    }).catch(error => {
+      if (active) console.error('Error fetching child profiles', error);
+    }).finally(() => {
+      if (active) setLoadingProfile(false);
+    });
+    return () => { active = false; };
+  }, [accountActive, accountRole, effectiveUid, navigate]);
 
   const activeProfile = childProfiles.find(p => p.id === activeProfileId);
 
@@ -301,13 +323,13 @@ export default function App() {
 
   const handleLogout = async () => {
     try {
-      if (effectiveUid && auth.currentUser) {
-        await updateDoc(doc(db, 'users', effectiveUid), {
+      if (effectiveUid && accountActive && auth.currentUser) {
+        void updateDoc(doc(db, 'users', effectiveUid), {
           isOnline: false,
           lastActive: serverTimestamp()
         }).catch(() => {});
       }
-      await signOutBetterAuth();
+      await signOut(auth);
       setUser(null);
       setUserProfile(null);
       setTargetChatUser(null);
@@ -317,6 +339,25 @@ export default function App() {
       navigate('/');
     } catch (err) {
       console.error("Error signing out", err);
+    }
+  };
+
+  const handleLinkGoogle = async () => {
+    if (!user || !accountActive || linkingGoogle) return;
+    setLinkingGoogle(true);
+    setGoogleLinkMessage('');
+    try {
+      await linkWithPopup(user, new GoogleAuthProvider());
+      setGoogleLinked(true);
+      setGoogleLinkMessage(language === 'en' ? 'Google account linked.' : 'Akun Google berhasil dihubungkan.');
+    } catch (error: any) {
+      if (error?.code === 'auth/popup-closed-by-user') return;
+      const alreadyUsed = error?.code === 'auth/credential-already-in-use' || error?.code === 'auth/email-already-in-use';
+      setGoogleLinkMessage(alreadyUsed
+        ? (language === 'en' ? 'This Google account is already linked to another account.' : 'Akun Google ini sudah terhubung ke akun lain.')
+        : (language === 'en' ? 'Could not link Google. Sign in again and retry.' : 'Google belum bisa dihubungkan. Masuk ulang dan coba lagi.'));
+    } finally {
+      setLinkingGoogle(false);
     }
   };
 
@@ -330,7 +371,7 @@ export default function App() {
     setChildProfiles(prev => prev.map(p => p.id === updatedProfile.id ? updatedProfile : p));
   };
 
-  const isLoadingState = loadingUser || loadingProfile;
+  const isLoadingState = loadingUser || loadingAccount || loadingProfile;
   const currentPageKey = isLoadingState
     ? '__boot__'
     : location.pathname === '/panduan'
@@ -474,8 +515,21 @@ export default function App() {
     );
   }
 
+  if (!userProfile) {
+    return (
+      <div className="min-h-screen grid place-items-center bg-slate-50 dark:bg-slate-950 p-6">
+        <div className="max-w-sm text-center space-y-4 text-slate-900 dark:text-slate-100">
+          <p>{language === 'en' ? 'Your account profile is unavailable.' : 'Profil akun Anda belum dapat dibuka.'}</p>
+          <button type="button" onClick={handleLogout} className="rounded-xl bg-teal-800 px-4 py-2 text-white">
+            {t('sidebar.logout')}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   // Enforce suspended user status cleanly on client (EF-02)
-  if (userProfile?.status === 'suspended' && userProfile.role !== 'admin') {
+  if (userProfile?.status === 'suspended') {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-6">
         <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900 rounded-[28px] p-8 shadow-xl text-center space-y-4">
@@ -494,7 +548,7 @@ export default function App() {
           </p>
           <button
             type="button"
-            onClick={() => signOutBetterAuth()}
+            onClick={handleLogout}
             className="w-full py-3 rounded-2xl bg-[#263c32] hover:bg-[#1b2c24] text-white text-sm font-bold cursor-pointer"
           >
             {t('sidebar.logout')}
@@ -505,6 +559,16 @@ export default function App() {
   }
 
   // Wrapped content component goes here...
+  const googleLinkButton = (compact = false) => !googleLinked && (
+    <button type="button" onClick={handleLinkGoogle} disabled={linkingGoogle}
+      aria-label={language === 'en' ? 'Link Google account' : 'Hubungkan Google'}
+      title={language === 'en' ? 'Link Google account' : 'Hubungkan Google'}
+      className={cn('flex items-center gap-3 rounded-xl text-white/70 hover:bg-white/10 hover:text-white disabled:opacity-60', compact ? 'mx-auto w-11 h-11 justify-center' : 'w-full px-4 py-2.5 text-sm font-semibold')}>
+      <Link2 className="w-5 h-5" />
+      {!compact && (language === 'en' ? 'Link Google account' : 'Hubungkan Google')}
+    </button>
+  );
+
   return (
     <>
     <KindoTransitionCurtain active={curtainActive} variant={curtainVariant} />
@@ -665,6 +729,8 @@ export default function App() {
                    {theme === 'dark' ? <Sun className="w-5 h-5 opacity-70" /> : <Moon className="w-5 h-5 opacity-70" />}
                    {theme === 'dark' ? t('Mode Terang') : t('Mode Gelap')}
                 </button>
+                {googleLinkButton()}
+                {googleLinkMessage && <p role="status" className="px-4 text-xs text-white/90">{googleLinkMessage}</p>}
                 <button 
                    onClick={handleLogout}
                    className="flex items-center gap-3 w-full px-4 py-2.5 text-white/70 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition-colors text-sm font-semibold"
@@ -1017,6 +1083,8 @@ export default function App() {
             </div>
           )}
 
+          {googleLinkButton(isSidebarCollapsed)}
+          {googleLinkMessage && <p role="status" className="text-xs text-white/90 px-2 break-words">{googleLinkMessage}</p>}
           {/* Logout */}
           {!isSidebarCollapsed ? (
             <button 

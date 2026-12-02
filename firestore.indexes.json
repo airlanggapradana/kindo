@@ -11,6 +11,7 @@
     {"collectionGroup":"adminLogs","queryScope":"COLLECTION","fields":[{"fieldPath":"adminId","order":"ASCENDING"},{"fieldPath":"timestamp","order":"DESCENDING"}]},
     {"collectionGroup":"users","queryScope":"COLLECTION","fields":[{"fieldPath":"role","order":"ASCENDING"},{"fieldPath":"verificationStatus","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]},
     {"collectionGroup":"users","queryScope":"COLLECTION","fields":[{"fieldPath":"role","order":"ASCENDING"},{"fieldPath":"assignedNakesId","order":"ASCENDING"}]},
+    {"collectionGroup":"users","queryScope":"COLLECTION","fields":[{"fieldPath":"role","order":"ASCENDING"},{"fieldPath":"approvedNakesId","order":"ASCENDING"}]},
     {"collectionGroup":"users","queryScope":"COLLECTION","fields":[{"fieldPath":"role","order":"ASCENDING"},{"fieldPath":"createdAt","order":"ASCENDING"}]},
     {"collectionGroup":"users","queryScope":"COLLECTION","fields":[{"fieldPath":"role","order":"ASCENDING"},{"fieldPath":"lastActive","order":"ASCENDING"}]},
     {"collectionGroup":"supportTickets","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]},

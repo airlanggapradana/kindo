@@ -5,7 +5,7 @@ category: consultation_and_facilities
 audience: [orang_tua, nakes]
 language: id
 keywords: [telekonsultasi, chat nakes, rujukan, nakes rujukan, pesan, panggilan suara, video call, puskesmas terdekat, peta, google maps, rute, gps, lokasi]
-last_updated: 2026-11-27
+last_updated: 2026-12-02
 ---
 
 # Panduan Telekonsultasi Nakes Real-time dan Pencarian Puskesmas Terdekat
@@ -17,11 +17,11 @@ KINDO menyediakan fitur **Konsultasi Nakes** berbasis Cloud Firestore yang menyi
 ### Aturan Rujukan Resmi untuk Orang Tua
 Di KINDO, komunikasi klinis bagi **Orang Tua** mengikuti mekanisme **Khusus Nakes Rujukan Resmi**:
 - Orang tua **tidak dapat memilih atau menghubungi sembarang Nakes secara langsung** sebelum ada penetapan rujukan pendampingan.
-- Rujukan pendampingan diterbitkan langsung oleh **Tenaga Kesehatan terverifikasi** (Dokter, Bidan, Ahli Gizi, atau Kader Posyandu/Puskesmas) dengan cara mengklaim/menugaskan akun orang tua melalui Dashboard Nakes (`assignedNakesId`).
+- **Administrator** menugaskan Nakes terverifikasi sebagai pendamping melalui Dashboard Admin. Penugasan yang disetujui memberikan akses ke profil anak dan hasil skrining untuk Nakes tersebut.
 - Jika akun Orang Tua **belum memiliki Nakes Rujukan**, halaman Konsultasi Nakes akan menampilkan status *"Belum Ada Nakes Rujukan"* beserta 3 tahapan alur penerbitan rujukan:
   1. **Skrining KPSP Balita**: Orang tua mengisi profil anak dan melakukan skrining KPSP 10 pertanyaan di Dashboard.
-  2. **Tinjauan Klinis Nakes**: Tenaga medis wilayah/Posyandu/Puskesmas memeriksa profil anak, hasil evaluasi KPSP, dan kurva pertumbuhan.
-  3. **Rujukan Otomatis Terhubung**: Setelah Nakes menerbitkan rujukan (mengklaim pasien), ruang chat konsultasi langsung otomatis terbuka bagi Orang Tua.
+  2. **Penugasan Nakes**: Administrator menetapkan Nakes terverifikasi sebagai pendamping.
+  3. **Konsultasi Terhubung**: Orang tua dapat berkonsultasi dengan Nakes yang ditugaskan melalui menu Konsultasi Nakes.
 - Jika Orang Tua mencoba membuka kontak Nakes yang **bukan** Nakes Rujukan resminya, akses pengiriman pesan serta panggilan suara/video akan terkunci dengan keterangan *"Konsultasi Terkunci: Khusus Nakes Rujukan"*, disertai tombol cepat untuk berpindah ke chat Nakes Rujukan.
 
 ### Fitur di Dalam Ruang Konsultasi Orang Tua

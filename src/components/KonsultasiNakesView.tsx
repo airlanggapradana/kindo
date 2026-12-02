@@ -363,15 +363,15 @@ const KONSULTASI_I18N = {
     badgeNeedReferral: 'Perlu Rujukan',
     badgeNotReferred: 'Bukan Nakes Rujukan',
     lockedChatBannerTitle: 'Konsultasi Terkunci: Khusus Nakes Rujukan',
-    lockedChatBannerDesc: 'Sesuai regulasi medis resmi, pasien hanya dapat melakukan interaksi chat klinis kepada Tenaga Kesehatan yang telah merujuk dan mendampingi buah hati Anda. Rujukan diterbitkan langsung oleh pihak Tenaga Kesehatan, bukan dari pasien.',
+    lockedChatBannerDesc: 'Chat konsultasi tersedia dengan Nakes pendamping yang ditugaskan oleh Admin KINDO.',
     noReferralAlertTitle: 'Belum Ada Nakes Rujukan',
-    noReferralAlertDesc: 'Surat rujukan klinis hanya dapat diterbitkan langsung oleh Tenaga Kesehatan pendamping (dokter/bidan/posyandu) berdasarkan hasil evaluasi tumbuh kembang atau skrining KPSP. Pasien tidak dapat memilih nakes rujukan secara mandiri.',
+    noReferralAlertDesc: 'Admin KINDO perlu menugaskan Nakes terverifikasi sebagai pendamping sebelum konsultasi dibuka.',
     switchToReferredAction: 'Buka Chat Nakes Rujukan',
     callRestricted: 'Panggilan suara dan telekonsultasi hanya dapat dilakukan kepada Tenaga Medis rujukan pendamping anak Anda.',
     officialReferralTitle: 'Tenaga Medis Rujukan Resmi Terverifikasi',
     officialReferralDesc: 'Anda terhubung langsung dengan Nakes rujukan pendamping anak Anda untuk pemantauan tumbuh kembang dan konsultasi klinis.',
     awaitingNakesReferral: 'Menunggu Surat Rujukan dari Nakes',
-    awaitingNakesReferralNote: 'Tenaga Kesehatan wilayah/Posyandu akan meninjau kondisi anak Anda dan menerbitkan rujukan pendampingan secara langsung.',
+    awaitingNakesReferralNote: 'Hubungi pengelola layanan untuk menanyakan penugasan Nakes pendamping.',
     parentHeaderTitle: 'Nakes Rujukan Anda',
     parentHeaderSubtitle: 'Komunikasi privat dengan dokter / bidan pendamping',
     emptyReferralTitle: 'Belum Ada Nakes Rujukan',
@@ -379,10 +379,10 @@ const KONSULTASI_I18N = {
     howToGetReferralTitle: 'Alur Penerbitan Rujukan:',
     step1Title: 'Skrining KPSP Balita',
     step1Desc: 'Lakukan skrining berkala 10 pertanyaan perkembangan anak di menu Dashboard.',
-    step2Title: 'Tinjauan Klinis Nakes',
-    step2Desc: 'Tenaga Medis Posyandu/Puskesmas memeriksa hasil evaluasi dan kurva pertumbuhan.',
+    step2Title: 'Penugasan Nakes',
+    step2Desc: 'Admin menetapkan Nakes terverifikasi sebagai pendamping.',
     step3Title: 'Rujukan Otomatis Terhubung',
-    step3Desc: 'Nakes menerbitkan rujukan dan ruang chat konsultasi langsung otomatis terbuka.',
+    step3Desc: 'Ruang chat terbuka setelah penugasan disetujui.',
     backToDashboardAction: 'Buka Dashboard & Skrining',
     referralOnlyBadge: 'Khusus Rujukan Resmi',
     featureKmsTitle: 'Evaluasi Kurva KMS',
@@ -403,7 +403,7 @@ const KONSULTASI_I18N = {
     nakesAssignedBannerTitle: 'Pasien Dampingan Resmi Anda',
     nakesAssignedBannerDesc: 'Anda terdaftar sebagai Nakes pendamping resmi untuk pasien ini. Berikan evaluasi KPSP, saran stimulasi, atau tindak lanjut gizi balita.',
     nakesUnassignedBannerTitle: 'Orang Tua Belum Dirujuk ke Anda',
-    nakesUnassignedBannerDesc: 'Akun orang tua ini belum masuk daftar rujukan Anda. Anda dapat menerbitkan rujukan pendampingan melalui Dashboard Nakes.',
+    nakesUnassignedBannerDesc: 'Hubungi Admin untuk meninjau penugasan pendampingan akun ini.',
     nakesOfflineTitle: 'Orang Tua / Pasien Sedang Offline',
     nakesOfflineFallbackDesc: 'Pesan arahan klinis Anda akan tersimpan dan diterima saat orang tua membuka aplikasi kembali.',
     nakesQuickRepliesLabel: 'Balasan Cepat:',
@@ -502,15 +502,15 @@ const KONSULTASI_I18N = {
     badgeNeedReferral: 'Referral Required',
     badgeNotReferred: 'Not Referred Worker',
     lockedChatBannerTitle: 'Consultation Locked: Referred Nakes Only',
-    lockedChatBannerDesc: 'Under clinical medical regulations, patients can only chat with the official health worker who directly assigned a referral to supervise your child. Referrals are strictly issued by health workers.',
+    lockedChatBannerDesc: 'Consultation chat is available with the health professional assigned by a KINDO administrator.',
     noReferralAlertTitle: 'No Referred Health Worker Yet',
-    noReferralAlertDesc: 'Clinical referrals can only be directly issued by your healthcare provider (doctor/midwife/health center) based on child evaluation or KPSP screening. Parents cannot assign referrals themselves.',
+    noReferralAlertDesc: 'A KINDO administrator must assign a verified health professional before consultation opens.',
     switchToReferredAction: 'Open Referred Chat',
     callRestricted: 'Voice and video calls are strictly restricted to your officially assigned referral health worker.',
     officialReferralTitle: 'Official Verified Referral Health Worker',
     officialReferralDesc: 'You are directly connected with your assigned referral health worker for developmental monitoring and clinical consultation.',
     awaitingNakesReferral: 'Awaiting Referral from Health Worker',
-    awaitingNakesReferralNote: 'Your local health worker or health post will review your child\'s records and issue an official referral directly.',
+    awaitingNakesReferralNote: 'Contact KINDO support about assigning a health professional.',
     parentHeaderTitle: 'Your Referred Health Worker',
     parentHeaderSubtitle: 'Private consultation with your assigned doctor/midwife',
     emptyReferralTitle: 'No Referred Health Worker Yet',
@@ -518,10 +518,10 @@ const KONSULTASI_I18N = {
     howToGetReferralTitle: 'Referral Issuance Flow:',
     step1Title: 'Toddler KPSP Screening',
     step1Desc: 'Complete periodic 10-question development questionnaires on the Dashboard.',
-    step2Title: 'Clinical Review by Health Worker',
-    step2Desc: 'Health center / Posyandu doctors review the growth evaluation data.',
+    step2Title: 'Care Assignment',
+    step2Desc: 'An administrator assigns a verified health professional.',
     step3Title: 'Automatic Referral Connection',
-    step3Desc: 'Your health worker claims the referral and direct chat unlocks right here.',
+    step3Desc: 'Chat becomes available after the assignment is approved.',
     backToDashboardAction: 'Open Dashboard & Screening',
     referralOnlyBadge: 'Official Referral Only',
     featureKmsTitle: 'KMS Growth Curve Evaluation',
@@ -542,7 +542,7 @@ const KONSULTASI_I18N = {
     nakesAssignedBannerTitle: 'Your Officially Referred Patient',
     nakesAssignedBannerDesc: 'You are registered as the official supervising health worker for this patient. Provide KPSP review, stimulation advice, or nutrition follow-up.',
     nakesUnassignedBannerTitle: 'Parent Not Yet Referred to You',
-    nakesUnassignedBannerDesc: 'This parent account is not yet in your official referral list. You can issue a supervising referral from the Nakes Dashboard.',
+    nakesUnassignedBannerDesc: 'Contact an administrator to review the care assignment for this account.',
     nakesOfflineTitle: 'Parent / Patient is Currently Offline',
     nakesOfflineFallbackDesc: 'Your clinical guidance will be saved and delivered when the parent returns.',
     nakesQuickRepliesLabel: 'Quick Replies:',
@@ -609,7 +609,7 @@ export default function KonsultasiNakesView({
   const [selectedContact, setSelectedContact] = useState<ContactItem | null>(() => {
     if (initialTargetUser) {
       if (currentUser.role === 'orang_tua') {
-        const assignedId = currentUser.assignedNakesId;
+        const assignedId = currentUser.approvedNakesId;
         if (!assignedId || (assignedId !== initialTargetUser.uid && (initialTargetUser as any).id !== assignedId)) {
           return null;
         }
@@ -647,8 +647,7 @@ export default function KonsultasiNakesView({
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [voiceSeconds, setVoiceSeconds] = useState(0);
 
-  // Live Referral & Assignment state (managed authoritatively by healthcare providers)
-  const [liveAssignedNakesId, setLiveAssignedNakesId] = useState<string | null>(currentUser.assignedNakesId || null);
+  const [liveAssignedNakesId, setLiveAssignedNakesId] = useState<string | null>(currentUser.approvedNakesId || null);
 
   // Keep current user's assigned referral in sync live with Firestore
   useEffect(() => {
@@ -656,9 +655,7 @@ export default function KonsultasiNakesView({
     const unsub = onSnapshot(doc(db, 'users', currentUser.uid), (docSnap) => {
       if (docSnap.exists()) {
         const d = docSnap.data();
-        if (d.assignedNakesId !== undefined) {
-          setLiveAssignedNakesId(d.assignedNakesId || null);
-        }
+        setLiveAssignedNakesId(d.approvedNakesId || null);
       }
     });
     return () => unsub();
@@ -692,7 +689,9 @@ export default function KonsultasiNakesView({
     setLoadingContacts(true);
     const targetRole = currentUser.role === 'nakes' ? 'orang_tua' : 'nakes';
     if (currentUser.role === 'nakes' && !currentUser.isVerified) { setRawUserDocs([]); setLoadingContacts(false); return; }
-    const qUsers = query(collection(db, 'users'), where('role', '==', targetRole));
+    const qUsers = currentUser.role === 'nakes'
+      ? query(collection(db, 'users'), where('role', '==', targetRole), where('approvedNakesId', '==', currentUser.uid))
+      : query(collection(db, 'users'), where('role', '==', targetRole));
 
     const unsubscribeUsers = onSnapshot(qUsers, (snapshot) => {
       const docs = snapshot.docs.map(docSnap => ({
@@ -703,11 +702,12 @@ export default function KonsultasiNakesView({
       setLoadingContacts(false);
     }, (err) => {
       console.error('Firestore users onSnapshot error:', err);
+      setRawUserDocs([]);
       setLoadingContacts(false);
     });
 
     return () => unsubscribeUsers();
-  }, [currentUser.role]);
+  }, [currentUser.role, currentUser.uid, currentUser.isVerified]);
 
   // 1b. Live listener on assigned nakes document for parent (ensures live presence even if outside query)
   useEffect(() => {
@@ -731,7 +731,7 @@ export default function KonsultasiNakesView({
       setChildMap({});
       return;
     }
-    const assignedParents = rawUserDocs.filter(item => item.data.assignedNakesId === currentUser.uid).map(item => item.docId);
+    const assignedParents = rawUserDocs.filter(item => item.data.approvedNakesId === currentUser.uid).map(item => item.docId);
     if (!assignedParents.length) { setChildMap({}); return; }
     const namesByParent: Record<string, string> = {};
     const unsubscribers = [] as (() => void)[];
@@ -822,7 +822,7 @@ export default function KonsultasiNakesView({
       const uid = data.uid || docId;
       const isAssigned = currentUser.role === 'orang_tua'
         ? Boolean(liveAssignedNakesId && (liveAssignedNakesId === uid || liveAssignedNakesId === docId))
-        : data.assignedNakesId === currentUser.uid;
+        : data.approvedNakesId === currentUser.uid;
 
       const msgMeta = messageMetaMap[uid];
 

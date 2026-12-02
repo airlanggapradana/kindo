@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
+import { createUserWithEmailAndPassword, GoogleAuthProvider, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut } from 'firebase/auth';
+import { doc, setDoc } from 'firebase/firestore';
 import { Loader2, Users, Stethoscope, ArrowLeft, AlertCircle, ShieldCheck, Zap } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '../lib/utils';
 import { UserRole } from '../types';
 import { applySEO, PAGE_SEO } from '../lib/seo';
 import { resolveQuickLoginAccounts, type QuickLoginAccount } from '../lib/quickLogin';
-import { signInWithBetterAuth, signUpWithBetterAuth } from '../lib/auth-client';
+import { auth, db } from '../lib/firebase';
 import { KINDO_LOGO_URL } from './PageTransition';
 
 const QUICK_LOGIN_ACCOUNTS: QuickLoginAccount[] = import.meta.env.DEV
@@ -28,17 +30,10 @@ const QUICK_LOGIN_ICONS: Record<UserRole, React.ComponentType<{ className?: stri
 
 function getAuthErrorMessage(err: any): string {
   const code = err?.code;
-  if (
-    code === 'USER_ALREADY_EXISTS' ||
-    code === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL' ||
-    code === 'auth/email-already-in-use'
-  ) {
+  if (code === 'auth/email-already-in-use') {
     return 'Email ini sudah terdaftar. Silakan login atau gunakan email lain.';
   }
   if (
-    code === 'INVALID_EMAIL_OR_PASSWORD' ||
-    code === 'INVALID_PASSWORD' ||
-    code === 'USER_NOT_FOUND' ||
     code === 'auth/invalid-credential' ||
     code === 'auth/invalid-login-credentials' ||
     code === 'auth/wrong-password' ||
@@ -46,22 +41,25 @@ function getAuthErrorMessage(err: any): string {
   ) {
     return 'Email atau kata sandi tidak sesuai. Silakan periksa kembali.';
   }
-  if (code === 'PASSWORD_TOO_SHORT' || code === 'auth/weak-password') {
+  if (code === 'auth/weak-password') {
     return 'Kata sandi terlalu pendek. Gunakan minimal 6 karakter.';
   }
-  if (code === 'PASSWORD_TOO_LONG') {
-    return 'Kata sandi terlalu panjang. Gunakan maksimal 128 karakter.';
-  }
-  if (code === 'INVALID_EMAIL' || code === 'auth/invalid-email') {
+  if (code === 'auth/invalid-email') {
     return 'Format alamat email tidak valid. Silakan periksa kembali.';
   }
   if (code === 'auth/user-disabled') {
     return 'Akun Anda sedang dinonaktifkan oleh Administrator. Hubungi pengelola untuk informasi lebih lanjut.';
   }
-  if (code === 'TOO_MANY_REQUESTS' || code === 'auth/too-many-requests' || err?.status === 429) {
+  if (code === 'auth/too-many-requests') {
     return 'Terlalu banyak percobaan gagal. Silakan tunggu beberapa saat sebelum mencoba kembali.';
   }
-  return `Terjadi kendala: ${err?.message || 'Silakan coba lagi.'}`;
+  if (code === 'auth/account-exists-with-different-credential') {
+    return 'Masuk dengan metode akun lama Anda, lalu pilih Hubungkan Google dari menu akun.';
+  }
+  if (code === 'auth/popup-blocked') {
+    return 'Izinkan jendela pop-up untuk membuka login Google.';
+  }
+  return 'Terjadi kendala. Silakan coba lagi.';
 }
 
 export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: () => void, initialMode?: 'login' | 'register' }) {
@@ -90,6 +88,7 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
   const [loading, setLoading] = useState(false);
   const [quickLoginRole, setQuickLoginRole] = useState<UserRole | null>(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   const [provinces, setProvinces] = useState<any[]>([]);
   const [regencies, setRegencies] = useState<any[]>([]);
@@ -154,7 +153,9 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
+    setNotice('');
     
     if (!email || !password) {
       setError('Email dan kata sandi harus diisi.');
@@ -183,32 +184,76 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
     setLoading(true);
     try {
       if (isLogin) {
-        await signInWithBetterAuth(email.trim(), password);
+        await signInWithEmailAndPassword(auth, email.trim(), password);
       } else {
         const selectedProvName = provinces.find(p => p.code === selectedProvince)?.name || '';
         const selectedRegName = regencies.find(r => r.code === selectedRegency)?.name || '';
         const selectedDistName = districts.find(d => d.code === selectedDistrict)?.name || '';
         const selectedVillName = villages.find(v => v.code === selectedVillage)?.name || '';
 
-        await signUpWithBetterAuth({
-          email: email.trim(),
-          password,
-          name: fullName.trim(),
-          role: role === 'nakes' ? 'nakes' : 'orang_tua',
-          sip: role === 'nakes' ? sip.trim() : undefined,
-          province: selectedProvName,
-          regency: selectedRegName,
-          district: selectedDistName,
-          village: selectedVillName,
-          provinceCode: selectedProvince,
-          regencyCode: selectedRegency,
-          districtCode: selectedDistrict,
-          villageCode: selectedVillage,
-        });
+        const { user } = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        const isNakes = role === 'nakes';
+        try {
+          await setDoc(doc(db, 'users', user.uid), {
+            uid: user.uid,
+            email: user.email,
+            name: fullName.trim(),
+            role: isNakes ? 'nakes' : 'orang_tua',
+            ...(isNakes ? { sip: sip.trim(), isVerified: false, verificationStatus: 'pending' } : {}),
+            province: selectedProvName,
+            regency: selectedRegName,
+            district: selectedDistName,
+            village: selectedVillName,
+            provinceCode: selectedProvince,
+            regencyCode: selectedRegency,
+            districtCode: selectedDistrict,
+            villageCode: selectedVillage,
+            createdAt: new Date().toISOString(),
+          });
+        } catch (error) {
+          await signOut(auth);
+          throw error;
+        }
       }
     } catch (err: any) {
-      console.error(err);
       setError(getAuthErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    if (loading) return;
+    setError('');
+    setNotice('');
+    setLoading(true);
+    try {
+      await signInWithPopup(auth, new GoogleAuthProvider());
+    } catch (err: any) {
+      if (err?.code !== 'auth/popup-closed-by-user') setError(getAuthErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    if (loading) return;
+    setError('');
+    setNotice('');
+    if (!email.trim()) {
+      setError('Isi alamat email untuk mengatur ulang kata sandi.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      setNotice('Jika email terdaftar, tautan untuk mengatur ulang kata sandi akan dikirim.');
+    } catch (err: any) {
+      if (err?.code === 'auth/user-not-found') {
+        setNotice('Jika email terdaftar, tautan untuk mengatur ulang kata sandi akan dikirim.');
+      } else {
+        setError(getAuthErrorMessage(err));
+      }
     } finally {
       setLoading(false);
     }
@@ -231,9 +276,8 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
     setQuickLoginRole(account.role);
     setLoading(true);
     try {
-      await signInWithBetterAuth(account.email, account.password);
+      await signInWithEmailAndPassword(auth, account.email, account.password);
     } catch (err: any) {
-      console.error(err);
       setError(getAuthErrorMessage(err));
     } finally {
       setLoading(false);
@@ -304,6 +348,10 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span className="leading-relaxed">{error}</span>
           </div>
+        )}
+
+        {notice && (
+          <p role="status" className="mb-5 rounded-xl bg-teal-50 p-3 text-sm text-teal-900 dark:bg-teal-950 dark:text-teal-200">{notice}</p>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -513,6 +561,19 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
           </button>
         </form>
 
+        {isLogin && (
+          <div className="mt-4 space-y-3">
+            <button type="button" onClick={handleGoogleLogin} disabled={loading}
+              className="w-full min-h-12 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold cursor-pointer disabled:opacity-60">
+              Masuk dengan Google
+            </button>
+            <button type="button" onClick={handlePasswordReset} disabled={loading}
+              className="block mx-auto text-sm font-medium text-teal-800 dark:text-teal-300 cursor-pointer disabled:opacity-60">
+              Lupa kata sandi?
+            </button>
+          </div>
+        )}
+
         {import.meta.env.DEV && isLogin && QUICK_LOGIN_ACCOUNTS.length > 0 && (
           <div className="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800">
             <div className="flex items-center justify-between gap-2 mb-3">
@@ -585,6 +646,7 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
             type="button"
             onClick={() => {
               setError('');
+              setNotice('');
               setPassword('');
               setConfirmPassword('');
               if (isLogin) {

@@ -493,7 +493,7 @@ async function fetchUserScreeningViaFirestoreRest(
       name: typeof userFields.name === 'string' ? userFields.name : undefined,
       role: (userFields.role as UserRole | undefined) ?? 'orang_tua',
       assignedNakesId:
-        typeof userFields.assignedNakesId === 'string' ? userFields.assignedNakesId : null,
+        typeof userFields.approvedNakesId === 'string' ? userFields.approvedNakesId : null,
     },
     profiles: profileRows as unknown as ChildProfile[],
     results: resultRows as unknown as QuestionnaireResult[],
@@ -528,7 +528,7 @@ async function fetchUserScreeningViaAdminSdk(uid: string): Promise<RawUserScreen
       name: typeof userData?.name === 'string' ? userData.name : undefined,
       role: (userData?.role as UserRole | undefined) ?? 'orang_tua',
       assignedNakesId:
-        typeof userData?.assignedNakesId === 'string' ? userData.assignedNakesId : null,
+        typeof userData?.approvedNakesId === 'string' ? userData.approvedNakesId : null,
     },
     profiles,
     results,

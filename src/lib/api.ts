@@ -2,10 +2,8 @@ import { auth } from './firebase';
 
 export async function authorizedFetch(path: string, options: RequestInit = {}) {
   const user = auth.currentUser;
+  if (!user) throw new Error('Silakan masuk kembali untuk menggunakan fitur ini.');
   const headers = new Headers(options.headers);
-  if (user) {
-    const token = await user.getIdToken();
-    headers.set('Authorization', `Bearer ${token}`);
-  }
-  return fetch(path, { credentials: 'include', ...options, headers });
+  headers.set('Authorization', `Bearer ${await user.getIdToken()}`);
+  return fetch(path, { ...options, headers });
 }

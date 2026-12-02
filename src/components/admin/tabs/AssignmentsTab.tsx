@@ -49,8 +49,8 @@ export default function AssignmentsTab({ userProfile, pushToast }: AssignmentsTa
     const map: Record<string, number> = {};
     nakesList.forEach((n) => (map[n.uid] = 0));
     parents.forEach((p) => {
-      if (p.assignedNakesId && map[p.assignedNakesId] !== undefined) {
-        map[p.assignedNakesId] += 1;
+      if (p.approvedNakesId && map[p.approvedNakesId] !== undefined) {
+        map[p.approvedNakesId] += 1;
       }
     });
     return map;
@@ -84,7 +84,7 @@ export default function AssignmentsTab({ userProfile, pushToast }: AssignmentsTa
     setBusy(true);
     try {
       const prevNakesId = parent.assignedNakesId || null;
-      await updateDoc(doc(db, 'users', parent.uid), { assignedNakesId: targetNakesId });
+      await updateDoc(doc(db, 'users', parent.uid), { assignedNakesId: targetNakesId, approvedNakesId: targetNakesId });
       await writeAdminLog({
         action: 'REASSIGN_PATIENT',
         adminProfile: userProfile,
@@ -113,7 +113,7 @@ export default function AssignmentsTab({ userProfile, pushToast }: AssignmentsTa
       const targets = parents.filter((p) => selectedParentIds.includes(p.uid));
       const batch = writeBatch(db);
       targets.forEach((p) => {
-        batch.update(doc(db, 'users', p.uid), { assignedNakesId: bulkNakesId });
+        batch.update(doc(db, 'users', p.uid), { assignedNakesId: bulkNakesId, approvedNakesId: bulkNakesId });
       });
       await batch.commit();
       await Promise.all(
@@ -142,12 +142,12 @@ export default function AssignmentsTab({ userProfile, pushToast }: AssignmentsTa
   const unassignedParents = useMemo(
     () =>
       parents
-        .filter((p) => !p.assignedNakesId)
+        .filter((p) => !p.approvedNakesId)
         .sort((a, b) => formatRelativeDays(b.createdAt) - formatRelativeDays(a.createdAt)),
     [parents],
   );
 
-  const assignedParents = useMemo(() => parents.filter((p) => Boolean(p.assignedNakesId)), [parents]);
+  const assignedParents = useMemo(() => parents.filter((p) => Boolean(p.approvedNakesId)), [parents]);
 
   if (loading) {
     return (
@@ -303,7 +303,7 @@ export default function AssignmentsTab({ userProfile, pushToast }: AssignmentsTa
                     </p>
                     {currentNakes && (
                       <p className="text-[11px] text-[#0F766E] dark:text-teal-400 font-semibold mt-0.5">
-                        Nakes saat ini: {currentNakes.name || currentNakes.email}
+                      {p.approvedNakesId ? 'Nakes saat ini' : 'Penugasan lama belum disetujui'} · {currentNakes.name || currentNakes.email}
                       </p>
                     )}
                   </div>
@@ -324,7 +324,7 @@ export default function AssignmentsTab({ userProfile, pushToast }: AssignmentsTa
                   )}
                   <select
                     disabled={busy}
-                    value={p.assignedNakesId || ''}
+                    value={p.approvedNakesId || ''}
                     onChange={(e) => assignSingle(p, e.target.value || null)}
                     className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
                   >

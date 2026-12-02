@@ -4,8 +4,8 @@ title: Panduan Khusus Tenaga Kesehatan (Nakes) dan Administrator KINDO
 category: role_guides
 audience: [nakes, admin]
 language: id
-keywords: [nakes, tenaga kesehatan, dokter, bidan, kader, verifikasi sip, klaim pasien, pasien saya, prioritas penyimpangan, admin, dashboard admin, tambah nakes, audit log]
-last_updated: 2026-11-27
+keywords: [nakes, tenaga kesehatan, dokter, bidan, kader, verifikasi sip, penugasan pasien, pasien saya, prioritas penyimpangan, admin, dashboard admin, tambah nakes, audit log]
+last_updated: 2026-12-02
 ---
 
 # Panduan Khusus Tenaga Kesehatan (Nakes) dan Administrator KINDO
@@ -15,20 +15,19 @@ last_updated: 2026-11-27
 ### Alur Verifikasi Nomor SIP Nakes
 1. Nakes yang mendaftar sendiri melalui halaman `/auth/register` wajib mengisi **Nama Lengkap & Gelar**, **Nomor SIP (Surat Izin Praktik)**, **Email**, **Kata Sandi**, dan **Wilayah Faskes** (Provinsi s.d. Kelurahan/Desa).
 2. Sebelum disetujui Admin, akun berstatus **Menunggu Verifikasi SIP** (`isVerified = false`). Sebuah panel peringatan kuning akan tampil di bagian atas Dashboard Nakes.
-3. Selama belum terverifikasi, tombol **Pilih / Layani Pasien (Klaim Pasien)** dalam keadaan nonaktif. Setelah Admin menyetujui SIP, lencana berubah menjadi **Terverifikasi** (hijau) dan seluruh fitur pendampingan aktif penuh.
+3. Setelah Admin menyetujui SIP, lencana berubah menjadi **Terverifikasi** (hijau). Nakes dapat melihat pasien yang ditugaskan oleh Admin.
 4. Alternatifnya, akun Nakes yang didaftarkan langsung oleh Administrator melalui Admin Dashboard akan **otomatis terverifikasi** dan langsung aktif digunakan.
 
 ### Ringkasan Dashboard Tenaga Kesehatan
 Dashboard Nakes dirancang untuk membantu tenaga medis memprioritaskan anak yang paling membutuhkan perhatian klinis:
 
 #### 3 Kartu Indikator Utama (KPI)
-1. **Total Pasien Dampingan**: Jumlah orang tua yang telah diklaim dan berada di bawah pendampingan Nakes tersebut.
+1. **Total Pasien Dampingan**: Jumlah orang tua yang ditugaskan oleh Admin kepada Nakes tersebut.
 2. **Pesan Masuk Belum Dibaca**: Jumlah pesan chat dari pasien dampingan yang belum dibaca oleh Nakes (dilengkapi lencana *Baru*).
 3. **Kasus Butuh Perhatian Khusus**: Jumlah anak dari pasien dampingan yang skor KPSP terakhirnya di bawah 9 (kategori **Meragukan** atau **Penyimpangan**).
 
-#### Dua Tab Manajemen Pasien & Pencarian
+#### Pasien Dampingan dan Pencarian
 - **Tab Pasien Saya**: Menampilkan daftar akun Orang Tua yang sudah menjadi pasien rujukan resmi Nakes tersebut, lengkap dengan seluruh profil anak dan skor KPSP terakhirnya.
-- **Tab Daftar Orang Tua (Belum Ditugaskan)**: Menampilkan daftar Orang Tua terdaftar yang belum memiliki Nakes pendamping (`assignedNakesId` masih kosong).
 - **Kotak Pencarian**: Nakes dapat mencari berdasarkan nama orang tua, alamat email, atau nama anak.
 
 #### Prioritas Pengurutan Otomatis (Triage Visual)
@@ -37,12 +36,10 @@ Daftar pasien pada Dashboard Nakes secara otomatis **diurutkan berdasarkan skor 
 - Anak dengan skor **7–8 (Meragukan)** disorot dengan kartu **kuning/amber**.
 - Anak dengan skor **9–10 (Sesuai)** tampil dengan gaya netral standar.
 
-### Cara Mengklaim Pasien dan Memulai Konsultasi Pasien
-1. Buka tab **Daftar Orang Tua (Belum Ditugaskan)** pada Dashboard Nakes.
-2. Tinjau data orang tua, domisili, dan daftar anak beserta hasil skrining KPSP terakhirnya.
-3. Klik tombol **Pilih / Layani Pasien** pada kartu orang tua yang ingin didampingi. (Hanya bisa dilakukan jika akun Nakes sudah **Terverifikasi**).
-4. Setelah berhasil diklaim, akun orang tua otomatis berpindah ke tab **Pasien Saya** dan ruang chat **Konsultasi Nakes** pada akun orang tua tersebut langsung terbuka untuk Nakes yang bersangkutan.
-5. Untuk berkonsultasi, klik tombol **Chat Orang Tua** pada kartu pasien atau buka menu **Konsultasi Pasien** di sidebar.
+### Cara Memulai Konsultasi Pasien
+1. Buka **Pasien Saya** pada Dashboard Nakes setelah Admin mengonfirmasi penugasan.
+2. Tinjau profil anak dan hasil skrining KPSP pasien yang ditugaskan.
+3. Klik **Chat Orang Tua** pada kartu pasien atau buka menu **Konsultasi Pasien** di sidebar.
 
 ### Fitur Ruang Konsultasi Pasien untuk Nakes
 Di dalam halaman **Konsultasi Pasien**:

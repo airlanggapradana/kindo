@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { db } from '../lib/firebase';
-import { collection, query, where, getDocs, orderBy, updateDoc, doc } from 'firebase/firestore';
+import { collection, query, where, getDocs, onSnapshot } from 'firebase/firestore';
 import { UserProfile, ChildProfile, QuestionnaireResult } from '../types';
 import { 
-  Loader2, Users, Search, ChevronRight, Activity, Smile, MapPin, 
-  MessageSquare, User as UserIcon, ShieldCheck, FileText, CalendarClock, 
-  AlertTriangle, AlertOctagon, CheckCircle2, ShieldAlert
+  Loader2, Users, Search, ChevronRight, Activity, Smile,
+  MessageSquare, ShieldCheck, ShieldAlert
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import StatusBadge, { getKpspStatusInfo } from './domain/StatusBadge';
@@ -35,22 +34,21 @@ export default function NakesDashboardView({
   const [parents, setParents] = useState<ParentData[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [activeTab, setActiveTab] = useState<'my_patients' | 'unassigned'>('my_patients');
-  const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
   const { t } = useLanguage();
 
-  const fetchData = async () => {
+  useEffect(() => {
     if (!userProfile.isVerified) { setParents([]); setLoading(false); return; }
-    try {
-      setLoading(true);
-      const usersQ = query(collection(db, 'users'), where('role', '==', 'orang_tua'));
-      const usersSnap = await getDocs(usersQ);
-      
+    let request = 0;
+    setLoading(true);
+    const usersQ = query(collection(db, 'users'), where('role', '==', 'orang_tua'), where('approvedNakesId', '==', userProfile.uid));
+    const unsubscribe = onSnapshot(usersQ, async usersSnap => {
+      const requestId = ++request;
+      const currentIds = new Set(usersSnap.docs.map(record => record.id));
+      setParents(previous => previous.filter(parent => currentIds.has(parent.uid)));
       const parentPromises = usersSnap.docs.map(async (userDoc) => {
         const userData = userDoc.data() as UserProfile;
         const uid = userDoc.id;
-        if (userData.assignedNakesId !== userProfile.uid) return { ...userData, uid, children: [] };
         const childrenQ = query(collection(db, 'childProfiles'), where('userId', '==', uid));
         const childrenSnap = await getDocs(childrenQ);
         
@@ -85,36 +83,21 @@ export default function NakesDashboardView({
         };
       });
 
-      const allParents = await Promise.all(parentPromises);
-      setParents(allParents);
-    } catch(err) {
-      console.error("Error fetching data for Nakes", err);
-    } finally {
+      const loaded = await Promise.allSettled(parentPromises);
+      if (request === requestId) {
+        setParents(loaded.flatMap(result => result.status === 'fulfilled' ? [result.value] : []));
+        setLoading(false);
+      }
+    }, () => {
+      request++;
+      setParents([]);
       setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const handleClaimParent = async (parentId: string) => {
-    if (!userProfile.isVerified) {
-      alert(t('nakes.unverified_alert'));
-      return;
-    }
-    setActionLoadingId(parentId);
-    try {
-      await updateDoc(doc(db, 'users', parentId), {
-        assignedNakesId: userProfile.uid
-      });
-      await fetchData();
-    } catch (err) {
-      console.error("Failed to claim parent", err);
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
+    });
+    return () => {
+      request++;
+      unsubscribe();
+    };
+  }, [userProfile.uid, userProfile.isVerified]);
 
   // Helper to determine worst status for sorting priority (Penyimpangan top, then Meragukan, then Sesuai)
   const getParentPriorityScore = (parent: ParentData): number => {
@@ -128,7 +111,7 @@ export default function NakesDashboardView({
     return minScore; // Lower score = higher priority
   };
 
-  const filteredParents = useMemo(() => {
+  const myPatients = useMemo(() => {
     const list = parents.filter(p => 
       p.email.toLowerCase().includes(searchTerm.toLowerCase()) || 
       p.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -139,10 +122,6 @@ export default function NakesDashboardView({
     return list.sort((a, b) => getParentPriorityScore(a) - getParentPriorityScore(b));
   }, [parents, searchTerm]);
 
-  const myPatients = filteredParents.filter(p => p.assignedNakesId === userProfile.uid);
-  const unassignedParents = filteredParents.filter(p => !p.assignedNakesId || p.assignedNakesId === null);
-
-  const displayList = activeTab === 'my_patients' ? myPatients : unassignedParents;
 
   // Header Summary Stats per Section 4.8
   const stats = useMemo(() => {
@@ -255,28 +234,11 @@ export default function NakesDashboardView({
           
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-2 bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-xl w-max">
-               <button
-                 onClick={() => setActiveTab('my_patients')}
-                 className={cn(
-                   "px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-2", 
-                   activeTab === 'my_patients' ? "bg-white dark:bg-slate-900 text-[#0F766E] dark:text-[#5EEAD4] shadow-xs" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                 )}
-               >
+               <div className="px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-2 bg-white dark:bg-slate-900 text-[#0F766E] dark:text-[#5EEAD4]">
                  <ShieldCheck className="w-4 h-4" />
                  <span>{t('nakes.my_patients')}</span>
                  <span className="text-[11px] px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 tabular-nums">({myPatients.length})</span>
-               </button>
-               <button
-                 onClick={() => setActiveTab('unassigned')}
-                 className={cn(
-                   "px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-2", 
-                   activeTab === 'unassigned' ? "bg-white dark:bg-slate-900 text-[#0F766E] dark:text-[#5EEAD4] shadow-xs" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                 )}
-               >
-                 <Users className="w-4 h-4" />
-                 <span>{t('nakes.parent_list')}</span>
-                 <span className="text-[11px] px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 tabular-nums">({unassignedParents.length})</span>
-               </button>
+               </div>
             </div>
 
             <div className="relative w-full sm:w-72">
@@ -298,7 +260,7 @@ export default function NakesDashboardView({
           </div>
         ) : (
           <div className="space-y-4">
-             {displayList.map((parent) => (
+             {myPatients.map((parent) => (
                <div key={parent.uid} className="bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-card hover:shadow-raised transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
                  
                  <div className="flex items-start gap-4 flex-1">
@@ -322,7 +284,7 @@ export default function NakesDashboardView({
                       
                       <div className="mt-3">
                          {parent.children.length === 0 ? (
-                            <span className="text-xs text-slate-400 italic">{parent.assignedNakesId === userProfile.uid ? t('nakes.no_child_profile') : 'Data anak tersedia setelah penugasan.'}</span>
+                            <span className="text-xs text-slate-400 italic">{t('nakes.no_child_profile')}</span>
                          ) : (
                            <div className="flex flex-wrap gap-2">
                              {parent.children.map(child => {
@@ -360,7 +322,6 @@ export default function NakesDashboardView({
                  </div>
 
                  <div className="flex items-center gap-3 w-full md:w-auto shrink-0">
-                    {activeTab === 'my_patients' ? (
                       <button 
                         onClick={() => onOpenChat(parent)}
                         className="flex-1 md:flex-none h-11 px-5 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-bold text-xs sm:text-sm transition-all shadow-md flex items-center justify-center gap-2 relative cursor-pointer active:scale-98"
@@ -373,36 +334,17 @@ export default function NakesDashboardView({
                           </span>
                         )}
                       </button>
-                    ) : (
-                      <button 
-                        onClick={() => handleClaimParent(parent.uid)}
-                        disabled={actionLoadingId === parent.uid || !userProfile.isVerified}
-                        className={cn(
-                          "flex-1 md:flex-none h-11 px-5 rounded-xl font-bold text-xs sm:text-sm transition-all shadow-md flex items-center justify-center gap-2",
-                          userProfile.isVerified 
-                            ? "bg-[#0F766E] hover:bg-[#115E59] text-white cursor-pointer active:scale-98" 
-                            : "bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700 cursor-not-allowed shadow-none"
-                        )}
-                      >
-                        {actionLoadingId === parent.uid ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <ShieldCheck className="w-4 h-4" />
-                        )}
-                        <span>{t('nakes.select_serve')}</span>
-                      </button>
-                    )}
                  </div>
                </div>
              ))}
              
-             {displayList.length === 0 && (
+             {myPatients.length === 0 && (
                 <div className="py-20 text-center flex flex-col items-center gap-3 bg-white dark:bg-[#111A2B] rounded-3xl border border-slate-200 dark:border-slate-800 p-8">
                   <div className="w-14 h-14 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center text-slate-400">
                     <Users className="w-7 h-7" />
                   </div>
                   <div className="text-sm font-semibold text-slate-500">
-                    {activeTab === 'my_patients' ? t('nakes.empty_patients') : t('nakes.empty_unassigned')}
+                    {t('nakes.empty_patients')}
                   </div>
                 </div>
              )}

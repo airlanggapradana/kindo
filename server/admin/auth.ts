@@ -12,9 +12,6 @@ const PROJECT_ID = process.env.FIREBASE_PROJECT_ID || config.projectId;
 const DATABASE_ID = (config as { firestoreDatabaseId?: string }).firestoreDatabaseId || '(default)';
 const DEFAULT_LOCAL_SA_PATH = path.resolve(process.cwd(), '.local', 'firebase-service-account.json');
 
-const adminRoleCache = new Map<string, { isAdmin: boolean; expiresAt: number }>();
-const ADMIN_CACHE_TTL_MS = 60_000;
-
 function getDefaultGcloudAdcPath(): string {
   if (process.platform === 'win32' && process.env.APPDATA) {
     return path.join(process.env.APPDATA, 'gcloud', 'application_default_credentials.json');
@@ -120,30 +117,15 @@ async function verifyAdminViaFirestoreRest(uid: string, bearerToken: string): Pr
 }
 
 export async function isUidAdmin(uid: string, bearerToken?: string): Promise<boolean> {
-  const cached = adminRoleCache.get(uid);
-  if (cached && cached.expiresAt > Date.now()) return cached.isAdmin;
-
-  let isAdmin = false;
   if (hasAdminSdkCredentials()) {
     try {
       const snap = await getAdminDb().collection('users').doc(uid).get();
-      isAdmin = snap.exists && snap.data()?.role === 'admin';
+      return snap.exists && snap.get('role') === 'admin' && (snap.get('status') ?? 'active') === 'active';
     } catch {
-      if (bearerToken) {
-        isAdmin = await verifyAdminViaFirestoreRest(uid, bearerToken).catch(() => false);
-      }
+      // Use the current caller's token if the SDK reader is unavailable.
     }
-  } else if (bearerToken) {
-    isAdmin = await verifyAdminViaFirestoreRest(uid, bearerToken).catch(() => false);
   }
-
-  adminRoleCache.set(uid, { isAdmin, expiresAt: Date.now() + ADMIN_CACHE_TTL_MS });
-  return isAdmin;
-}
-
-export function clearAdminRoleCache(uid?: string) {
-  if (uid) adminRoleCache.delete(uid);
-  else adminRoleCache.clear();
+  return bearerToken ? verifyAdminViaFirestoreRest(uid, bearerToken).catch(() => false) : false;
 }
 
 export function createRequireAdmin(checker: (uid: string, token?: string) => Promise<boolean> = isUidAdmin): RequestHandler {

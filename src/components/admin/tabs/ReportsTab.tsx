@@ -56,7 +56,7 @@ export default function ReportsTab({ userProfile, pushToast }: ReportsTabProps) 
       nakesDocs.docs.map(async (d, idx) => {
         const u = d.data() as UserProfile;
         const cnt = await getCountFromServer(
-          query(usersCol, where('role', '==', 'orang_tua'), where('assignedNakesId', '==', d.id)),
+          query(usersCol, where('role', '==', 'orang_tua'), where('approvedNakesId', '==', d.id)),
         )
           .then((s) => s.data().count)
           .catch(() => 0);
