@@ -1,14 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { auth, db } from '../lib/firebase';
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
 import { Loader2, Users, Stethoscope, ArrowLeft, AlertCircle, ShieldCheck, Zap } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '../lib/utils';
 import { UserRole } from '../types';
 import { applySEO, PAGE_SEO } from '../lib/seo';
 import { resolveQuickLoginAccounts, type QuickLoginAccount } from '../lib/quickLogin';
+import { signInWithBetterAuth, signUpWithBetterAuth } from '../lib/auth-client';
 import { KINDO_LOGO_URL } from './PageTransition';
 
 const QUICK_LOGIN_ACCOUNTS: QuickLoginAccount[] = import.meta.env.DEV
@@ -29,22 +27,39 @@ const QUICK_LOGIN_ICONS: Record<UserRole, React.ComponentType<{ className?: stri
 };
 
 function getAuthErrorMessage(err: any): string {
-  if (err?.code === 'auth/email-already-in-use') {
+  const code = err?.code;
+  if (
+    code === 'USER_ALREADY_EXISTS' ||
+    code === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL' ||
+    code === 'auth/email-already-in-use'
+  ) {
     return 'Email ini sudah terdaftar. Silakan login atau gunakan email lain.';
   }
   if (
-    err?.code === 'auth/invalid-credential' ||
-    err?.code === 'auth/invalid-login-credentials' ||
-    err?.code === 'auth/wrong-password' ||
-    err?.code === 'auth/user-not-found'
+    code === 'INVALID_EMAIL_OR_PASSWORD' ||
+    code === 'INVALID_PASSWORD' ||
+    code === 'USER_NOT_FOUND' ||
+    code === 'auth/invalid-credential' ||
+    code === 'auth/invalid-login-credentials' ||
+    code === 'auth/wrong-password' ||
+    code === 'auth/user-not-found'
   ) {
     return 'Email atau kata sandi tidak sesuai. Silakan periksa kembali.';
   }
-  if (err?.code === 'auth/weak-password') {
+  if (code === 'PASSWORD_TOO_SHORT' || code === 'auth/weak-password') {
     return 'Kata sandi terlalu pendek. Gunakan minimal 6 karakter.';
   }
-  if (err?.code === 'auth/too-many-requests') {
-    return 'Terlalu banyak percobaan gagal pada Firebase Auth. Silakan tunggu beberapa saat sebelum mencoba kembali.';
+  if (code === 'PASSWORD_TOO_LONG') {
+    return 'Kata sandi terlalu panjang. Gunakan maksimal 128 karakter.';
+  }
+  if (code === 'INVALID_EMAIL' || code === 'auth/invalid-email') {
+    return 'Format alamat email tidak valid. Silakan periksa kembali.';
+  }
+  if (code === 'auth/user-disabled') {
+    return 'Akun Anda sedang dinonaktifkan oleh Administrator. Hubungi pengelola untuk informasi lebih lanjut.';
+  }
+  if (code === 'TOO_MANY_REQUESTS' || code === 'auth/too-many-requests' || err?.status === 429) {
+    return 'Terlalu banyak percobaan gagal. Silakan tunggu beberapa saat sebelum mencoba kembali.';
   }
   return `Terjadi kendala: ${err?.message || 'Silakan coba lagi.'}`;
 }
@@ -168,32 +183,28 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
     setLoading(true);
     try {
       if (isLogin) {
-        await signInWithEmailAndPassword(auth, email.trim(), password);
+        await signInWithBetterAuth(email.trim(), password);
       } else {
         const selectedProvName = provinces.find(p => p.code === selectedProvince)?.name || '';
         const selectedRegName = regencies.find(r => r.code === selectedRegency)?.name || '';
         const selectedDistName = districts.find(d => d.code === selectedDistrict)?.name || '';
         const selectedVillName = villages.find(v => v.code === selectedVillage)?.name || '';
 
-        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-        const userData: any = {
-          uid: userCredential.user.uid,
-          name: fullName,
-          email: userCredential.user.email,
-          role: role,
+        await signUpWithBetterAuth({
+          email: email.trim(),
+          password,
+          name: fullName.trim(),
+          role: role === 'nakes' ? 'nakes' : 'orang_tua',
+          sip: role === 'nakes' ? sip.trim() : undefined,
           province: selectedProvName,
           regency: selectedRegName,
           district: selectedDistName,
           village: selectedVillName,
-          createdAt: new Date().toISOString()
-        };
-        
-        if (role === 'nakes') {
-          userData.sip = sip;
-          userData.isVerified = false; // Admin verifikasi
-        }
-
-        await setDoc(doc(db, 'users', userCredential.user.uid), userData);
+          provinceCode: selectedProvince,
+          regencyCode: selectedRegency,
+          districtCode: selectedDistrict,
+          villageCode: selectedVillage,
+        });
       }
     } catch (err: any) {
       console.error(err);
@@ -220,7 +231,7 @@ export default function AuthView({ onBack, initialMode = 'login' }: { onBack?: (
     setQuickLoginRole(account.role);
     setLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, account.email, account.password);
+      await signInWithBetterAuth(account.email, account.password);
     } catch (err: any) {
       console.error(err);
       setError(getAuthErrorMessage(err));

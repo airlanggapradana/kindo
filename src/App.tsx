@@ -4,9 +4,10 @@ import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-
 import type { AgeCategory, ChildProfile, UserProfile } from './types';
 import { cn, formatIndonesianName } from './lib/utils';
 import { CheckCircle2, Activity, Smile, ArrowLeft, LogOut, Moon, Sun, MessageSquare, Languages, PanelLeftClose, PanelLeftOpen, Menu, X, BookOpen, BookMarked, LifeBuoy, Ban } from 'lucide-react';
-import { onAuthStateChanged, signOut, User } from 'firebase/auth';
+import { onAuthStateChanged, User } from 'firebase/auth';
 import { doc, getDoc, setDoc, updateDoc, serverTimestamp, collection, query, where, getDocs, onSnapshot } from 'firebase/firestore';
 import { auth, db } from './lib/firebase';
+import { authClient, signOutBetterAuth, syncBetterAuthToFirebase } from './lib/auth-client';
 import BottomNav from './components/domain/BottomNav';
 import { KindoTransitionCurtain, PageMotionWrapper, KINDO_LOGO_URL } from './components/PageTransition';
 import { useLanguage } from './contexts/LanguageContext';
@@ -202,7 +203,23 @@ export default function App() {
   }, [user, effectiveUid]);
 
   useEffect(() => {
+    let active = true;
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      if (!active) return;
+
+      if (!currentUser) {
+        // Restore Firebase session automatically if an active Better Auth session cookie exists
+        try {
+          const { data: betterSession } = await authClient.getSession();
+          if (betterSession?.user) {
+            await syncBetterAuthToFirebase();
+            return;
+          }
+        } catch {
+          // No active Better Auth session; proceed as signed out
+        }
+      }
+
       setUser(currentUser);
       if (currentUser) {
         if (window.location.pathname.startsWith('/auth')) {
@@ -254,7 +271,10 @@ export default function App() {
       }
       setLoadingUser(false);
     });
-    return () => unsubscribe();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   const activeProfile = childProfiles.find(p => p.id === activeProfileId);
@@ -287,7 +307,7 @@ export default function App() {
           lastActive: serverTimestamp()
         }).catch(() => {});
       }
-      await signOut(auth);
+      await signOutBetterAuth();
       setUser(null);
       setUserProfile(null);
       setTargetChatUser(null);
@@ -474,7 +494,7 @@ export default function App() {
           </p>
           <button
             type="button"
-            onClick={() => signOut(auth)}
+            onClick={() => signOutBetterAuth()}
             className="w-full py-3 rounded-2xl bg-[#263c32] hover:bg-[#1b2c24] text-white text-sm font-bold cursor-pointer"
           >
             {t('sidebar.logout')}

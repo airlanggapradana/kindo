@@ -1,17 +1,39 @@
 import type { RequestHandler } from 'express';
 import { getAuth } from 'firebase-admin/auth';
+import { fromNodeHeaders } from 'better-auth/node';
 import { getAdminApp } from './admin/auth.ts';
+import { getAuthInstance, getEffectiveUid, isBetterAuthConfigured } from './lib/auth.ts';
 
 export const requireUser: RequestHandler = async (req, res, next) => {
   const token = req.headers.authorization?.match(/^Bearer ([^\s]+)$/)?.[1];
-  if (!token) { res.status(401).json({ error: 'Silakan masuk kembali untuk menggunakan fitur ini.' }); return; }
-  try {
-    const decoded = await getAuth(getAdminApp()).verifyIdToken(token);
-    res.locals.uid = decoded.uid;
-    next();
-  } catch {
-    res.status(401).json({ error: 'Sesi tidak valid atau kedaluwarsa. Silakan masuk kembali.' });
+  if (token) {
+    try {
+      const decoded = await getAuth(getAdminApp()).verifyIdToken(token);
+      res.locals.uid = decoded.uid;
+      next();
+      return;
+    } catch {
+      res.status(401).json({ error: 'Sesi tidak valid atau kedaluwarsa. Silakan masuk kembali.' });
+      return;
+    }
   }
+
+  if (req.headers.cookie && isBetterAuthConfigured()) {
+    try {
+      const session = await getAuthInstance().api.getSession({
+        headers: fromNodeHeaders(req.headers),
+      });
+      if (session?.user) {
+        res.locals.uid = getEffectiveUid(session.user as { id: string; firebaseUid?: string | null });
+        next();
+        return;
+      }
+    } catch {
+      // Fall through to 401
+    }
+  }
+
+  res.status(401).json({ error: 'Silakan masuk kembali untuk menggunakan fitur ini.' });
 };
 
 // In-memory quotas are bounded and deliberately reset on restart; run one API instance

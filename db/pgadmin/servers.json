@@ -1,0 +1,13 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Kindo Dev (Docker)",
+      "Group": "Kindo",
+      "Host": "knowledge-db",
+      "Port": 5432,
+      "MaintenanceDB": "kindo_knowledge",
+      "Username": "kindo_admin",
+      "SSLMode": "prefer"
+    }
+  }
+}

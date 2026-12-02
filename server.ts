@@ -5,7 +5,15 @@ import os from "os";
 import path from "path";
 import type { ViteDevServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
+import { toNodeHandler } from "better-auth/node";
 import { requireUser, rateLimit } from "./server/http.ts";
+import { authBridgeRouter } from "./server/auth-bridge.ts";
+import {
+  closeAuthPool,
+  getAuthDatabaseSummary,
+  getAuthInstance,
+  isBetterAuthConfigured,
+} from "./server/lib/auth.ts";
 import { puskesmasRouter } from "./server/puskesmas.ts";
 import { rusdiRouter } from "./server/rusdi/router.ts";
 import { closeKnowledgePool } from "./server/rusdi/database.ts";
@@ -153,6 +161,9 @@ function printStartupBanner(port: number, bootMs: number, isProd: boolean) {
     ),
     padLine(
       `   ${c.gray}Wilayah Proxy${c.reset}  ${c.cyan}●${c.reset}  ${c.white}Active (wilayah.id)${c.reset}`,
+    ),
+    padLine(
+      `   ${c.gray}Better Auth${c.reset}    ${statusBadge(isBetterAuthConfigured(), getAuthDatabaseSummary().slice(0, 34), "Not Configured")}`,
     ),
     emptyLine,
     `  ${c.teal}╰${line}╯${c.reset}`,
@@ -584,9 +595,6 @@ async function startServer() {
   });
   // ─────────────────────────────────────────────────────────────────────────
 
-  app.use(express.json({ limit: "48kb" }));
-  app.use(metricsMiddleware);
-
   // ── Pretty HTTP request logger (hanya untuk API & SEO endpoints) ────────────
   app.use((req, res, next) => {
     const shouldLog =
@@ -631,8 +639,21 @@ async function startServer() {
     next();
   });
 
+  // ── Better Auth catch-all handler (Express v5 syntax, BEFORE express.json) ─
+  if (isBetterAuthConfigured()) {
+    app.all("/api/auth/{*any}", toNodeHandler(getAuthInstance()));
+  } else {
+    app.all("/api/auth/{*any}", (_req, res) => {
+      res.status(503).json({ error: "Better Auth database belum dikonfigurasi." });
+    });
+  }
+
+  app.use(express.json({ limit: "48kb" }));
+  app.use(metricsMiddleware);
+
   const aiLimiter = rateLimit();
   const placesLimiter = rateLimit(30, 300);
+  app.use('/api/auth-bridge', authBridgeRouter());
   app.use('/api/nearby-puskesmas', requireUser, placesLimiter);
   app.use('/api/puskesmas', requireUser, placesLimiter);
   app.use('/api', puskesmasRouter());
@@ -865,6 +886,7 @@ ${text}`;
     }
     await closeKnowledgePool().catch(() => {});
     await closeAdminRusdiPool().catch(() => {});
+    await closeAuthPool().catch(() => {});
     server.close(() => {
       logger.info("EXIT", "Server berhasil dihentikan dengan aman.");
       process.exit(0);
