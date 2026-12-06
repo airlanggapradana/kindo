@@ -1,6 +1,7 @@
 import React from 'react';
 import { CheckCircle2, AlertTriangle, AlertOctagon } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export type KpspStatus = 'sesuai' | 'meragukan' | 'penyimpangan';
 
@@ -69,12 +70,13 @@ export function getKpspStatusInfo(scoreOrStatus: number | string, lang: 'id' | '
 }
 
 export default function StatusBadge({ status, size = 'md', className, showIcon = true }: StatusBadgeProps) {
-  const info = getKpspStatusInfo(status);
+  const { language } = useLanguage();
+  const info = getKpspStatusInfo(status, language === 'en' ? 'en' : 'id');
   const Icon = info.icon;
 
   const sizeStyles = {
-    sm: 'text-xs px-2.5 py-0.5 gap-1.5',
-    md: 'text-xs md:text-sm px-3.5 py-1 gap-2',
+    sm: 'text-xs px-2.5 py-1 gap-1.5',
+    md: 'text-xs sm:text-sm px-3.5 py-1.5 gap-2',
     lg: 'text-sm md:text-base px-4 py-1.5 gap-2.5 font-bold'
   };
 
@@ -87,14 +89,14 @@ export default function StatusBadge({ status, size = 'md', className, showIcon =
   return (
     <span
       className={cn(
-        'inline-flex items-center font-semibold rounded-full border transition-colors shrink-0 shadow-xs',
+        'inline-flex items-center font-semibold rounded-full border transition-colors max-w-full shadow-xs',
         info.badgeClass,
         sizeStyles[size],
         className
       )}
     >
-      {showIcon && <Icon className={cn('shrink-0', iconSizes[size])} />}
-      <span>{info.label}</span>
+      {showIcon && <Icon aria-hidden="true" className={cn('shrink-0', iconSizes[size])} />}
+      <span className="leading-snug text-left">{info.label}</span>
     </span>
   );
 }

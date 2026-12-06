@@ -59,10 +59,13 @@ export function getAspectTheme(category: string) {
 }
 
 export default function AspectCard({ category, aspect, score, maxScore, className }: AspectCardProps) {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
+  const isEn = language === 'en';
   const theme = getAspectTheme(category || aspect || '');
   const Icon = theme.icon;
   const isPerfect = score === maxScore;
+  const aspectTitle = t(theme.labelKey) || theme.defaultLabel;
+  const remaining = Math.max(0, maxScore - score);
 
   return (
     <div
@@ -72,21 +75,28 @@ export default function AspectCard({ category, aspect, score, maxScore, classNam
         className
       )}
     >
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-white/70 dark:bg-black/30 shadow-xs">
-            <Icon className="w-4 h-4" style={{ color: theme.color }} />
+      <div className="flex items-start justify-between gap-2 mb-3">
+        <div className="flex items-start gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-white/80 dark:bg-black/30 shadow-xs">
+            <Icon aria-hidden="true" className="w-4 h-4" style={{ color: theme.color }} />
           </div>
-          <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 line-clamp-1">
-            {t(theme.labelKey) || theme.defaultLabel}
+          <span className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug break-words">
+            {aspectTitle}
           </span>
         </div>
-        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-white/60 dark:bg-black/30 tabular-nums">
+        <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white/75 dark:bg-black/35 text-slate-900 dark:text-slate-100 tabular-nums shrink-0">
           {score}/{maxScore}
         </span>
       </div>
 
-      <div className="w-full bg-black/5 dark:bg-white/10 h-2 rounded-full overflow-hidden mt-1">
+      <div
+        role="progressbar"
+        aria-label={aspectTitle}
+        aria-valuenow={score}
+        aria-valuemin={0}
+        aria-valuemax={maxScore}
+        className="w-full bg-black/10 dark:bg-white/15 h-2 rounded-full overflow-hidden mt-1"
+      >
         <div
           className="h-full rounded-full transition-all duration-500"
           style={{
@@ -96,9 +106,17 @@ export default function AspectCard({ category, aspect, score, maxScore, classNam
         />
       </div>
 
-      <div className="mt-2 text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center justify-between">
-        <span>{isPerfect ? 'Tercapai Penuh' : `${maxScore - score} Perlu Latihan`}</span>
-        <span className="tabular-nums font-semibold">{Math.round((score / (maxScore || 1)) * 100)}%</span>
+      <div className="mt-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2">
+        <span>
+          {isPerfect
+            ? isEn
+              ? 'Fully Achieved'
+              : 'Tercapai Penuh'
+            : isEn
+              ? `${remaining} Need Practice`
+              : `${remaining} Perlu Latihan`}
+        </span>
+        <span className="tabular-nums font-bold">{Math.round((score / (maxScore || 1)) * 100)}%</span>
       </div>
     </div>
   );
