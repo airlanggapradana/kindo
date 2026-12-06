@@ -198,7 +198,7 @@ export default function UserGuideView({ userRole, isSignedIn, theme, onToggleThe
         <nav aria-label="Breadcrumb" className="mb-4 text-xs text-slate-500 dark:text-slate-400">
           <ol className="flex flex-wrap items-center gap-1.5">
             <li>
-              <Link to="/" className={cn('rounded hover:text-teal-700 dark:hover:text-teal-300 transition-colors', focusStyle)}>
+              <Link to="/" className={cn('min-h-11 inline-flex items-center px-1 rounded hover:text-teal-700 dark:hover:text-teal-300 transition-colors', focusStyle)}>
                 {en ? 'Home' : 'Beranda'}
               </Link>
             </li>
@@ -322,7 +322,7 @@ export default function UserGuideView({ userRole, isSignedIn, theme, onToggleThe
 
         <footer className="mt-10 flex flex-col justify-between gap-4 border-t border-slate-200 pt-6 text-sm leading-6 text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:flex-row">
           <p>{en ? 'Reviewed' : 'Ditinjau'} {new Intl.DateTimeFormat(en ? 'en-GB' : 'id-ID', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${GUIDE_REVIEWED_AT}T00:00:00Z`))}<span className="block">{en ? 'Step-by-step help for using KINDO.' : 'Petunjuk penggunaan KINDO, selangkah demi selangkah.'}</span></p>
-          <nav aria-label={en ? 'Guide footer' : 'Tautan pelengkap panduan'} className="flex flex-wrap gap-x-5 gap-y-2"><Link to="/privacy-policy" className={cn('rounded hover:text-teal-700 dark:hover:text-teal-300', focusStyle)}>{en ? 'Privacy Policy' : 'Kebijakan Privasi'}</Link><Link to="/terms-of-service" className={cn('rounded hover:text-teal-700 dark:hover:text-teal-300', focusStyle)}>{en ? 'Terms of Service' : 'Syarat & Ketentuan'}</Link></nav>
+          <nav aria-label={en ? 'Guide footer' : 'Tautan pelengkap panduan'} className="flex flex-wrap gap-x-5 gap-y-1"><Link to="/privacy-policy" className={cn('min-h-11 inline-flex items-center rounded hover:text-teal-700 dark:hover:text-teal-300', focusStyle)}>{en ? 'Privacy Policy' : 'Kebijakan Privasi'}</Link><Link to="/terms-of-service" className={cn('min-h-11 inline-flex items-center rounded hover:text-teal-700 dark:hover:text-teal-300', focusStyle)}>{en ? 'Terms of Service' : 'Syarat & Ketentuan'}</Link></nav>
         </footer>
       </main>
     </div>

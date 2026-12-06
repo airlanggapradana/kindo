@@ -158,7 +158,7 @@ export default function LandingScrollProgress({
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             aria-label={`Kembali ke atas (${percent}% halaman digulir)`}
             title="Kembali ke atas"
-            className="fixed bottom-6 right-5 sm:right-6 z-40 group w-12 h-12 rounded-full bg-[#0B1410]/90 hover:bg-[#102019] border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,0.55)] flex items-center justify-center cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d9f99d] transform-gpu"
+            className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] right-4 sm:right-6 z-40 group w-12 h-12 rounded-full bg-[#0B1410]/90 hover:bg-[#102019] border border-white/15 shadow-[0_10px_30px_rgba(0,0,0,0.55)] flex items-center justify-center cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d9f99d] transform-gpu"
           >
             {/* Circular SVG Progress Ring */}
             <svg
