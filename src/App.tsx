@@ -1,9 +1,9 @@
 import { lazy, Suspense, useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import type { AgeCategory, ChildProfile, UserProfile } from './types';
 import { cn, formatIndonesianName } from './lib/utils';
-import { CheckCircle2, Activity, Smile, ArrowLeft, LogOut, Moon, Sun, MessageSquare, Languages, PanelLeftClose, PanelLeftOpen, Menu, X, BookOpen, BookMarked, LifeBuoy, Ban, Link2, Loader2 } from 'lucide-react';
+import { CheckCircle2, Activity, Smile, ArrowLeft, LogOut, Moon, Sun, MessageSquare, Languages, PanelLeftClose, PanelLeftOpen, Menu, X, BookOpen, BookMarked, LifeBuoy, Ban, Link2, Loader2, Bot } from 'lucide-react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { doc, setDoc, updateDoc, serverTimestamp, collection, query, where, getDocs, onSnapshot, runTransaction } from 'firebase/firestore';
 import { auth, db } from './lib/firebase';
@@ -77,6 +77,10 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [rusdiMapOpen, setRusdiMapOpen] = useState(false);
   const [supportModalOpen, setSupportModalOpen] = useState(false);
+  const [rusdiOpenSignal, setRusdiOpenSignal] = useState(0);
+  const mobileMenuBtnRef = useRef<HTMLButtonElement>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
+  const mobileDrawerCloseRef = useRef<HTMLButtonElement>(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('sidebar_collapsed') === 'true';
@@ -436,12 +440,9 @@ export default function App() {
       curtainTimerRef.current = window.setTimeout(() => {
         setCurtainActive(false);
       }, 1150);
-    } else if (prev !== currentPageKey) {
-      setCurtainVariant('navigate');
-      setCurtainActive(true);
-      curtainTimerRef.current = window.setTimeout(() => {
-        setCurtainActive(false);
-      }, 1250);
+    } else {
+      // KD-8: Keep navigation instantaneous after initial boot; PageMotionWrapper handles gentle fade.
+      setCurtainActive(false);
     }
 
     return () => {
@@ -451,12 +452,67 @@ export default function App() {
     };
   }, [currentPageKey, isLoadingState]);
 
+  // Accessible focus trap & Escape handler for Mobile Navigation Drawer
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const focusTimer = window.requestAnimationFrame(() => {
+      mobileDrawerCloseRef.current?.focus();
+    });
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMobileMenuOpen(false);
+        mobileMenuBtnRef.current?.focus();
+        return;
+      }
+      if (event.key === 'Tab' && mobileDrawerRef.current) {
+        const focusables = mobileDrawerRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        );
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.cancelAnimationFrame(focusTimer);
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileMenuOpen]);
+
+  const closeMobileMenu = (restoreFocus = false) => {
+    setMobileMenuOpen(false);
+    if (restoreFocus) {
+      window.requestAnimationFrame(() => mobileMenuBtnRef.current?.focus());
+    }
+  };
+
+  const confirmLeaveScreening = () => {
+    if (view === 'QUESTIONNAIRE' && Object.keys(answers).length > 0) {
+      return window.confirm(t('common.confirm_leave_screening'));
+    }
+    return true;
+  };
+
   if (isLoadingState) {
     return (
-      <>
+      <MotionConfig reducedMotion="user">
         <KindoTransitionCurtain active={curtainActive} variant={curtainVariant} />
-        <div className="min-h-screen bg-[#064E3B]" />
-      </>
+        <div className="min-h-screen min-h-dvh bg-[#064E3B]" />
+      </MotionConfig>
     );
   }
 
@@ -466,17 +522,13 @@ export default function App() {
         navigate('/auth/login');
         return;
       }
-      if (view === 'QUESTIONNAIRE' && Object.keys(answers).length) {
-        const message = language === 'en'
-          ? 'Your unsaved screening answers will be left behind. Continue?'
-          : 'Jawaban skrining yang belum disimpan akan ditinggalkan. Lanjutkan?';
-        if (!window.confirm(message)) return;
-      }
+      if (!confirmLeaveScreening()) return;
       if (action === 'onboarding' && userProfile?.role === 'orang_tua') {
         setView('ONBOARDING');
       } else if (action === 'education' && userProfile?.role === 'orang_tua') {
         setView('EDUKASI');
       } else if (action === 'consultation' && userProfile?.role !== 'admin') {
+        setTargetChatUser(null);
         setView(userProfile?.role === 'nakes' ? 'NAKES_CHAT' : 'PARENT_CHAT_LIST');
       } else {
         setView(userProfile?.role === 'admin' ? 'ADMIN_DASHBOARD' : userProfile?.role === 'nakes' ? 'NAKES_DASHBOARD' : childProfiles.length ? 'DASHBOARD' : 'ONBOARDING');
@@ -484,7 +536,7 @@ export default function App() {
       navigate('/');
     };
     return (
-      <>
+      <MotionConfig reducedMotion="user">
         <KindoTransitionCurtain active={curtainActive} variant={curtainVariant} />
         <PageMotionWrapper pageKey="guide:/panduan" disableTransform>
           <UserGuideView
@@ -495,38 +547,38 @@ export default function App() {
             onAction={handleGuideAction}
           />
         </PageMotionWrapper>
-      </>
+      </MotionConfig>
     );
   }
 
   if (location.pathname === '/privacy-policy') {
     return (
-      <>
+      <MotionConfig reducedMotion="user">
         <KindoTransitionCurtain active={curtainActive} variant={curtainVariant} />
         <AnimatePresence mode="wait">
           <PageMotionWrapper pageKey="legal:/privacy-policy" disableTransform>
             <PrivacyPolicyView />
           </PageMotionWrapper>
         </AnimatePresence>
-      </>
+      </MotionConfig>
     );
   }
   if (location.pathname === '/terms-of-service') {
     return (
-      <>
+      <MotionConfig reducedMotion="user">
         <KindoTransitionCurtain active={curtainActive} variant={curtainVariant} />
         <AnimatePresence mode="wait">
           <PageMotionWrapper pageKey="legal:/terms-of-service" disableTransform>
             <TermsOfServiceView />
           </PageMotionWrapper>
         </AnimatePresence>
-      </>
+      </MotionConfig>
     );
   }
 
   if (!user) {
     return (
-      <>
+      <MotionConfig reducedMotion="user">
         <KindoTransitionCurtain active={curtainActive} variant={curtainVariant} />
         <AnimatePresence mode="wait">
           <PageMotionWrapper key={location.pathname} pageKey={location.pathname} disableTransform>
@@ -538,7 +590,7 @@ export default function App() {
             </Routes>
           </PageMotionWrapper>
         </AnimatePresence>
-      </>
+      </MotionConfig>
     );
   }
 
@@ -590,16 +642,44 @@ export default function App() {
     <button type="button" onClick={handleLinkGoogle} disabled={linkingGoogle}
       aria-label={language === 'en' ? 'Link Google account' : 'Hubungkan Google'}
       title={language === 'en' ? 'Link Google account' : 'Hubungkan Google'}
-      className={cn('flex items-center gap-3 rounded-xl text-white/70 hover:bg-white/10 hover:text-white transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed', compact ? 'mx-auto w-11 h-11 justify-center' : 'w-full px-4 py-2.5 text-sm font-semibold')}>
+      className={cn('flex min-h-11 items-center gap-3 rounded-xl text-white/80 hover:bg-white/10 hover:text-white transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed', compact ? 'mx-auto w-11 h-11 justify-center' : 'w-full px-4 py-3 text-sm font-semibold')}>
       {linkingGoogle ? <Loader2 className="w-5 h-5 animate-spin shrink-0" /> : <Link2 className="w-5 h-5 shrink-0" />}
       {!compact && (language === 'en' ? 'Link Google account' : 'Hubungkan Google')}
     </button>
   );
 
+  const isOverlayInert = mobileMenuOpen || supportModalOpen || rusdiMapOpen;
+  const hideRusdiFab =
+    view === 'QUESTIONNAIRE' ||
+    view === 'PARENT_CHAT' ||
+    view === 'PARENT_CHAT_LIST' ||
+    view === 'NAKES_CHAT';
+  const showMobileBack =
+    view === 'QUESTIONNAIRE' ||
+    view === 'RESULT' ||
+    view === 'HISTORY_DETAIL' ||
+    view === 'EDUKASI' ||
+    (view === 'ONBOARDING' && childProfiles.length > 0);
+
+  const handleMobileBack = () => {
+    if (!confirmLeaveScreening()) return;
+    if (view === 'HISTORY_DETAIL') {
+      setSelectedHistory(null);
+      setView('DASHBOARD');
+    } else if (view === 'QUESTIONNAIRE' || view === 'RESULT') {
+      handleResetToDashboard();
+    } else {
+      setView('DASHBOARD');
+    }
+  };
+
   return (
-    <>
+    <MotionConfig reducedMotion="user">
+    <a href="#main-content" className="skip-link">
+      {t('common.skip_to_content')}
+    </a>
     <KindoTransitionCurtain active={curtainActive} variant={curtainVariant} />
-    <div className="flex h-screen bg-[#0F766E] dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-50 overflow-hidden">
+    <div className="flex min-h-screen h-dvh bg-[#0F766E] dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-50 overflow-hidden">
       {/* Mobile Navigation Drawer */}
       <AnimatePresence>
         {mobileMenuOpen && (
@@ -608,91 +688,112 @@ export default function App() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setMobileMenuOpen(false)}
+              aria-hidden="true"
+              onClick={() => closeMobileMenu(true)}
               className="fixed inset-0 bg-black/60 backdrop-blur-sm cursor-pointer"
             />
             <motion.div
+              ref={mobileDrawerRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label={t('sidebar.menu')}
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 250 }}
-              className="relative w-4/5 max-w-xs bg-[#0F766E] text-white flex flex-col p-6 shadow-2xl h-full overflow-y-auto z-10"
+              className="relative w-4/5 max-w-xs bg-[#0F766E] text-white flex flex-col p-5 pt-[max(1.25rem,env(safe-area-inset-top,0px))] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] shadow-2xl h-full overflow-y-auto z-10"
             >
-              <div className="flex items-center justify-between mb-6 pb-4 border-b border-white/10">
-                <div className="flex items-center gap-3">
+              <div className="flex items-center justify-between mb-6 pb-4 border-b border-white/15">
+                <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-white p-1 shadow-sm flex items-center justify-center shrink-0">
                     <img
                       src={KINDO_LOGO_URL}
-                      alt="Kindo Logo"
+                      alt="KINDO"
                       className="w-full h-full object-contain"
                       referrerPolicy="no-referrer"
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-base font-extrabold tracking-wider text-white leading-tight">KINDO</div>
-                    <div className="text-[11px] font-medium text-emerald-100/85">Tumbuh Kembang Anak</div>
+                    <div className="text-xs font-medium text-emerald-100/90 truncate">{t('common.tagline')}</div>
                   </div>
                 </div>
                 <button
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="p-2 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors"
+                  ref={mobileDrawerCloseRef}
+                  type="button"
+                  aria-label={t('common.menu_close')}
+                  onClick={() => closeMobileMenu(true)}
+                  className="w-11 h-11 flex items-center justify-center rounded-xl text-white/85 hover:text-white hover:bg-white/15 transition-colors shrink-0 cursor-pointer"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-5 h-5" aria-hidden="true" />
                 </button>
               </div>
               
-              <div className="text-[11px] font-bold text-slate-300 uppercase tracking-widest px-2 mb-3">{t('sidebar.menu')}</div>
-              <nav className="space-y-1.5 mb-6">
+              <div className="text-xs font-bold text-emerald-100/90 uppercase tracking-widest px-2 mb-2.5">{t('sidebar.menu')}</div>
+              <nav aria-label={t('sidebar.menu')} className="space-y-1.5 mb-6">
                  <button 
+                   type="button"
+                   aria-current={view === 'ADMIN_DASHBOARD' || view === 'DASHBOARD' || view === 'HISTORY_DETAIL' || view === 'QUESTIONNAIRE' || view === 'RESULT' || view === 'NAKES_DASHBOARD' ? 'page' : undefined}
                    onClick={() => {
+                     if (!confirmLeaveScreening()) return;
                      setView(userProfile?.role === 'admin' ? 'ADMIN_DASHBOARD' : userProfile?.role === 'nakes' ? 'NAKES_DASHBOARD' : 'DASHBOARD');
-                     setMobileMenuOpen(false);
+                     closeMobileMenu();
                    }}
-                   className={cn("flex items-center justify-between w-full px-4 py-3 rounded-xl text-sm font-semibold transition-colors", view === 'ADMIN_DASHBOARD' || view === 'DASHBOARD' || view === 'HISTORY_DETAIL' || view === 'QUESTIONNAIRE' || view === 'RESULT' || view === 'NAKES_DASHBOARD' ? "bg-white/20 text-white font-bold shadow-sm ring-1 ring-white/20" : "text-white/70 hover:bg-white/10 hover:text-white")}
+                   className={cn("flex min-h-11 items-center justify-between w-full px-4 py-3 rounded-xl text-base font-semibold transition-colors cursor-pointer", view === 'ADMIN_DASHBOARD' || view === 'DASHBOARD' || view === 'HISTORY_DETAIL' || view === 'QUESTIONNAIRE' || view === 'RESULT' || view === 'NAKES_DASHBOARD' ? "bg-white/20 text-white font-bold shadow-sm ring-1 ring-white/25" : "text-white/85 hover:bg-white/10 hover:text-white")}
                  >
                    <div className="flex items-center gap-3">
-                     <Activity className={cn("w-5 h-5", view === 'ADMIN_DASHBOARD' || view === 'DASHBOARD' || view === 'HISTORY_DETAIL' || view === 'QUESTIONNAIRE' || view === 'RESULT' || view === 'NAKES_DASHBOARD' ? "text-white" : "opacity-70")} />
-                     {t('Dashboard')}
+                     <Activity aria-hidden="true" className={cn("w-5 h-5 shrink-0", view === 'ADMIN_DASHBOARD' || view === 'DASHBOARD' || view === 'HISTORY_DETAIL' || view === 'QUESTIONNAIRE' || view === 'RESULT' || view === 'NAKES_DASHBOARD' ? "text-white" : "opacity-80")} />
+                     <span>{t('Dashboard')}</span>
                    </div>
                  </button>
                  {userProfile?.role === 'orang_tua' && (
                    <button 
+                     type="button"
+                     aria-current={view === 'ONBOARDING' ? 'page' : undefined}
                      onClick={() => {
+                       if (!confirmLeaveScreening()) return;
                        setView('ONBOARDING');
-                       setMobileMenuOpen(false);
+                       closeMobileMenu();
                      }}
-                     className={cn("flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-semibold transition-colors", view === 'ONBOARDING' ? "bg-white/20 text-white font-bold shadow-sm ring-1 ring-white/20" : "text-white/70 hover:bg-white/10 hover:text-white")}
+                     className={cn("flex min-h-11 items-center gap-3 w-full px-4 py-3 rounded-xl text-base font-semibold transition-colors cursor-pointer", view === 'ONBOARDING' ? "bg-white/20 text-white font-bold shadow-sm ring-1 ring-white/25" : "text-white/85 hover:bg-white/10 hover:text-white")}
                    >
-                     <Smile className={cn("w-5 h-5", view === 'ONBOARDING' ? "text-white" : "opacity-70")} />
-                     {t('Tambah Anak')}
+                     <Smile aria-hidden="true" className={cn("w-5 h-5 shrink-0", view === 'ONBOARDING' ? "text-white" : "opacity-80")} />
+                     <span>{t('Tambah Anak')}</span>
                    </button>
                  )}
                  {userProfile?.role === 'orang_tua' && (
                    <button 
+                     type="button"
+                     aria-current={view === 'EDUKASI' ? 'page' : undefined}
                      onClick={() => {
+                       if (!confirmLeaveScreening()) return;
                        setView('EDUKASI');
-                       setMobileMenuOpen(false);
+                       closeMobileMenu();
                      }}
-                     className={cn("flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-semibold transition-colors", view === 'EDUKASI' ? "bg-white/20 text-white font-bold shadow-sm ring-1 ring-white/20" : "text-white/70 hover:bg-white/10 hover:text-white")}
+                     className={cn("flex min-h-11 items-center gap-3 w-full px-4 py-3 rounded-xl text-base font-semibold transition-colors cursor-pointer", view === 'EDUKASI' ? "bg-white/20 text-white font-bold shadow-sm ring-1 ring-white/25" : "text-white/85 hover:bg-white/10 hover:text-white")}
                    >
-                     <BookOpen className={cn("w-5 h-5", view === 'EDUKASI' ? "text-white" : "opacity-70")} />
-                     {t('Edukasi')}
+                     <BookOpen aria-hidden="true" className={cn("w-5 h-5 shrink-0", view === 'EDUKASI' ? "text-white" : "opacity-80")} />
+                     <span>{t('Edukasi')}</span>
                    </button>
                  )}
                  {userProfile?.role === 'orang_tua' && (
                    <button 
+                     type="button"
+                     aria-current={view === 'PARENT_CHAT_LIST' || view === 'PARENT_CHAT' ? 'page' : undefined}
                      onClick={() => {
+                       if (!confirmLeaveScreening()) return;
+                       setTargetChatUser(null);
                        setView('PARENT_CHAT_LIST');
-                       setMobileMenuOpen(false);
+                       closeMobileMenu();
                      }}
-                     className={cn("flex items-center justify-between w-full px-4 py-3 rounded-xl text-sm font-semibold transition-colors", view === 'PARENT_CHAT_LIST' || view === 'PARENT_CHAT' ? "bg-white/20 text-white font-bold shadow-sm ring-1 ring-white/20" : "text-white/70 hover:bg-white/10 hover:text-white")}
+                     className={cn("flex min-h-11 items-center justify-between w-full px-4 py-3 rounded-xl text-base font-semibold transition-colors cursor-pointer", view === 'PARENT_CHAT_LIST' || view === 'PARENT_CHAT' ? "bg-white/20 text-white font-bold shadow-sm ring-1 ring-white/25" : "text-white/85 hover:bg-white/10 hover:text-white")}
                    >
                      <div className="flex items-center gap-3">
-                       <MessageSquare className={cn("w-5 h-5", view === 'PARENT_CHAT_LIST' || view === 'PARENT_CHAT' ? "text-white" : "opacity-70")} />
-                       {t('sidebar.chat')}
+                       <MessageSquare aria-hidden="true" className={cn("w-5 h-5 shrink-0", view === 'PARENT_CHAT_LIST' || view === 'PARENT_CHAT' ? "text-white" : "opacity-80")} />
+                       <span>{t('sidebar.chat')}</span>
                      </div>
                      {unreadCount > 0 && (
-                       <span className="bg-rose-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+                       <span className="bg-rose-600 text-white text-xs font-bold px-2 py-0.5 rounded-full shadow-sm tabular-nums">
                          {unreadCount > 99 ? '99+' : unreadCount}
                        </span>
                      )}
@@ -700,18 +801,21 @@ export default function App() {
                  )}
                  {userProfile?.role === 'nakes' && (
                    <button 
+                     type="button"
+                     aria-current={view === 'NAKES_CHAT' ? 'page' : undefined}
                      onClick={() => {
+                       setTargetChatUser(null);
                        setView('NAKES_CHAT');
-                       setMobileMenuOpen(false);
+                       closeMobileMenu();
                      }}
-                     className={cn("flex items-center justify-between w-full px-4 py-3 rounded-xl text-sm font-semibold transition-colors", view === 'NAKES_CHAT' ? "bg-white/20 text-white font-bold shadow-sm ring-1 ring-white/20" : "text-white/70 hover:bg-white/10 hover:text-white")}
+                     className={cn("flex min-h-11 items-center justify-between w-full px-4 py-3 rounded-xl text-base font-semibold transition-colors cursor-pointer", view === 'NAKES_CHAT' ? "bg-white/20 text-white font-bold shadow-sm ring-1 ring-white/25" : "text-white/85 hover:bg-white/10 hover:text-white")}
                    >
                      <div className="flex items-center gap-3">
-                       <MessageSquare className={cn("w-5 h-5", view === 'NAKES_CHAT' ? "text-white" : "opacity-70")} />
-                       {language === 'en' ? 'Patient Chat' : 'Konsultasi Pasien'}
+                       <MessageSquare aria-hidden="true" className={cn("w-5 h-5 shrink-0", view === 'NAKES_CHAT' ? "text-white" : "opacity-80")} />
+                       <span>{language === 'en' ? 'Patient Chat' : 'Konsultasi Pasien'}</span>
                      </div>
                      {unreadCount > 0 && (
-                       <span className="bg-rose-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+                       <span className="bg-rose-600 text-white text-xs font-bold px-2 py-0.5 rounded-full shadow-sm tabular-nums">
                          {unreadCount > 99 ? '99+' : unreadCount}
                        </span>
                      )}
@@ -719,52 +823,77 @@ export default function App() {
                  )}
                  <button
                    type="button"
-                   onClick={() => { setMobileMenuOpen(false); navigate('/panduan'); }}
-                   className="flex min-h-11 items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white transition-colors"
+                   onClick={() => {
+                     closeMobileMenu();
+                     setRusdiOpenSignal(s => s + 1);
+                   }}
+                   className="flex min-h-11 items-center gap-3 w-full px-4 py-3 rounded-xl text-base font-semibold text-white/85 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
                  >
-                   <BookMarked className="w-5 h-5 opacity-80" aria-hidden="true" />
-                   {language === 'en' ? 'User Guide' : 'Buku Panduan'}
+                   <Bot className="w-5 h-5 shrink-0 opacity-85" aria-hidden="true" />
+                   <span>{t('common.ask_rusdi')}</span>
+                 </button>
+                 <button
+                   type="button"
+                   onClick={() => {
+                     if (!confirmLeaveScreening()) return;
+                     closeMobileMenu();
+                     navigate('/panduan');
+                   }}
+                   className="flex min-h-11 items-center gap-3 w-full px-4 py-3 rounded-xl text-base font-semibold text-white/85 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                 >
+                   <BookMarked className="w-5 h-5 shrink-0 opacity-85" aria-hidden="true" />
+                   <span>{language === 'en' ? 'User Guide' : 'Buku Panduan'}</span>
                  </button>
                  {userProfile && userProfile.role !== 'admin' && (
                    <button
                      type="button"
-                     onClick={() => { setMobileMenuOpen(false); setSupportModalOpen(true); }}
-                     className="flex min-h-11 items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-semibold text-white/80 hover:bg-white/10 hover:text-white transition-colors"
+                     onClick={() => { closeMobileMenu(); setSupportModalOpen(true); }}
+                     className="flex min-h-11 items-center gap-3 w-full px-4 py-3 rounded-xl text-base font-semibold text-white/85 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
                    >
-                     <LifeBuoy className="w-5 h-5 opacity-80" aria-hidden="true" />
-                     {t('admin.support.menu')}
+                     <LifeBuoy className="w-5 h-5 shrink-0 opacity-85" aria-hidden="true" />
+                     <span>{t('admin.support.menu')}</span>
                    </button>
                  )}
               </nav>
 
-              <div className="mt-auto pt-4 border-t border-white/10 space-y-1">
-                <div className="text-[11px] font-bold text-slate-300 uppercase tracking-widest px-2 mb-2">{t('Pengaturan')}</div>
+              <div className="mt-auto pt-4 border-t border-white/15 space-y-1.5">
+                <div className="text-xs font-bold text-emerald-100/90 uppercase tracking-widest px-2 mb-2">{t('Pengaturan')}</div>
                 <button 
+                   type="button"
                    onClick={() => setLanguage(language === 'id' ? 'en' : 'id')}
-                   className="flex items-center justify-between w-full px-4 py-2.5 text-white/70 hover:bg-white/10 hover:text-white rounded-xl transition-colors text-sm font-semibold"
+                   className="flex min-h-11 items-center justify-between w-full px-4 py-2.5 text-white/85 hover:bg-white/10 hover:text-white rounded-xl transition-colors text-base font-semibold cursor-pointer"
                 >
                    <div className="flex items-center gap-3">
-                     <Languages className="w-5 h-5 opacity-70" />
-                     {t('Bahasa')}
+                     <Languages className="w-5 h-5 shrink-0 opacity-85" aria-hidden="true" />
+                     <span>{t('Bahasa')}</span>
                    </div>
-                   <span className="text-[10px] font-bold bg-white/10 px-2 py-0.5 rounded-full uppercase tracking-widest">{language}</span>
+                   <span className="text-xs font-bold bg-white/15 px-2.5 py-0.5 rounded-full uppercase tracking-wider">{language}</span>
                 </button>
                 <button 
+                   type="button"
                    onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-                   className="flex items-center gap-3 w-full px-4 py-2.5 text-white/70 hover:bg-white/10 hover:text-white rounded-xl transition-colors text-sm font-semibold"
+                   className="flex min-h-11 items-center gap-3 w-full px-4 py-2.5 text-white/85 hover:bg-white/10 hover:text-white rounded-xl transition-colors text-base font-semibold cursor-pointer"
                 >
-                   {theme === 'dark' ? <Sun className="w-5 h-5 opacity-70" /> : <Moon className="w-5 h-5 opacity-70" />}
-                   {theme === 'dark' ? t('Mode Terang') : t('Mode Gelap')}
+                   {theme === 'dark' ? <Sun className="w-5 h-5 shrink-0 opacity-85" aria-hidden="true" /> : <Moon className="w-5 h-5 shrink-0 opacity-85" aria-hidden="true" />}
+                   <span>{theme === 'dark' ? t('Mode Terang') : t('Mode Gelap')}</span>
                 </button>
                 {googleLinkButton()}
-                {googleLinkMessage && <p role="status" className="px-4 text-xs text-white/90">{googleLinkMessage}</p>}
-                <button 
-                   onClick={handleLogout}
-                   className="flex items-center gap-3 w-full px-4 py-2.5 text-white/70 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition-colors text-sm font-semibold"
-                >
-                   <LogOut className="w-5 h-5 opacity-70" />
-                   {t('sidebar.logout')}
-                </button>
+                {googleLinkMessage && <p role="status" className="px-4 text-xs text-white/95">{googleLinkMessage}</p>}
+                <div className="pt-2 mt-2 border-t border-white/15">
+                  <button 
+                     type="button"
+                     onClick={() => {
+                       if (window.confirm(t('common.confirm_logout'))) {
+                         closeMobileMenu();
+                         void handleLogout();
+                       }
+                     }}
+                     className="flex min-h-11 items-center gap-3 w-full px-4 py-2.5 text-rose-100 hover:text-white hover:bg-rose-500/25 rounded-xl transition-colors text-base font-semibold cursor-pointer"
+                  >
+                     <LogOut className="w-5 h-5 shrink-0 opacity-90" aria-hidden="true" />
+                     <span>{t('sidebar.logout')}</span>
+                  </button>
+                </div>
               </div>
             </motion.div>
           </div>
@@ -773,6 +902,7 @@ export default function App() {
 
       {/* Sidebar (Collapsible on Desktop) */}
       <aside 
+        inert={isOverlayInert || undefined}
         className={cn(
           "hidden lg:flex flex-col pt-7 pb-6 shrink-0 transition-all duration-300 ease-in-out relative z-40 select-none overflow-y-auto overflow-x-hidden",
           isSidebarCollapsed ? "w-[80px] px-3 items-center" : "w-[260px] px-5"
@@ -799,7 +929,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsSidebarCollapsed(false)}
-              className="w-11 h-11 rounded-2xl bg-white shadow-sm flex items-center justify-center p-1.5 transition-transform hover:scale-105 cursor-pointer focus:outline-none"
+              className="w-11 h-11 rounded-2xl bg-white shadow-sm flex items-center justify-center p-1.5 transition-transform hover:scale-105 cursor-pointer"
               title="Perluas Navbar"
               aria-label="Perluas Navbar"
             >
@@ -1140,33 +1270,77 @@ export default function App() {
       </aside>
 
       {/* Main Wrapper */}
-      <main className="flex-1 lg:my-3 lg:mr-3 bg-white dark:bg-slate-900 lg:rounded-[32px] shadow-[0_2px_24px_-8px_rgba(0,0,0,0.05)] border border-slate-200 dark:border-slate-700/50 flex flex-col overflow-hidden relative w-full h-full lg:h-[calc(100vh-24px)]">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        inert={isOverlayInert || undefined}
+        className="flex-1 lg:my-3 lg:mr-3 bg-white dark:bg-slate-900 lg:rounded-[32px] shadow-[0_2px_24px_-8px_rgba(0,0,0,0.05)] border border-slate-200 dark:border-slate-700/50 flex flex-col overflow-hidden relative w-full h-full lg:h-[calc(100dvh-24px)] outline-none"
+      >
         
         {/* Mobile Header */}
-        <header className="lg:hidden h-16 flex items-center justify-between px-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 shrink-0 bg-white dark:bg-slate-900 shadow-sm z-30">
-          <div className="flex items-center gap-2.5">
+        <header className="lg:hidden min-h-16 pt-safe flex items-center justify-between gap-2 px-3 sm:px-6 border-b border-slate-100 dark:border-slate-800 shrink-0 bg-white dark:bg-slate-900 shadow-xs z-30">
+          <div className="flex items-center gap-1.5 min-w-0">
             <button 
+              ref={mobileMenuBtnRef}
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="p-2 -ml-1 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors"
-              title="Buka Menu"
-              aria-label="Open Mobile Menu"
+              aria-expanded={mobileMenuOpen}
+              aria-haspopup="dialog"
+              aria-label={t('common.menu_open')}
+              className="w-11 h-11 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors shrink-0 cursor-pointer"
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
-            <img 
-              src={KINDO_LOGO_URL} 
-              alt="Kindo Logo" 
-              className="h-9 w-auto object-contain" 
-              referrerPolicy="no-referrer"
-            />
+            {showMobileBack ? (
+              <button
+                type="button"
+                onClick={handleMobileBack}
+                className="min-h-11 px-3 inline-flex items-center gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 text-sm font-bold transition-colors cursor-pointer truncate"
+              >
+                <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {view === 'QUESTIONNAIRE' ? t('app.cancel') : t('common.back')}
+                </span>
+              </button>
+            ) : (
+              <div className="flex items-center gap-2 min-w-0">
+                <img 
+                  src={KINDO_LOGO_URL} 
+                  alt="KINDO" 
+                  className="h-8 w-8 object-contain shrink-0" 
+                  referrerPolicy="no-referrer"
+                />
+                <span className="font-extrabold tracking-wider text-sm text-slate-900 dark:text-white hidden min-[360px]:inline">
+                  KINDO
+                </span>
+              </div>
+            )}
           </div>
-          <div className="flex items-center gap-2">
-            <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 bg-slate-50 dark:bg-slate-800 rounded-lg">
-               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setRusdiOpenSignal(s => s + 1)}
+              aria-label={t('common.ask_rusdi')}
+              title={t('common.ask_rusdi')}
+              className="w-11 h-11 flex items-center justify-center text-[#0F766E] dark:text-[#5EEAD4] bg-[#F0FDFA] dark:bg-teal-950/50 hover:bg-[#CCFBF1] dark:hover:bg-teal-900/60 border border-[#99F6E4]/70 dark:border-teal-800/70 rounded-xl transition-colors cursor-pointer"
+            >
+              <Bot className="w-5 h-5" aria-hidden="true" />
             </button>
-            <button onClick={handleLogout} className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 bg-slate-50 dark:bg-slate-800 rounded-lg">
-               <LogOut className="w-4 h-4" />
+            <button
+              type="button"
+              onClick={() => setLanguage(language === 'id' ? 'en' : 'id')}
+              aria-label={language === 'id' ? t('common.switch_to_en') : t('common.switch_to_id')}
+              className="w-11 h-11 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-colors cursor-pointer"
+            >
+              {language}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              aria-label={theme === 'dark' ? t('common.switch_light') : t('common.switch_dark')}
+              className="w-11 h-11 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors cursor-pointer"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}
             </button>
           </div>
         </header>
@@ -1232,12 +1406,12 @@ export default function App() {
         </header>
 
         <div className={cn(
-          "flex-1 overflow-y-auto",
+          "flex-1 overflow-y-auto overflow-x-clip",
           (view === 'PARENT_CHAT_LIST' || view === 'PARENT_CHAT' || view === 'NAKES_CHAT')
-            ? "p-3 sm:p-5 lg:p-6 pb-24 lg:pb-8 bg-slate-50 dark:bg-slate-950 flex flex-col h-full"
+            ? "p-3 sm:p-5 lg:p-6 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-8 bg-slate-50 dark:bg-slate-950 flex flex-col h-full"
             : view === 'QUESTIONNAIRE'
-              ? "p-4 sm:p-6 lg:p-8 pb-32 lg:pb-24 bg-slate-50 dark:bg-slate-950 w-full"
-              : "px-6 py-8 lg:px-10 lg:py-10 pb-28 lg:pb-12 bg-white dark:bg-slate-900"
+              ? "p-4 sm:p-6 lg:p-8 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] lg:pb-24 bg-slate-50 dark:bg-slate-950 w-full"
+              : "px-4 sm:px-6 py-6 sm:py-8 lg:px-10 lg:py-10 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] lg:pb-12 bg-white dark:bg-slate-900"
         )}>
           {userProfile && userProfile.role !== 'admin' && (view === 'DASHBOARD' || view === 'NAKES_DASHBOARD') && (
             <AnnouncementBanner userProfile={userProfile} />
@@ -1328,13 +1502,13 @@ export default function App() {
             )}
             {view === 'EDUKASI' && (
               <PageMotionWrapper key="edukasi" pageKey="edukasi" className="max-w-5xl mx-auto pb-16 space-y-6">
-                <div className="flex items-center justify-between">
+                <div className="hidden lg:flex items-center justify-between">
                   <button
                     type="button"
                     onClick={() => setView('DASHBOARD')}
-                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                    className="inline-flex min-h-11 items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                   >
-                    <ArrowLeft className="w-4 h-4" />
+                    <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                     <span>{t('app.back_to_dashboard')}</span>
                   </button>
                 </div>
@@ -1398,14 +1572,27 @@ export default function App() {
       </main>
 
       <Suspense fallback={null}>
-        <RusdiDock key={user.uid} currentView={view} activeProfileId={activeProfileId} onAction={(action: RusdiAction) => {
-          if (action === 'open_puskesmas') { setRusdiMapOpen(true); return; }
-          if (view === 'QUESTIONNAIRE' && Object.keys(answers).length && !window.confirm('Jawaban skrining yang belum disimpan akan ditinggalkan. Lanjutkan?')) return;
-          if (action === 'open_consultation') setView(userProfile?.role === 'nakes' ? 'NAKES_CHAT' : 'PARENT_CHAT_LIST');
-          else if (action === 'open_education') setView('EDUKASI');
-          else if (action === 'open_onboarding' && userProfile?.role === 'orang_tua') setView('ONBOARDING');
-          else setView(userProfile?.role === 'admin' ? 'ADMIN_DASHBOARD' : userProfile?.role === 'nakes' ? 'NAKES_DASHBOARD' : 'DASHBOARD');
-        }} />
+        <RusdiDock
+          key={user.uid}
+          currentView={view}
+          activeProfileId={activeProfileId}
+          hideFloatingTrigger={hideRusdiFab}
+          openSignal={rusdiOpenSignal}
+          onAction={(action: RusdiAction) => {
+            if (action === 'open_puskesmas') { setRusdiMapOpen(true); return; }
+            if (!confirmLeaveScreening()) return;
+            if (action === 'open_consultation') {
+              setTargetChatUser(null);
+              setView(userProfile?.role === 'nakes' ? 'NAKES_CHAT' : 'PARENT_CHAT_LIST');
+            } else if (action === 'open_education') {
+              setView('EDUKASI');
+            } else if (action === 'open_onboarding' && userProfile?.role === 'orang_tua') {
+              setView('ONBOARDING');
+            } else {
+              setView(userProfile?.role === 'admin' ? 'ADMIN_DASHBOARD' : userProfile?.role === 'nakes' ? 'NAKES_DASHBOARD' : 'DASHBOARD');
+            }
+          }}
+        />
       </Suspense>
       <DeferredPuskesmasMapModal isOpen={rusdiMapOpen} onClose={() => setRusdiMapOpen(false)} />
       {userProfile && userProfile.role !== 'admin' && (
@@ -1416,18 +1603,24 @@ export default function App() {
         />
       )}
 
-      {/* Mobile Bottom Navigation (< lg) */}
-      {userProfile && (
+      {/* Mobile Bottom Navigation (< lg) — hidden during active KPSP Questionnaire per KD-1 */}
+      {userProfile && view !== 'QUESTIONNAIRE' && (
         <BottomNav
+          inert={isOverlayInert}
           currentTab={
-            view === 'QUESTIONNAIRE' || view === 'RESULT' ? 'screening' :
+            view === 'RESULT' ? 'screening' :
+            view === 'EDUKASI' ? 'education' :
             view === 'PARENT_CHAT' || view === 'PARENT_CHAT_LIST' || view === 'NAKES_CHAT' ? 'chat' :
-            view === 'ONBOARDING' ? 'growth' :
             'dashboard'
           }
           unreadCount={unreadCount}
           userRole={userProfile.role}
           onSelectTab={(tab) => {
+            if (tab === 'menu') {
+              setMobileMenuOpen(true);
+              return;
+            }
+            if (!confirmLeaveScreening()) return;
             if (tab === 'dashboard') {
               setView(userProfile?.role === 'admin' ? 'ADMIN_DASHBOARD' : userProfile?.role === 'nakes' ? 'NAKES_DASHBOARD' : 'DASHBOARD');
             } else if (tab === 'screening') {
@@ -1437,20 +1630,23 @@ export default function App() {
                 const nearest = available.sort((a, b) => Math.abs(a - months) - Math.abs(b - months))[0];
                 handleStartQuestionnaire(`${nearest}_bulan` as AgeCategory);
               } else {
-                setView('DASHBOARD');
+                setView('ONBOARDING');
               }
+            } else if (tab === 'education') {
+              setView('EDUKASI');
             } else if (tab === 'growth') {
               setView(userProfile?.role === 'orang_tua' ? 'DASHBOARD' : 'NAKES_DASHBOARD');
             } else if (tab === 'chat') {
+              setTargetChatUser(null);
               setView(userProfile?.role === 'nakes' ? 'NAKES_CHAT' : 'PARENT_CHAT_LIST');
             } else if (tab === 'profile') {
-              setView(userProfile?.role === 'admin' ? 'ADMIN_DASHBOARD' : userProfile?.role === 'nakes' ? 'NAKES_DASHBOARD' : 'DASHBOARD');
+              setMobileMenuOpen(true);
             }
           }}
         />
       )}
     </div>
-    </>
+    </MotionConfig>
   );
 }
 

@@ -222,6 +222,30 @@ const resources = {
       'questionnaire.category.fine_motor': 'Gerak Halus',
       'questionnaire.category.speech': 'Bicara dan Bahasa',
       'questionnaire.category.social': 'Sosialisasi dan Kemandirian',
+
+      'common.skip_to_content': 'Langsung ke konten utama',
+      'common.close': 'Tutup',
+      'common.back': 'Kembali',
+      'common.menu_open': 'Buka menu navigasi',
+      'common.menu_close': 'Tutup menu navigasi',
+      'common.switch_to_en': 'Ganti bahasa ke Inggris',
+      'common.switch_to_id': 'Ganti bahasa ke Indonesia',
+      'common.switch_light': 'Gunakan mode terang',
+      'common.switch_dark': 'Gunakan mode gelap',
+      'common.loading_page': 'Memuat halaman KINDO',
+      'common.tagline': 'Tumbuh Kembang Anak',
+      'common.confirm_logout': 'Keluar dari akun KINDO sekarang?',
+      'common.confirm_leave_screening': 'Jawaban skrining yang belum disimpan akan ditinggalkan. Lanjutkan?',
+      'common.ask_rusdi': 'Tanya Rusdi',
+
+      'nav.mobile_label': 'Navigasi Utama Mobile',
+      'nav.home': 'Beranda',
+      'nav.screening': 'Skrining',
+      'nav.education': 'Edukasi',
+      'nav.consultation': 'Konsultasi',
+      'nav.patients': 'Pasien',
+      'nav.menu': 'Menu',
+      'nav.unread_sr': '{{count}} pesan belum dibaca',
     }
   },
   en: {
@@ -443,6 +467,30 @@ const resources = {
       'questionnaire.category.fine_motor': 'Fine Motor',
       'questionnaire.category.speech': 'Speech and Language',
       'questionnaire.category.social': 'Socialization and Independence',
+
+      'common.skip_to_content': 'Skip to main content',
+      'common.close': 'Close',
+      'common.back': 'Back',
+      'common.menu_open': 'Open navigation menu',
+      'common.menu_close': 'Close navigation menu',
+      'common.switch_to_en': 'Switch language to English',
+      'common.switch_to_id': 'Switch language to Indonesian',
+      'common.switch_light': 'Switch to light mode',
+      'common.switch_dark': 'Switch to dark mode',
+      'common.loading_page': 'Loading KINDO page',
+      'common.tagline': 'Child Growth & Development',
+      'common.confirm_logout': 'Sign out from your KINDO account now?',
+      'common.confirm_leave_screening': 'Your unsaved screening answers will be discarded. Continue?',
+      'common.ask_rusdi': 'Ask Rusdi',
+
+      'nav.mobile_label': 'Mobile Primary Navigation',
+      'nav.home': 'Home',
+      'nav.screening': 'Screening',
+      'nav.education': 'Education',
+      'nav.consultation': 'Consult',
+      'nav.patients': 'Patients',
+      'nav.menu': 'Menu',
+      'nav.unread_sr': '{{count}} unread messages',
     }
   }
 };
@@ -467,11 +515,20 @@ const preferredLanguage = () => {
   }
 };
 
+const syncDocumentLang = (lng: string) => {
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = lng === 'en' ? 'en' : 'id';
+  }
+};
+
+const initialLanguage = preferredLanguage();
+syncDocumentLang(initialLanguage);
+
 i18n
   .use(initReactI18next)
   .init({
     resources,
-    lng: preferredLanguage(),
+    lng: initialLanguage,
     fallbackLng: 'id',
     interpolation: {
       escapeValue: false, 
@@ -479,8 +536,10 @@ i18n
   });
 
 i18n.on('languageChanged', language => {
+  const normalized = language === 'en' ? 'en' : 'id';
+  syncDocumentLang(normalized);
   try {
-    window.localStorage.setItem(languagePreferenceKey, language === 'en' ? 'en' : 'id');
+    window.localStorage.setItem(languagePreferenceKey, normalized);
   } catch {
     // Changing language still works when browser storage is unavailable.
   }

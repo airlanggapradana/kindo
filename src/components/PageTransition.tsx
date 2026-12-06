@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { cn } from '../lib/utils';
+import { useLanguage } from '../contexts/LanguageContext';
 import LoadingState from './LoadingState';
 
 export const KINDO_LOGO_URL =
@@ -18,6 +19,7 @@ export function KindoTransitionCurtain({
   variant = 'navigate',
 }: KindoTransitionCurtainProps) {
   const prefersReducedMotion = useReducedMotion();
+  const { t } = useLanguage();
   const [logoSrc, setLogoSrc] = useState(KINDO_LOGO_URL);
 
   // Preload brand logo once so every page transition renders instantaneously
@@ -34,7 +36,7 @@ export function KindoTransitionCurtain({
           key="kindo-page-transition-curtain"
           role="status"
           aria-live="polite"
-          aria-label="Memuat halaman Kindo"
+          aria-label={t('common.loading_page')}
           initial={
             prefersReducedMotion
               ? { opacity: variant === 'boot' ? 1 : 0 }
@@ -182,9 +184,9 @@ export function KindoTransitionCurtain({
               initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
               animate={{ opacity: 0.85, y: 0 }}
               transition={{ duration: 0.45, delay: variant === 'boot' ? 0.32 : 0.52 }}
-              className="mt-2.5 text-[11px] sm:text-xs font-medium tracking-wider text-emerald-100"
+              className="mt-2.5 text-xs font-medium tracking-wider text-emerald-100"
             >
-              Tumbuh Kembang Anak
+              {t('common.tagline')}
             </motion.p>
           </motion.div>
         </motion.div>

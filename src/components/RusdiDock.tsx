@@ -57,10 +57,14 @@ export default function RusdiDock({
   currentView,
   activeProfileId,
   onAction,
+  hideFloatingTrigger = false,
+  openSignal = 0,
 }: {
   currentView: string;
   activeProfileId?: string | null;
   onAction: (action: RusdiAction) => void;
+  hideFloatingTrigger?: boolean;
+  openSignal?: number;
 }) {
   const [enabled, setEnabled] = useState(false);
   const [liveVoiceReady, setLiveVoiceReady] = useState(false);
@@ -153,6 +157,12 @@ export default function RusdiDock({
   useEffect(() => {
     if (open) inputRef.current?.focus();
   }, [open]);
+
+  useEffect(() => {
+    if (openSignal > 0 && enabled) {
+      setOpen(true);
+    }
+  }, [openSignal, enabled]);
 
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: 'smooth' });
@@ -407,16 +417,19 @@ export default function RusdiDock({
 
   return createPortal(
     <>
-      <button
-        ref={triggerRef}
-        onClick={() => setOpen(true)}
-        aria-label="Tanya Rusdi"
-        aria-expanded={open}
-        className="fixed bottom-28 right-4 z-40 flex min-h-12 items-center gap-2 rounded-full bg-teal-700 px-4 py-3 text-sm font-bold text-white shadow-lg ring-1 ring-white/30 hover:bg-teal-800 lg:bottom-6 lg:right-6"
-      >
-        <Bot className="h-5 w-5" />
-        Tanya Rusdi
-      </button>
+      {!hideFloatingTrigger && (
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Tanya Rusdi"
+          aria-expanded={open}
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] right-4 z-40 flex min-h-12 items-center gap-2 rounded-full bg-teal-700 px-4 py-3 text-sm font-bold text-white shadow-lg ring-1 ring-white/30 hover:bg-teal-800 lg:bottom-6 lg:right-6 cursor-pointer"
+        >
+          <Bot className="h-5 w-5" />
+          Tanya Rusdi
+        </button>
+      )}
 
       {open && (
         <section
