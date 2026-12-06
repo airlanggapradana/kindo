@@ -68,42 +68,68 @@ export default function AnnouncementBanner({ userProfile }: { userProfile: UserP
     setItems((prev) => prev.filter((item) => item.id !== id));
   };
 
+  const levelBadgeText = (level: Announcement['level']) => {
+    if (level === 'important') return isEn ? 'Important' : 'Penting';
+    if (level === 'warning') return isEn ? 'Warning' : 'Peringatan';
+    return isEn ? 'Information' : 'Info';
+  };
+
   return (
-    <div className="space-y-2 mb-5">
+    <section
+      aria-label={isEn ? 'Announcements' : 'Pengumuman'}
+      className="space-y-2.5 mb-5"
+    >
       {items.slice(0, 2).map((item) => (
         <div
           key={item.id}
           role="status"
+          aria-live="polite"
           className={cn(
-            'rounded-2xl border px-4 py-3 flex items-start gap-3 shadow-xs',
-            item.level === 'important' && 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200',
-            item.level === 'warning' && 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200',
-            item.level === 'info' && 'bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800 text-teal-900 dark:text-teal-200',
+            'rounded-2xl border px-4 py-3.5 flex items-start gap-3 shadow-xs',
+            item.level === 'important' && 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-100',
+            item.level === 'warning' && 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-950 dark:text-amber-100',
+            item.level === 'info' && 'bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800 text-teal-950 dark:text-teal-100',
           )}
         >
-          <div className="shrink-0 mt-0.5">
+          <div className="shrink-0 mt-0.5" aria-hidden="true">
             {item.level === 'important' ? (
-              <Megaphone className="w-4 h-4" />
+              <Megaphone className="w-5 h-5" />
             ) : item.level === 'warning' ? (
-              <AlertTriangle className="w-4 h-4" />
+              <AlertTriangle className="w-5 h-5" />
             ) : (
-              <Info className="w-4 h-4" />
+              <Info className="w-5 h-5" />
             )}
           </div>
-          <div className="flex-1 min-w-0 text-xs">
-            <p className="font-bold">{isEn && item.titleEn ? item.titleEn : item.title}</p>
-            <p className="mt-0.5 opacity-90 leading-relaxed">{isEn && item.bodyEn ? item.bodyEn : item.body}</p>
+          <div className="flex-1 min-w-0 text-sm sm:text-base">
+            <div className="flex flex-wrap items-center gap-2 mb-0.5">
+              <span
+                className={cn(
+                  'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider border',
+                  item.level === 'important' && 'bg-rose-100 dark:bg-rose-900/60 border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-100',
+                  item.level === 'warning' && 'bg-amber-100 dark:bg-amber-900/60 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-100',
+                  item.level === 'info' && 'bg-teal-100 dark:bg-teal-900/60 border-teal-300 dark:border-teal-700 text-teal-950 dark:text-teal-100',
+                )}
+              >
+                {levelBadgeText(item.level)}
+              </span>
+              <p className="font-bold leading-snug break-words">
+                {isEn && item.titleEn ? item.titleEn : item.title}
+              </p>
+            </div>
+            <p className="mt-1 opacity-95 leading-relaxed break-words">
+              {isEn && item.bodyEn ? item.bodyEn : item.body}
+            </p>
           </div>
           <button
             type="button"
             onClick={() => item.id && dismiss(item.id)}
-            className="opacity-60 hover:opacity-100 p-1 cursor-pointer"
-            aria-label="Tutup pengumuman"
+            className="w-11 h-11 -mr-2 -mt-1.5 flex items-center justify-center rounded-xl opacity-80 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
+            aria-label={isEn ? 'Dismiss announcement' : 'Tutup pengumuman'}
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
       ))}
-    </div>
+    </section>
   );
 }

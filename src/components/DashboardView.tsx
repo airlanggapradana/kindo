@@ -1,14 +1,14 @@
-import React, { useMemo, useEffect, useState } from 'react';
+import React, { useMemo, useEffect, useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { collection, query, where, orderBy, getDocs, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db, auth } from '../lib/firebase';
 import { ChildProfile, AgeCategory, QuestionnaireResult, GrowthRecord, UserProfile } from '../types';
 import { 
-  Baby, LineChart, Play, ChevronRight, Calculator, Ruler, Scale, History, 
-  CheckCircle2, AlertCircle, Activity, ChevronDown, Plus, ArrowUpRight, 
-  Bell, AlertTriangle, Map as MapIcon, Edit3, Trash2, Save, X, CircleDot, 
-  Download, RotateCcw, Calendar, FileText, Sparkles, User, Info, ArrowRight, BookOpen
+  Play, ChevronRight, Ruler, Scale,
+  Activity, ChevronDown, Plus,
+  Bell, Map as MapIcon, Edit3, Save, X, CircleDot, 
+  Download, FileText, Sparkles, ArrowRight, BookOpen
 } from 'lucide-react';
 import { format, differenceInMonths } from 'date-fns';
 import { id as idLocale, enUS } from 'date-fns/locale';
@@ -17,6 +17,11 @@ import PuskesmasMapModal from './DeferredPuskesmasMapModal';
 import StatusBadge from './domain/StatusBadge';
 import ScreeningTimeline from './ScreeningTimeline';
 import { useLanguage } from '../contexts/LanguageContext';
+import ModalSheet from './ui/ModalSheet';
+import SegmentedTabs from './ui/SegmentedTabs';
+import ChartA11yWrapper, { ChartTableColumn } from './ui/ChartA11yWrapper';
+import { FormField, MOBILE_INPUT_CLASS } from './ui/FormField';
+import { LiveStatusBanner } from './ui/LiveStatus';
 
 // Standard WHO Median estimates based on month and gender
 function getWhoMedianValue(month: number, isBoy: boolean, metric: 'weight' | 'height' | 'head'): number {
@@ -75,7 +80,24 @@ export default function DashboardView({
   const [isMapOpen, setIsMapOpen] = useState(false);
   const [showAgeSelectModal, setShowAgeSelectModal] = useState(false);
   const [ageOptions, setAgeOptions] = useState<number[]>([]);
+  const [selectedChartMonth, setSelectedChartMonth] = useState<number | null>(null);
+  const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const profileMenuBtnRef = useRef<HTMLButtonElement>(null);
   const { language, t } = useLanguage();
+  const isEn = language === 'en';
+
+  useEffect(() => {
+    if (!showProfileMenu) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowProfileMenu(false);
+        profileMenuBtnRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [showProfileMenu]);
 
   const profile = profiles.find(p => p.id === activeProfileId);
   const isBoy = profile?.gender === 'Laki-laki';
@@ -226,7 +248,7 @@ export default function DashboardView({
       const whoMedian = getWhoMedianValue(rec.month, isBoy, metricKey);
       return {
         rawMonth: rec.month,
-        month: `Bln ${rec.month}`,
+        month: isEn ? `Mo ${rec.month}` : `Bln ${rec.month}`,
         weight: rec.weightKg,
         height: rec.heightCm,
         head: rec.headCircumferenceCm || 0,
@@ -235,7 +257,40 @@ export default function DashboardView({
         note: rec.note || ''
       };
     });
-  }, [growthRecords, isBoy, selectedMetric]);
+  }, [growthRecords, isBoy, selectedMetric, isEn]);
+
+  const selectedPointDetail = useMemo(() => {
+    if (selectedChartMonth === null) return null;
+    return chartData.find((item) => item.rawMonth === selectedChartMonth) || null;
+  }, [chartData, selectedChartMonth]);
+
+  const chartSummaryLabel = useMemo(() => {
+    const childLabel = profile?.name || (isEn ? 'child' : 'anak');
+    const latest = chartData[chartData.length - 1];
+    if (!latest) {
+      return isEn
+        ? `Growth chart for ${childLabel}. No measurement records yet.`
+        : `Grafik pertumbuhan ${childLabel}. Belum ada data pengukuran.`;
+    }
+    if (selectedMetric === 'weight') {
+      return isEn
+        ? `Weight growth chart for ${childLabel} across ${chartData.length} records. Latest at month ${latest.rawMonth}: ${latest.weight} kg compared to WHO median ${latest.whoMedian} kg.`
+        : `Grafik pertumbuhan berat badan ${childLabel} dari ${chartData.length} titik pengukuran. Terkini bulan ke-${latest.rawMonth}: ${latest.weight} kg dengan median acuan WHO ${latest.whoMedian} kg.`;
+    }
+    if (selectedMetric === 'height') {
+      return isEn
+        ? `Height growth chart for ${childLabel} across ${chartData.length} records. Latest at month ${latest.rawMonth}: ${latest.height} cm compared to WHO median ${latest.whoMedian} cm.`
+        : `Grafik pertumbuhan tinggi badan ${childLabel} dari ${chartData.length} titik pengukuran. Terkini bulan ke-${latest.rawMonth}: ${latest.height} cm dengan median acuan WHO ${latest.whoMedian} cm.`;
+    }
+    if (selectedMetric === 'head') {
+      return isEn
+        ? `Head circumference chart for ${childLabel} across ${chartData.length} records. Latest at month ${latest.rawMonth}: ${latest.head} cm compared to WHO median ${latest.whoMedian} cm.`
+        : `Grafik lingkar kepala ${childLabel} dari ${chartData.length} titik pengukuran. Terkini bulan ke-${latest.rawMonth}: ${latest.head} cm dengan median acuan WHO ${latest.whoMedian} cm.`;
+    }
+    return isEn
+      ? `Combined growth chart for ${childLabel} across ${chartData.length} records. Latest at month ${latest.rawMonth}: weight ${latest.weight} kg, height ${latest.height} cm, head circumference ${latest.head} cm.`
+      : `Grafik semua metrik pertumbuhan ${childLabel} dari ${chartData.length} titik pengukuran. Terkini bulan ke-${latest.rawMonth}: berat ${latest.weight} kg, tinggi ${latest.height} cm, lingkar kepala ${latest.head} cm.`;
+  }, [chartData, isEn, profile?.name, selectedMetric]);
 
   const latestGrowthRecord = useMemo(() => {
     if (!growthRecords || growthRecords.length === 0) return null;
@@ -261,6 +316,7 @@ export default function DashboardView({
       setFormDate(format(new Date(), 'yyyy-MM-dd'));
       setFormNote('');
     }
+    setFormError(null);
     setSaveStatus('idle');
     setIsGrowthModalOpen(true);
   };
@@ -270,15 +326,28 @@ export default function DashboardView({
     if (!profile) return;
 
     const monthNum = parseInt(String(formMonth), 10);
-    const weightNum = parseFloat(String(formWeight));
-    const heightNum = parseFloat(String(formHeight));
-    const headNum = parseFloat(String(formHeadCircumference));
+    const weightNum = parseFloat(String(formWeight).replace(',', '.'));
+    const heightNum = parseFloat(String(formHeight).replace(',', '.'));
+    const headNum = parseFloat(String(formHeadCircumference).replace(',', '.'));
 
-    if (isNaN(monthNum) || monthNum < 0) return;
-    if (isNaN(weightNum) || weightNum <= 0) return;
-    if (isNaN(heightNum) || heightNum <= 0) return;
-    if (isNaN(headNum) || headNum <= 0) return;
+    if (isNaN(monthNum) || monthNum < 0 || monthNum > 72) {
+      setFormError(isEn ? 'Age in months must be between 0 and 72.' : 'Usia bulan harus antara 0 hingga 72.');
+      return;
+    }
+    if (isNaN(weightNum) || weightNum <= 0) {
+      setFormError(isEn ? 'Please enter a valid weight greater than 0 kg.' : 'Masukkan berat badan yang valid (> 0 kg).');
+      return;
+    }
+    if (isNaN(heightNum) || heightNum <= 0) {
+      setFormError(isEn ? 'Please enter a valid height greater than 0 cm.' : 'Masukkan tinggi badan yang valid (> 0 cm).');
+      return;
+    }
+    if (isNaN(headNum) || headNum <= 0) {
+      setFormError(isEn ? 'Please enter a valid head circumference greater than 0 cm.' : 'Masukkan lingkar kepala yang valid (> 0 cm).');
+      return;
+    }
 
+    setFormError(null);
     setSaveStatus('saving');
 
     const newRecord: GrowthRecord = {
@@ -365,6 +434,12 @@ export default function DashboardView({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setExportStatus(
+      isEn
+        ? `Growth CSV exported (${growthRecords.length} records).`
+        : `Data pertumbuhan CSV berhasil diunduh (${growthRecords.length} pengukuran).`,
+    );
+    window.setTimeout(() => setExportStatus(null), 4000);
   };
 
   const latestScreening = history.length > 0 ? history[0] : null;
@@ -394,34 +469,111 @@ export default function DashboardView({
     }
   };
 
+  const metricTabs = useMemo(
+    () => [
+      { id: 'weight' as const, label: isEn ? 'Weight (kg)' : 'Berat (kg)', icon: Scale, accentClass: 'text-[#0D9488] dark:text-[#5EEAD4]' },
+      { id: 'height' as const, label: isEn ? 'Height (cm)' : 'Tinggi (cm)', icon: Ruler, accentClass: 'text-[#0284C7] dark:text-sky-300' },
+      { id: 'head' as const, label: isEn ? 'Head Circ.' : 'Lingkar Kepala', icon: CircleDot, accentClass: 'text-[#7C3AED] dark:text-purple-300' },
+      { id: 'all' as const, label: isEn ? 'All Metrics' : 'Semua Metrik', icon: Activity },
+    ],
+    [isEn],
+  );
+
+  const chartTableColumns = useMemo<ChartTableColumn<(typeof chartData)[number]>[]>(
+    () => [
+      {
+        key: 'month',
+        header: isEn ? 'Age (Mo)' : 'Usia (Bln)',
+        render: (row) => <span className="font-bold">{row.rawMonth} {isEn ? 'mo' : 'bln'}</span>,
+      },
+      {
+        key: 'weight',
+        header: isEn ? 'Weight (kg)' : 'Berat (kg)',
+        align: 'right',
+        render: (row) => `${row.weight} kg`,
+      },
+      {
+        key: 'height',
+        header: isEn ? 'Height (cm)' : 'Tinggi (cm)',
+        align: 'right',
+        render: (row) => `${row.height} cm`,
+      },
+      {
+        key: 'head',
+        header: isEn ? 'Head (cm)' : 'LK (cm)',
+        align: 'right',
+        render: (row) => (row.head ? `${row.head} cm` : '-'),
+      },
+      {
+        key: 'who',
+        header: isEn ? 'WHO Median' : 'Median WHO',
+        align: 'right',
+        render: (row) => {
+          const unit = selectedMetric === 'weight' || selectedMetric === 'all' ? 'kg' : 'cm';
+          return `${row.whoMedian} ${unit}`;
+        },
+      },
+      {
+        key: 'date',
+        header: isEn ? 'Date / Note' : 'Tanggal / Catatan',
+        render: (row) => (
+          <div className="min-w-[120px]">
+            <div className="font-medium text-xs">{row.date || '-'}</div>
+            {row.note && <div className="text-[11px] text-slate-500 dark:text-slate-400">{row.note}</div>}
+          </div>
+        ),
+      },
+      {
+        key: 'action',
+        header: isEn ? 'Action' : 'Aksi',
+        align: 'right',
+        render: (row) => {
+          const matched = growthRecords.find((r) => r.month === row.rawMonth);
+          return (
+            <button
+              type="button"
+              onClick={() => handleOpenGrowthModal(matched)}
+              className="min-h-11 px-3 rounded-xl text-xs font-bold text-[#0F766E] dark:text-[#5EEAD4] hover:bg-teal-50 dark:hover:bg-teal-950/50 inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{isEn ? 'Edit' : 'Ubah'}</span>
+            </button>
+          );
+        },
+      },
+    ],
+    [growthRecords, isEn, selectedMetric],
+  );
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -16 }}
       transition={{ duration: 0.3 }}
-      className="w-full mx-auto space-y-6 pb-20 lg:pb-8 font-sans"
+      className="w-full mx-auto space-y-6 pb-8 font-sans"
     >
       {/* Alert Jadwal Skrining Berikutnya per Section 4.3 */}
       {isTimeForScreening && !loadingHistory && (
-        <div className="bg-[#F0FDFA] dark:bg-teal-950/30 border border-[#99F6E4] dark:border-teal-800/60 rounded-3xl p-5 flex items-start gap-4 shadow-xs">
+        <div className="bg-[#F0FDFA] dark:bg-teal-950/30 border border-[#99F6E4] dark:border-teal-800/60 rounded-3xl p-4 sm:p-5 flex items-start gap-3.5 sm:gap-4 shadow-xs">
           <div className="w-10 h-10 rounded-2xl bg-[#0F766E]/10 dark:bg-teal-900/50 flex items-center justify-center shrink-0 text-[#0F766E] dark:text-[#5EEAD4]">
-            <Bell className="w-5 h-5" />
+            <Bell className="w-5 h-5" aria-hidden="true" />
           </div>
-          <div className="flex-1">
-            <h3 className="font-bold text-[#0F766E] dark:text-[#5EEAD4] text-base mb-1">
+          <div className="flex-1 min-w-0">
+            <h2 className="font-bold text-[#0F766E] dark:text-[#5EEAD4] text-base mb-1">
               {t('dashboard.screening_time')}
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mb-3 leading-relaxed">
+            </h2>
+            <p className="text-sm text-slate-700 dark:text-slate-300 mb-3 leading-relaxed">
               {history.length === 0 
                 ? t('dashboard.screening_desc_1')
                 : t('dashboard.screening_desc_2')}
             </p>
             <button 
+               type="button"
                onClick={handleStartClicked}
-               className="h-11 px-5 bg-[#0F766E] hover:bg-[#115E59] text-white rounded-xl text-xs sm:text-sm font-bold transition-all shadow-md inline-flex items-center gap-2 cursor-pointer active:scale-98"
+               className="min-h-11 px-5 bg-[#0F766E] hover:bg-[#115E59] text-white rounded-xl text-sm font-bold transition-all shadow-md inline-flex items-center gap-2 cursor-pointer active:scale-98"
             >
-              <Play className="w-4 h-4 fill-current" />
+              <Play className="w-4 h-4 fill-current" aria-hidden="true" />
               <span>{t('dashboard.start_screening')}</span>
             </button>
           </div>
@@ -429,7 +581,7 @@ export default function DashboardView({
       )}
 
       {/* Hero Card Sapaan & Child Switcher (Teal Primary-700 / 900) */}
-      <div className="rounded-3xl p-6 sm:p-8 md:p-10 relative flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-xl text-white z-20">
+      <div className="rounded-3xl p-5 sm:p-8 md:p-10 relative flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6 shadow-xl text-white z-20">
          {/* Background layer with overflow-hidden to clip blur bubble while allowing dropdown to float */}
          <div className="absolute inset-0 bg-gradient-to-br from-[#0F766E] via-[#115E59] to-[#134E4A] rounded-3xl overflow-hidden -z-10 pointer-events-none">
             <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-white/5 blur-3xl"></div>
@@ -437,86 +589,104 @@ export default function DashboardView({
 
          <div className="relative z-10 w-full md:w-auto">
             <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight leading-tight">
-              {t('dashboard.hello')}, {parentName} <span className="inline-block animate-wave">👋</span>
+              {t('dashboard.hello')}, {parentName} <span aria-hidden="true" className="inline-block animate-wave">👋</span>
             </h1>
-            <p className="text-teal-100/90 text-sm sm:text-base font-medium mt-1.5">
+            <p className="text-teal-50/95 text-sm sm:text-base font-medium mt-1.5">
               {t('dashboard.greeting', { name: profile?.name || '' })}
             </p>
          </div>
 
-         <div className="relative z-10 flex flex-wrap items-center gap-3 w-full md:w-auto">
+         <div className="relative z-10 flex flex-wrap items-center gap-2.5 sm:gap-3 w-full md:w-auto">
              <button 
+               type="button"
                onClick={() => setIsMapOpen(true)}
-               className="flex-1 md:flex-none justify-center h-11 px-4 sm:px-5 bg-white/10 hover:bg-white/20 text-white backdrop-blur-md rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 border border-white/15 cursor-pointer"
+               className="flex-1 md:flex-none justify-center min-h-11 px-4 sm:px-5 bg-white/15 hover:bg-white/25 text-white backdrop-blur-md rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 border border-white/20 cursor-pointer"
              >
-               <MapIcon className="w-4 h-4" /> 
+               <MapIcon className="w-4 h-4 shrink-0" aria-hidden="true" /> 
                <span>{t('dashboard.search_clinic')}</span>
              </button>
 
              <button 
+               type="button"
                onClick={handleStartClicked}
-               className="flex-1 md:flex-none justify-center h-11 px-5 sm:px-6 bg-white hover:bg-teal-50 text-[#0F766E] rounded-xl text-xs sm:text-sm font-bold transition-all shadow-md flex items-center gap-2 cursor-pointer active:scale-98 shrink-0"
+               className="flex-1 md:flex-none justify-center min-h-11 px-5 sm:px-6 bg-white hover:bg-teal-50 text-[#0F766E] rounded-xl text-xs sm:text-sm font-bold transition-all shadow-md flex items-center gap-2 cursor-pointer active:scale-98 shrink-0"
              >
-               <Plus className="w-4 h-4 stroke-[2.5]" /> 
+               <Plus className="w-4 h-4 stroke-[2.5] shrink-0" aria-hidden="true" /> 
                <span>{t('dashboard.screening')}</span>
              </button>
 
              {/* ChildSwitcher Selector per Section 4.3 */}
-             <div className="relative w-full md:w-auto mt-1 md:mt-0">
+             <div className="relative w-full md:w-auto mt-0.5 md:mt-0">
                  <button 
+                   ref={profileMenuBtnRef}
+                   type="button"
+                   aria-expanded={showProfileMenu}
+                   aria-haspopup="listbox"
+                   aria-controls="child-switcher-listbox"
                    onClick={() => setShowProfileMenu(!showProfileMenu)}
-                   className="w-full md:w-auto justify-center h-11 px-4 bg-white/15 hover:bg-white/25 text-white rounded-xl text-xs sm:text-sm font-bold transition-all border border-white/20 shadow-xs flex items-center gap-2 cursor-pointer"
+                   className="w-full md:w-auto justify-center min-h-11 px-4 bg-white/15 hover:bg-white/25 text-white rounded-xl text-xs sm:text-sm font-bold transition-all border border-white/25 shadow-xs flex items-center gap-2 cursor-pointer"
                  >
-                   <span className="text-base leading-none">{profile.gender === 'Perempuan' ? '👧' : '👦'}</span>
-                   <span className="truncate max-w-[120px]">{profile.name}</span>
-                   <ChevronDown className="w-4 h-4 ml-0.5 opacity-80" />
+                   <span aria-hidden="true" className="text-base leading-none">{profile.gender === 'Perempuan' ? '👧' : '👦'}</span>
+                   <span className="truncate max-w-[160px]">{profile.name}</span>
+                   <ChevronDown aria-hidden="true" className={cn("w-4 h-4 ml-0.5 opacity-85 transition-transform", showProfileMenu && "rotate-180")} />
                  </button>
                  
                  <AnimatePresence>
                     {showProfileMenu && (
                       <>
                         <div 
+                          aria-hidden="true"
                           className="fixed inset-0 z-40" 
                           onClick={() => setShowProfileMenu(false)}
                         />
                         <motion.div 
+                          id="child-switcher-listbox"
+                          role="listbox"
+                          aria-label={isEn ? 'Select child profile' : 'Pilih profil anak'}
                           initial={{ opacity: 0, scale: 0.95, y: 4 }}
                           animate={{ opacity: 1, scale: 1, y: 0 }}
                           exit={{ opacity: 0, scale: 0.95, y: 4 }}
                           transition={{ duration: 0.15 }}
-                          className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 shadow-2xl rounded-2xl overflow-hidden z-50 text-slate-800 dark:text-slate-100"
+                          className="absolute right-0 top-full mt-2 w-[min(17rem,calc(100vw-2rem))] bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 shadow-2xl rounded-2xl overflow-hidden z-50 text-slate-800 dark:text-slate-100"
                         >
-                          <div className="p-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            Pilih Profil Anak
+                          <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            {isEn ? 'Select Child Profile' : 'Pilih Profil Anak'}
                           </div>
                         {profiles.map(p => (
                           <button 
                             key={p.id} 
+                            type="button"
+                            role="option"
+                            aria-selected={p.id === activeProfileId}
                             onClick={() => {
                               onSelectProfile(p.id!);
                               setShowProfileMenu(false);
+                              profileMenuBtnRef.current?.focus();
                             }}
                             className={cn(
-                              "w-full text-left px-4 py-3 flex items-center justify-between gap-3 transition-colors text-xs sm:text-sm font-semibold cursor-pointer",
+                              "w-full min-h-11 text-left px-4 py-2.5 flex items-center justify-between gap-3 transition-colors text-sm font-semibold cursor-pointer",
                               p.id === activeProfileId ? "bg-[#F0FDFA] dark:bg-teal-950/40 text-[#0F766E] dark:text-[#5EEAD4]" : "hover:bg-slate-50 dark:hover:bg-slate-800"
                             )}
                           >
-                             <div className="flex items-center gap-2.5">
-                               <span className="text-base leading-none">{p.gender === 'Perempuan' ? '👧' : '👦'}</span>
-                               <span className="truncate max-w-[120px]">{p.name}</span>
+                             <div className="flex items-center gap-2.5 min-w-0">
+                               <span aria-hidden="true" className="text-base leading-none">{p.gender === 'Perempuan' ? '👧' : '👦'}</span>
+                               <span className="truncate">{p.name}</span>
                              </div>
-                             <span className="text-[11px] font-medium text-slate-400 tabular-nums">{p.ageInMonths} bln</span>
+                             <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                               {p.ageInMonths} {isEn ? 'mo' : 'bln'}
+                             </span>
                           </button>
                         ))}
                         <div className="p-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60">
                           <button 
+                            type="button"
                             onClick={() => {
                               onAddProfile();
                               setShowProfileMenu(false);
                             }}
-                            className="w-full justify-center h-10 px-3 flex items-center gap-2 bg-[#0F766E] hover:bg-[#115E59] text-white rounded-xl transition-all text-xs font-bold shadow-xs cursor-pointer"
+                            className="w-full justify-center min-h-11 px-3 flex items-center gap-2 bg-[#0F766E] hover:bg-[#115E59] text-white rounded-xl transition-all text-xs sm:text-sm font-bold shadow-xs cursor-pointer"
                           >
-                             <Plus className="w-4 h-4" />
+                             <Plus className="w-4 h-4" aria-hidden="true" />
                              <span>{t('dashboard.add_new_child')}</span>
                           </button>
                         </div>
@@ -533,7 +703,7 @@ export default function DashboardView({
          <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">{t('dashboard.overview')}</h2>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         {/* Card 1: Usia */}
         <div className="bg-white dark:bg-[#111A2B] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-card hover:shadow-raised transition-all">
            <div className="flex justify-between items-start">
@@ -608,7 +778,9 @@ export default function DashboardView({
                 {latestScreening ? (
                    <StatusBadge status={latestScreening.totalScore >= 9 ? 'sesuai' : latestScreening.totalScore >= 7 ? 'meragukan' : 'penyimpangan'} size="sm" />
                 ) : (
-                   <span className="text-slate-400 font-medium">Belum Skrining</span>
+                   <span className="text-slate-500 dark:text-slate-400 font-medium">
+                     {isEn ? 'Not screened yet' : 'Belum Skrining'}
+                   </span>
                 )}
              </div>
            </div>
@@ -621,271 +793,321 @@ export default function DashboardView({
       {/* Row 2: Growth Chart (AreaChart + Median WHO Dashed Line #64748B) & History */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
          {/* Main Chart Column (col-span-2) */}
-         <div className="lg:col-span-2 bg-white dark:bg-[#111A2B] rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-card flex flex-col justify-between">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+         <div className="lg:col-span-2 bg-white dark:bg-[#111A2B] rounded-3xl p-5 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-card flex flex-col justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
                <div>
-                  <div className="flex items-center gap-2.5">
-                     <h3 className="font-bold text-slate-900 dark:text-white text-lg sm:text-xl">{t('dashboard.periodic_growth')}</h3>
-                     <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1] dark:bg-teal-950/40 dark:text-[#5EEAD4] dark:border-teal-800/60">
-                       Acuan WHO
+                  <div className="flex items-center flex-wrap gap-2">
+                     <h2 className="font-bold text-slate-900 dark:text-white text-lg sm:text-xl">{t('dashboard.periodic_growth')}</h2>
+                     <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1] dark:bg-teal-950/40 dark:text-[#5EEAD4] dark:border-teal-800/60">
+                       {isEn ? 'WHO Reference' : 'Acuan WHO'}
                      </span>
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                     Garis putus-putus menunjukkan median acuan WHO sesuai usia anak.
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
+                     {isEn
+                       ? 'Dashed line represents the WHO reference median for your child’s age and sex.'
+                       : 'Garis putus-putus menunjukkan median acuan WHO sesuai usia anak.'}
                   </p>
                </div>
                
                <div className="flex items-center flex-wrap gap-2">
                  <button 
+                   type="button"
                    onClick={() => handleOpenGrowthModal()}
-                   className="inline-flex items-center gap-1.5 h-9 px-3.5 bg-[#0F766E] hover:bg-[#115E59] text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
+                   className="inline-flex items-center gap-1.5 min-h-11 px-4 bg-[#0F766E] hover:bg-[#115E59] text-white rounded-xl text-xs sm:text-sm font-bold shadow-xs transition-all cursor-pointer"
                  >
-                   <Edit3 className="w-3.5 h-3.5" />
-                   <span>Input / Edit</span>
+                   <Edit3 className="w-4 h-4" aria-hidden="true" />
+                   <span>{isEn ? 'Add / Edit' : 'Input / Edit'}</span>
                  </button>
                  <button 
+                   type="button"
                    onClick={handleExportCsv}
-                   title="Export Data ke CSV"
-                   className="h-9 px-3.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                   title={isEn ? 'Export data to CSV' : 'Export Data ke CSV'}
+                   className="min-h-11 px-4 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs sm:text-sm font-bold transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                  >
-                   <Download className="w-3.5 h-3.5" />
+                   <Download className="w-4 h-4" aria-hidden="true" />
                    <span>{t('dashboard.export')}</span>
                  </button>
                </div>
             </div>
 
+            {exportStatus && (
+              <div className="mb-4">
+                <LiveStatusBanner tone="success">{exportStatus}</LiveStatusBanner>
+              </div>
+            )}
+
             {/* Metric Selector Tabs */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
-               <div className="flex items-center gap-1.5 p-1 bg-slate-100/80 dark:bg-slate-800/80 rounded-xl overflow-x-auto">
-                  <button
-                    onClick={() => setSelectedMetric('weight')}
-                    className={cn(
-                      "px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer",
-                      selectedMetric === 'weight'
-                        ? "bg-white dark:bg-slate-900 text-[#0D9488] shadow-xs"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                    )}
-                  >
-                    <Scale className="w-3.5 h-3.5 text-[#0D9488]" />
-                    <span>Berat (kg)</span>
-                  </button>
-                  <button
-                    onClick={() => setSelectedMetric('height')}
-                    className={cn(
-                      "px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer",
-                      selectedMetric === 'height'
-                        ? "bg-white dark:bg-slate-900 text-[#0284C7] shadow-xs"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                    )}
-                  >
-                    <Ruler className="w-3.5 h-3.5 text-[#0284C7]" />
-                    <span>Tinggi (cm)</span>
-                  </button>
-                  <button
-                    onClick={() => setSelectedMetric('head')}
-                    className={cn(
-                      "px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer",
-                      selectedMetric === 'head'
-                        ? "bg-white dark:bg-slate-900 text-[#7C3AED] shadow-xs"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                    )}
-                  >
-                    <CircleDot className="w-3.5 h-3.5 text-[#7C3AED]" />
-                    <span>Lingkar Kepala</span>
-                  </button>
-                  <button
-                    onClick={() => setSelectedMetric('all')}
-                    className={cn(
-                      "px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer",
-                      selectedMetric === 'all'
-                        ? "bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-300 shadow-xs"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                    )}
-                  >
-                    <Activity className="w-3.5 h-3.5 text-teal-600" />
-                    <span>Semua Metrik</span>
-                  </button>
-               </div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-100 dark:border-slate-800">
+               <SegmentedTabs
+                 items={metricTabs}
+                 value={selectedMetric}
+                 onChange={(val) => setSelectedMetric(val)}
+                 ariaLabel={isEn ? 'Select growth chart metric' : 'Pilih metrik grafik pertumbuhan'}
+               />
 
                {latestGrowthRecord && (
                  <div className="flex items-center flex-wrap gap-2 text-xs font-semibold">
-                    <span className="text-[11px] text-slate-400">Terkini ({latestGrowthRecord.month} bln):</span>
-                    <span className="px-2.5 py-1 rounded-lg bg-[#F0FDFA] dark:bg-teal-950/40 text-[#0D9488] border border-[#CCFBF1] dark:border-teal-800/60 tabular-nums">
-                       ⚖️ {latestGrowthRecord.weightKg} kg
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      {isEn ? `Latest (${latestGrowthRecord.month} mo):` : `Terkini (${latestGrowthRecord.month} bln):`}
                     </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-[#F0F9FF] dark:bg-sky-950/40 text-[#0284C7] border border-[#BAE6FD] dark:border-sky-800/60 tabular-nums">
-                       📏 {latestGrowthRecord.heightCm} cm
+                    <span className="px-2.5 py-1 rounded-lg bg-[#F0FDFA] dark:bg-teal-950/40 text-[#0F766E] dark:text-[#5EEAD4] border border-[#CCFBF1] dark:border-teal-800/60 tabular-nums">
+                       <span aria-hidden="true">⚖️ </span>{latestGrowthRecord.weightKg} kg
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg bg-[#F0F9FF] dark:bg-sky-950/40 text-[#0369A1] dark:text-sky-300 border border-[#BAE6FD] dark:border-sky-800/60 tabular-nums">
+                       <span aria-hidden="true">📏 </span>{latestGrowthRecord.heightCm} cm
                     </span>
                  </div>
                )}
             </div>
 
-            {/* Interactive Chart Area conforming to Section 2.4 */}
-            <div className="h-[280px] w-full">
-               <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="colorWeight" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#0D9488" stopOpacity={0.25}/>
-                        <stop offset="95%" stopColor="#0D9488" stopOpacity={0.02}/>
-                      </linearGradient>
-                      <linearGradient id="colorHeight" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#0284C7" stopOpacity={0.25}/>
-                        <stop offset="95%" stopColor="#0284C7" stopOpacity={0.02}/>
-                      </linearGradient>
-                      <linearGradient id="colorHead" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#7C3AED" stopOpacity={0.25}/>
-                        <stop offset="95%" stopColor="#7C3AED" stopOpacity={0.02}/>
-                      </linearGradient>
-                    </defs>
-                    <XAxis 
-                      dataKey="month" 
-                      stroke="#94A3B8" 
-                      fontSize={11} 
-                      tickLine={false} 
-                      axisLine={false} 
-                    />
-                    <YAxis 
-                      stroke="#94A3B8" 
-                      fontSize={11} 
-                      tickLine={false} 
-                      axisLine={false} 
-                      domain={['auto', 'auto']}
-                    />
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" strokeOpacity={0.5} />
-                    <Tooltip 
-                       content={({ active, payload, label }) => {
-                          if (active && payload && payload.length) {
-                             const d = payload[0].payload;
-                             return (
-                                <div className="bg-white dark:bg-[#111A2B] p-4 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 min-w-[220px] text-xs">
-                                   <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2 mb-2">
-                                      <span className="font-bold text-slate-900 dark:text-white text-sm">
-                                         {label} ({d.rawMonth} Bulan)
-                                      </span>
-                                      {d.date && <span className="text-[10px] text-slate-400">{d.date}</span>}
-                                   </div>
-                                   <div className="space-y-1.5 tabular-nums">
-                                      <div className="flex items-center justify-between">
-                                         <span className="flex items-center gap-1.5 text-slate-500">
-                                            <span className="w-2.5 h-2.5 rounded-full bg-[#0D9488]"></span>
-                                            Berat Badan:
-                                         </span>
-                                         <span className="font-bold text-slate-900 dark:text-white">{d.weight} kg</span>
-                                      </div>
-                                      <div className="flex items-center justify-between">
-                                         <span className="flex items-center gap-1.5 text-slate-500">
-                                            <span className="w-2.5 h-2.5 rounded-full bg-[#0284C7]"></span>
-                                            Tinggi Badan:
-                                         </span>
-                                         <span className="font-bold text-slate-900 dark:text-white">{d.height} cm</span>
-                                      </div>
-                                      <div className="flex items-center justify-between">
-                                         <span className="flex items-center gap-1.5 text-slate-500">
-                                            <span className="w-2.5 h-2.5 rounded-full bg-[#7C3AED]"></span>
-                                            Lingkar Kepala:
-                                         </span>
-                                         <span className="font-bold text-slate-900 dark:text-white">{d.head ? d.head + ' cm' : '-'}</span>
-                                      </div>
-                                      <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800">
-                                         <span className="text-[#64748B] font-medium">Median WHO:</span>
-                                         <span className="font-bold text-[#64748B]">{d.whoMedian}</span>
-                                      </div>
-                                   </div>
-                                </div>
-                             );
-                          }
-                          return null;
-                       }}
-                    />
-                    
-                    {/* Median WHO Dashed Line (#64748B) */}
-                    {selectedMetric !== 'all' && (
-                      <Area 
-                        type="monotone" 
-                        dataKey="whoMedian" 
-                        name="Median WHO"
+            {/* Interactive Chart Area conforming to KD-4 & Section 2.4 */}
+            <ChartA11yWrapper
+              summaryLabel={chartSummaryLabel}
+              tableCaption={
+                isEn
+                  ? `Periodic growth measurements for ${profile.name}`
+                  : `Tabel data pengukuran pertumbuhan berkala ${profile.name}`
+              }
+              columns={chartTableColumns}
+              rows={chartData}
+              getRowKey={(row) => row.rawMonth}
+            >
+              <div className="h-[260px] sm:h-[290px] w-full">
+                 <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart
+                      data={chartData}
+                      margin={{ top: 10, right: 10, left: -15, bottom: 0 }}
+                      onClick={(state) => {
+                        const activePayload = (state as { activePayload?: Array<{ payload?: { rawMonth?: number } }> } | null)?.activePayload;
+                        const clickedMonth = activePayload?.[0]?.payload?.rawMonth;
+                        if (typeof clickedMonth === 'number') {
+                          setSelectedChartMonth(clickedMonth);
+                        }
+                      }}
+                    >
+                      <defs>
+                        <linearGradient id="colorWeight" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#0D9488" stopOpacity={0.25}/>
+                          <stop offset="95%" stopColor="#0D9488" stopOpacity={0.02}/>
+                        </linearGradient>
+                        <linearGradient id="colorHeight" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#0284C7" stopOpacity={0.25}/>
+                          <stop offset="95%" stopColor="#0284C7" stopOpacity={0.02}/>
+                        </linearGradient>
+                        <linearGradient id="colorHead" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#7C3AED" stopOpacity={0.25}/>
+                          <stop offset="95%" stopColor="#7C3AED" stopOpacity={0.02}/>
+                        </linearGradient>
+                      </defs>
+                      <XAxis 
+                        dataKey="month" 
                         stroke="#64748B" 
-                        strokeWidth={2} 
-                        strokeDasharray="4 4"
-                        fill="none" 
-                        dot={false}
+                        fontSize={11} 
+                        tickLine={false} 
+                        axisLine={false}
+                        minTickGap={24}
+                        interval="preserveStartEnd"
                       />
-                    )}
+                      <YAxis 
+                        stroke="#64748B" 
+                        fontSize={11} 
+                        tickLine={false} 
+                        axisLine={false} 
+                        domain={['auto', 'auto']}
+                      />
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#CBD5E1" strokeOpacity={0.45} />
+                      <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
+                      <Tooltip 
+                         content={({ active, payload, label }) => {
+                            if (active && payload && payload.length) {
+                               const d = payload[0].payload;
+                               return (
+                                  <div className="bg-white dark:bg-[#111A2B] p-3.5 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 min-w-[200px] text-xs">
+                                     <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2 mb-2 gap-2">
+                                        <span className="font-bold text-slate-900 dark:text-white text-sm">
+                                           {label} ({d.rawMonth} {isEn ? 'Mo' : 'Bulan'})
+                                        </span>
+                                        {d.date && <span className="text-[11px] text-slate-500 dark:text-slate-400">{d.date}</span>}
+                                     </div>
+                                     <div className="space-y-1.5 tabular-nums">
+                                        <div className="flex items-center justify-between">
+                                           <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                                              <span className="w-2.5 h-2.5 rounded-full bg-[#0D9488]" aria-hidden="true"></span>
+                                              {isEn ? 'Weight:' : 'Berat Badan:'}
+                                           </span>
+                                           <span className="font-bold text-slate-900 dark:text-white">{d.weight} kg</span>
+                                        </div>
+                                        <div className="flex items-center justify-between">
+                                           <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                                              <span className="w-2.5 h-2.5 rounded-xs bg-[#0284C7]" aria-hidden="true"></span>
+                                              {isEn ? 'Height:' : 'Tinggi Badan:'}
+                                           </span>
+                                           <span className="font-bold text-slate-900 dark:text-white">{d.height} cm</span>
+                                        </div>
+                                        <div className="flex items-center justify-between">
+                                           <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                                              <span className="w-2.5 h-2.5 rounded-full border-2 border-[#7C3AED]" aria-hidden="true"></span>
+                                              {isEn ? 'Head Circ.:' : 'Lingkar Kepala:'}
+                                           </span>
+                                           <span className="font-bold text-slate-900 dark:text-white">{d.head ? d.head + ' cm' : '-'}</span>
+                                        </div>
+                                        {selectedMetric !== 'all' && (
+                                          <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800">
+                                             <span className="text-slate-600 dark:text-slate-300 font-medium">{isEn ? 'WHO Median:' : 'Median WHO:'}</span>
+                                             <span className="font-bold text-slate-700 dark:text-slate-200">{d.whoMedian}</span>
+                                          </div>
+                                        )}
+                                     </div>
+                                  </div>
+                               );
+                            }
+                            return null;
+                         }}
+                      />
+                      
+                      {/* Median WHO Dashed Line (#64748B) */}
+                      {selectedMetric !== 'all' && (
+                        <Area 
+                          type="monotone" 
+                          dataKey="whoMedian" 
+                          name={isEn ? 'WHO Median' : 'Median WHO'}
+                          stroke="#64748B" 
+                          strokeWidth={2} 
+                          strokeDasharray="4 4"
+                          fill="none" 
+                          dot={false}
+                        />
+                      )}
 
-                    {(selectedMetric === 'weight' || selectedMetric === 'all') && (
-                       <Area 
-                         type="monotone" 
-                         dataKey="weight" 
-                         name="Berat (kg)"
-                         stroke="#0D9488" 
-                         strokeWidth={3} 
-                         fillOpacity={1} 
-                         fill="url(#colorWeight)" 
-                         activeDot={{ r: 5, fill: '#0D9488', stroke: '#fff', strokeWidth: 2 }} 
-                       />
+                      {(selectedMetric === 'weight' || selectedMetric === 'all') && (
+                         <Area 
+                           type="monotone" 
+                           dataKey="weight" 
+                           name={isEn ? 'Weight (kg)' : 'Berat (kg)'}
+                           stroke="#0D9488" 
+                           strokeWidth={3} 
+                           fillOpacity={1} 
+                           fill="url(#colorWeight)"
+                           dot={{ r: 3, fill: '#0D9488', strokeWidth: 0 }}
+                           activeDot={{ r: 6, fill: '#0D9488', stroke: '#fff', strokeWidth: 2 }} 
+                         />
+                      )}
+                      {(selectedMetric === 'height' || selectedMetric === 'all') && (
+                         <Area 
+                           type="monotone" 
+                           dataKey="height" 
+                           name={isEn ? 'Height (cm)' : 'Tinggi (cm)'}
+                           stroke="#0284C7" 
+                           strokeWidth={3}
+                           strokeDasharray={selectedMetric === 'all' ? '6 3' : undefined}
+                           fillOpacity={1} 
+                           fill="url(#colorHeight)"
+                           dot={{ r: 3, fill: '#fff', stroke: '#0284C7', strokeWidth: 2 }}
+                           activeDot={{ r: 6, fill: '#0284C7', stroke: '#fff', strokeWidth: 2 }} 
+                         />
+                      )}
+                      {(selectedMetric === 'head' || selectedMetric === 'all') && (
+                         <Area 
+                           type="monotone" 
+                           dataKey="head" 
+                           name={isEn ? 'Head Circ. (cm)' : 'Lingkar Kepala (cm)'}
+                           stroke="#7C3AED" 
+                           strokeWidth={3}
+                           strokeDasharray={selectedMetric === 'all' ? '2 3' : undefined}
+                           fillOpacity={1} 
+                           fill="url(#colorHead)"
+                           dot={{ r: 3, fill: '#7C3AED', stroke: '#fff', strokeWidth: 1.5 }}
+                           activeDot={{ r: 6, fill: '#7C3AED', stroke: '#fff', strokeWidth: 2 }} 
+                         />
+                      )}
+                    </AreaChart>
+                 </ResponsiveContainer>
+              </div>
+            </ChartA11yWrapper>
+
+            {/* Tap-selectable dismissible readout bar for touch users */}
+            {selectedPointDetail && (
+              <div
+                role="region"
+                aria-label={isEn ? 'Selected measurement details' : 'Detail titik pengukuran terpilih'}
+                className="mt-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm"
+              >
+                <div className="space-y-1 min-w-0">
+                  <div className="font-bold text-slate-900 dark:text-white">
+                    {isEn ? `Month ${selectedPointDetail.rawMonth}` : `Usia Bulan ke-${selectedPointDetail.rawMonth}`}
+                    {selectedPointDetail.date ? ` · ${selectedPointDetail.date}` : ''}
+                  </div>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-slate-600 dark:text-slate-300 tabular-nums">
+                    <span>{isEn ? 'Weight' : 'Berat'}: <strong>{selectedPointDetail.weight} kg</strong></span>
+                    <span>{isEn ? 'Height' : 'Tinggi'}: <strong>{selectedPointDetail.height} cm</strong></span>
+                    <span>{isEn ? 'Head' : 'LK'}: <strong>{selectedPointDetail.head || '-'} cm</strong></span>
+                    {selectedMetric !== 'all' && (
+                      <span>{isEn ? 'WHO Median' : 'Median WHO'}: <strong>{selectedPointDetail.whoMedian}</strong></span>
                     )}
-                    {(selectedMetric === 'height' || selectedMetric === 'all') && (
-                       <Area 
-                         type="monotone" 
-                         dataKey="height" 
-                         name="Tinggi (cm)"
-                         stroke="#0284C7" 
-                         strokeWidth={3} 
-                         fillOpacity={1} 
-                         fill="url(#colorHeight)" 
-                         activeDot={{ r: 5, fill: '#0284C7', stroke: '#fff', strokeWidth: 2 }} 
-                       />
-                    )}
-                    {(selectedMetric === 'head' || selectedMetric === 'all') && (
-                       <Area 
-                         type="monotone" 
-                         dataKey="head" 
-                         name="Lingkar Kepala (cm)"
-                         stroke="#7C3AED" 
-                         strokeWidth={3} 
-                         fillOpacity={1} 
-                         fill="url(#colorHead)" 
-                         activeDot={{ r: 5, fill: '#7C3AED', stroke: '#fff', strokeWidth: 2 }} 
-                       />
-                    )}
-                  </AreaChart>
-               </ResponsiveContainer>
-            </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const matched = growthRecords.find((r) => r.month === selectedPointDetail.rawMonth);
+                      handleOpenGrowthModal(matched);
+                    }}
+                    className="min-h-11 px-3.5 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{isEn ? 'Edit' : 'Ubah'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedChartMonth(null)}
+                    aria-label={t('common.close')}
+                    className="w-11 h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
             
-            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                <span className="flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#0F766E]" />
-                  Total {growthRecords.length} titik data pengukuran tercatat
+                  <Sparkles className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4] shrink-0" aria-hidden="true" />
+                  {isEn
+                    ? `Total ${growthRecords.length} measurement points recorded`
+                    : `Total ${growthRecords.length} titik data pengukuran tercatat`}
                </span>
                <button
+                 type="button"
                  onClick={() => handleOpenGrowthModal()}
-                 className="text-[#0F766E] dark:text-[#5EEAD4] font-bold hover:underline flex items-center gap-1 cursor-pointer"
+                 className="min-h-11 px-2 text-[#0F766E] dark:text-[#5EEAD4] font-bold hover:underline inline-flex items-center gap-1 cursor-pointer"
                >
-                 <span>Kelola Data</span>
-                 <ChevronRight className="w-3.5 h-3.5" />
+                 <span>{isEn ? 'Manage Data' : 'Kelola Data'}</span>
+                 <ChevronRight className="w-4 h-4" aria-hidden="true" />
                </button>
             </div>
          </div>
 
          {/* Riwayat Skrining (Right Col) */}
-         <div className="bg-white dark:bg-[#111A2B] rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-card flex flex-col justify-between">
+         <div className="bg-white dark:bg-[#111A2B] rounded-3xl p-5 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-card flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center justify-between gap-2 mb-5">
                  <div>
-                   <h3 className="font-bold text-slate-900 dark:text-white text-lg sm:text-xl">{t('dashboard.history')}</h3>
-                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Arsip skrining KPSP berkala</p>
+                   <h2 className="font-bold text-slate-900 dark:text-white text-lg sm:text-xl">{t('dashboard.history')}</h2>
+                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5">
+                     {isEn ? 'Periodic KPSP screening archive' : 'Arsip skrining KPSP berkala'}
+                   </p>
                  </div>
-                 <span className="text-xs font-bold px-2.5 py-1 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-lg tabular-nums">
-                   {history.length} Skrining
+                 <span className="text-xs font-bold px-2.5 py-1 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-lg tabular-nums shrink-0">
+                   {history.length} {isEn ? 'Total' : 'Skrining'}
                  </span>
               </div>
               
-              <div className="space-y-3 max-h-[320px] overflow-y-auto pr-1">
+              <div className="space-y-3 max-h-[340px] overflow-y-auto pr-1">
                  {loadingHistory ? (
-                    <div className="text-center py-8 text-slate-400 text-xs font-medium">{t('dashboard.loading')}</div>
+                    <div className="text-center py-8 text-slate-500 dark:text-slate-400 text-sm font-medium">{t('dashboard.loading')}</div>
                  ) : history.length === 0 ? (
-                    <div className="text-center py-10 text-slate-400 text-xs font-medium bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-6">
+                    <div className="text-center py-10 text-slate-500 dark:text-slate-400 text-sm font-medium bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-6">
                       {t('dashboard.no_history')}
                     </div>
                  ) : (
@@ -894,26 +1116,27 @@ export default function DashboardView({
 
                        return (
                          <button 
+                           type="button"
                            onClick={() => onViewHistoryDetail(result)} 
                            key={result.id} 
-                           className="w-full flex items-center justify-between p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-[#0F766E] hover:bg-[#F0FDFA]/50 dark:hover:bg-teal-950/20 transition-all text-left cursor-pointer group"
+                           className="w-full min-h-[60px] flex items-center justify-between gap-3 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-[#0F766E] hover:bg-[#F0FDFA]/50 dark:hover:bg-teal-950/20 transition-all text-left cursor-pointer group"
                          >
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-3 min-w-0">
                               <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
-                                 <FileText className="w-5 h-5 text-slate-500 group-hover:text-[#0F766E] transition-colors" />
+                                 <FileText className="w-5 h-5 text-slate-600 dark:text-slate-300 group-hover:text-[#0F766E] dark:group-hover:text-[#5EEAD4] transition-colors" aria-hidden="true" />
                               </div>
-                              <div>
-                                 <div className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
+                              <div className="min-w-0">
+                                 <div className="font-bold text-slate-900 dark:text-white text-sm truncate">
                                    KPSP {formatAgeCategory(result.ageCategory)}
                                  </div>
-                                 <div className="text-[11px] text-slate-400 font-medium">{formattedDate}</div>
+                                 <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">{formattedDate}</div>
                               </div>
                             </div>
-                            <div className="flex flex-col items-end gap-1">
+                            <div className="flex flex-col items-end gap-1 shrink-0">
                               <span className="text-xs font-extrabold text-slate-900 dark:text-white tabular-nums">
                                 {result.totalScore}/10
                               </span>
-                              <StatusBadge status={result.totalScore >= 9 ? 'sesuai' : result.totalScore >= 7 ? 'meragukan' : 'penyimpangan'} size="sm" showIcon={false} />
+                              <StatusBadge status={result.totalScore >= 9 ? 'sesuai' : result.totalScore >= 7 ? 'meragukan' : 'penyimpangan'} size="sm" showIcon={true} />
                             </div>
                          </button>
                        )
@@ -924,10 +1147,11 @@ export default function DashboardView({
             
             <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
                <button 
+                 type="button"
                  onClick={handleStartClicked} 
-                 className="w-full h-11 bg-[#0F766E] hover:bg-[#115E59] text-white text-xs sm:text-sm font-bold rounded-xl flex justify-center items-center gap-2 transition-all shadow-md cursor-pointer active:scale-98"
+                 className="w-full min-h-11 bg-[#0F766E] hover:bg-[#115E59] text-white text-sm font-bold rounded-xl flex justify-center items-center gap-2 transition-all shadow-md cursor-pointer active:scale-98"
                >
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-4 h-4" aria-hidden="true" />
                   <span>{t('dashboard.create_new_screening')}</span>
                </button>
             </div>
@@ -976,193 +1200,197 @@ export default function DashboardView({
       <PuskesmasMapModal isOpen={isMapOpen} onClose={() => setIsMapOpen(false)} />
 
       {/* Modal Input Pertumbuhan Manual */}
-      <AnimatePresence>
-        {isGrowthModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm overflow-y-auto">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 w-full max-w-xl shadow-2xl relative my-8 max-h-[90vh] flex flex-col"
-            >
-              <div className="flex items-start justify-between pb-4 border-b border-slate-100 dark:border-slate-800 mb-6 shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#F0FDFA] dark:bg-teal-950/40 text-[#0F766E] flex items-center justify-center shrink-0">
-                    <Activity className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                      {editingRecordMonth !== null ? 'Edit Data Pengukuran' : 'Catat Data Pertumbuhan'}
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Tinggi, berat, dan lingkar kepala untuk {profile?.name}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsGrowthModalOpen(false)}
-                  className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <form onSubmit={handleSaveGrowthRecord} className="space-y-4 overflow-y-auto pr-1">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Usia Bulan Ke
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      min="0"
-                      max="72"
-                      value={formMonth}
-                      onChange={(e) => setFormMonth(parseInt(e.target.value) || 0)}
-                      disabled={editingRecordMonth !== null}
-                      className="w-full h-11 px-3 bg-white dark:bg-slate-900 border border-[#7C8BA1] dark:border-[#5B6F92] focus:border-[#0F766E] rounded-xl text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Tanggal Ukur
-                    </label>
-                    <input
-                      type="date"
-                      value={formDate}
-                      onChange={(e) => setFormDate(e.target.value)}
-                      className="w-full h-11 px-3 bg-white dark:bg-slate-900 border border-[#7C8BA1] dark:border-[#5B6F92] focus:border-[#0F766E] rounded-xl text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Berat (kg)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      required
-                      value={formWeight}
-                      onChange={(e) => setFormWeight(e.target.value)}
-                      className="w-full h-11 px-3 bg-white dark:bg-slate-900 border border-[#7C8BA1] dark:border-[#5B6F92] focus:border-[#0F766E] rounded-xl text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Tinggi (cm)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      required
-                      value={formHeight}
-                      onChange={(e) => setFormHeight(e.target.value)}
-                      className="w-full h-11 px-3 bg-white dark:bg-slate-900 border border-[#7C8BA1] dark:border-[#5B6F92] focus:border-[#0F766E] rounded-xl text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      LK (cm)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      value={formHeadCircumference}
-                      onChange={(e) => setFormHeadCircumference(e.target.value)}
-                      className="w-full h-11 px-3 bg-white dark:bg-slate-900 border border-[#7C8BA1] dark:border-[#5B6F92] focus:border-[#0F766E] rounded-xl text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Catatan (Opsional)
-                  </label>
-                  <input
-                    type="text"
-                    value={formNote}
-                    onChange={(e) => setFormNote(e.target.value)}
-                    placeholder="Contoh: Pengukuran Posyandu Melati"
-                    className="w-full h-11 px-3 bg-white dark:bg-slate-900 border border-[#7C8BA1] dark:border-[#5B6F92] focus:border-[#0F766E] rounded-xl text-sm"
-                  />
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100 dark:border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => setIsGrowthModalOpen(false)}
-                    className="h-11 px-4 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    className="h-11 px-6 bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-bold rounded-xl shadow-md cursor-pointer flex items-center gap-2"
-                  >
-                    <Save className="w-4 h-4" />
-                    <span>{saveStatus === 'saving' ? 'Menyimpan...' : 'Simpan Data'}</span>
-                  </button>
-                </div>
-              </form>
-            </motion.div>
+      <ModalSheet
+        open={isGrowthModalOpen}
+        onClose={() => setIsGrowthModalOpen(false)}
+        mobileVariant="sheet"
+        maxWidthClass="sm:max-w-xl"
+        title={
+          editingRecordMonth !== null
+            ? isEn ? 'Edit Growth Measurement' : 'Edit Data Pengukuran'
+            : isEn ? 'Record Growth Measurement' : 'Catat Data Pertumbuhan'
+        }
+        description={
+          isEn
+            ? `Height, weight, and head circumference for ${profile?.name}`
+            : `Tinggi, berat, dan lingkar kepala untuk ${profile?.name}`
+        }
+        headerIcon={
+          <div className="w-10 h-10 rounded-xl bg-[#F0FDFA] dark:bg-teal-950/40 text-[#0F766E] dark:text-[#5EEAD4] flex items-center justify-center">
+            <Activity className="w-5 h-5" aria-hidden="true" />
           </div>
-        )}
-      </AnimatePresence>
+        }
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setIsGrowthModalOpen(false)}
+              className="min-h-11 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
+            >
+              {isEn ? 'Cancel' : 'Batal'}
+            </button>
+            <button
+              type="submit"
+              form="growth-record-form"
+              disabled={saveStatus === 'saving'}
+              className="min-h-11 px-6 bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-60 text-white text-sm font-bold rounded-xl shadow-md cursor-pointer inline-flex items-center gap-2"
+            >
+              <Save className="w-4 h-4" aria-hidden="true" />
+              <span>
+                {saveStatus === 'saving'
+                  ? isEn ? 'Saving...' : 'Menyimpan...'
+                  : saveStatus === 'saved'
+                    ? isEn ? 'Saved!' : 'Tersimpan!'
+                    : isEn ? 'Save Data' : 'Simpan Data'}
+              </span>
+            </button>
+          </div>
+        }
+      >
+        <form id="growth-record-form" onSubmit={handleSaveGrowthRecord} className="space-y-4">
+          {formError && <LiveStatusBanner tone="error">{formError}</LiveStatusBanner>}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FormField label={isEn ? 'Age (Months)' : 'Usia Bulan Ke'} required>
+              {(props) => (
+                <input
+                  {...props}
+                  type="number"
+                  inputMode="numeric"
+                  required
+                  min="0"
+                  max="72"
+                  value={formMonth}
+                  onChange={(e) => setFormMonth(parseInt(e.target.value, 10) || 0)}
+                  disabled={editingRecordMonth !== null}
+                  className={MOBILE_INPUT_CLASS}
+                />
+              )}
+            </FormField>
+
+            <FormField label={isEn ? 'Measurement Date' : 'Tanggal Ukur'}>
+              {(props) => (
+                <input
+                  {...props}
+                  type="date"
+                  value={formDate}
+                  onChange={(e) => setFormDate(e.target.value)}
+                  className={MOBILE_INPUT_CLASS}
+                />
+              )}
+            </FormField>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <FormField label={isEn ? 'Weight (kg)' : 'Berat (kg)'} required>
+              {(props) => (
+                <input
+                  {...props}
+                  type="number"
+                  inputMode="decimal"
+                  step="0.1"
+                  required
+                  value={formWeight}
+                  onChange={(e) => setFormWeight(e.target.value)}
+                  className={MOBILE_INPUT_CLASS}
+                />
+              )}
+            </FormField>
+
+            <FormField label={isEn ? 'Height (cm)' : 'Tinggi (cm)'} required>
+              {(props) => (
+                <input
+                  {...props}
+                  type="number"
+                  inputMode="decimal"
+                  step="0.1"
+                  required
+                  value={formHeight}
+                  onChange={(e) => setFormHeight(e.target.value)}
+                  className={MOBILE_INPUT_CLASS}
+                />
+              )}
+            </FormField>
+
+            <FormField label={isEn ? 'Head Circ. (cm)' : 'Lingkar Kepala (cm)'} required>
+              {(props) => (
+                <input
+                  {...props}
+                  type="number"
+                  inputMode="decimal"
+                  step="0.1"
+                  required
+                  value={formHeadCircumference}
+                  onChange={(e) => setFormHeadCircumference(e.target.value)}
+                  className={MOBILE_INPUT_CLASS}
+                />
+              )}
+            </FormField>
+          </div>
+
+          <FormField label={isEn ? 'Note (Optional)' : 'Catatan (Opsional)'}>
+            {(props) => (
+              <input
+                {...props}
+                type="text"
+                value={formNote}
+                onChange={(e) => setFormNote(e.target.value)}
+                placeholder={isEn ? 'Example: Clinic routine checkup' : 'Contoh: Pengukuran Posyandu Melati'}
+                className={MOBILE_INPUT_CLASS}
+              />
+            )}
+          </FormField>
+        </form>
+      </ModalSheet>
 
       {/* Modal Pilihan Usia KPSP */}
-      <AnimatePresence>
-        {showAgeSelectModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl"
+      <ModalSheet
+        open={showAgeSelectModal}
+        onClose={() => setShowAgeSelectModal(false)}
+        mobileVariant="sheet"
+        maxWidthClass="sm:max-w-md"
+        title={isEn ? 'Select Screening Age Group' : 'Pilih Kelompok Usia Skrining'}
+        description={
+          isEn
+            ? `Your child’s current age (${profile.ageInMonths} months) falls between standard KPSP age brackets. Choose the most appropriate questionnaire:`
+            : `Usia anak Anda saat ini (${profile.ageInMonths} bulan) berada di antara kelompok usia KPSP standar. Silakan pilih kuesioner yang paling sesuai:`
+        }
+        footer={
+          <button
+            type="button"
+            onClick={() => setShowAgeSelectModal(false)}
+            className="w-full min-h-11 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-sm rounded-xl cursor-pointer"
+          >
+            {isEn ? 'Cancel' : 'Batal'}
+          </button>
+        }
+      >
+        <div className="space-y-3">
+          {ageOptions.map((opt) => (
+            <button
+              key={opt}
+              type="button"
+              onClick={() => {
+                setShowAgeSelectModal(false);
+                onStartQuestionnaire(`${opt}_bulan` as AgeCategory);
+              }}
+              className="w-full min-h-[60px] p-4 rounded-2xl border-2 border-[#0F766E]/30 bg-[#F0FDFA] dark:bg-teal-950/40 hover:border-[#0F766E] hover:bg-[#CCFBF1]/50 text-left transition-all flex items-center justify-between gap-3 cursor-pointer"
             >
-              <h3 className="font-bold text-lg text-slate-900 dark:text-white mb-2">
-                Pilih Kelompok Usia Skrining
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
-                Usia anak Anda saat ini ({profile.ageInMonths} bulan) berada di antara kelompok usia KPSP standar. Silakan pilih kuesioner yang paling sesuai:
-              </p>
-              <div className="space-y-3">
-                {ageOptions.map((opt) => (
-                  <button
-                    key={opt}
-                    onClick={() => {
-                      setShowAgeSelectModal(false);
-                      onStartQuestionnaire(`${opt}_bulan` as AgeCategory);
-                    }}
-                    className="w-full p-4 rounded-2xl border-2 border-[#0F766E]/30 bg-[#F0FDFA] dark:bg-teal-950/40 hover:border-[#0F766E] hover:bg-[#CCFBF1]/50 text-left transition-all flex items-center justify-between cursor-pointer"
-                  >
-                    <div>
-                      <div className="font-bold text-sm text-[#0F766E] dark:text-[#5EEAD4]">
-                        Kuesioner {opt} Bulan
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        {opt < profile.ageInMonths ? 'Evaluasi kemampuan dasar' : 'Evaluasi kemampuan lanjutan'}
-                      </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-[#0F766E]" />
-                  </button>
-                ))}
+              <div>
+                <div className="font-bold text-sm sm:text-base text-[#0F766E] dark:text-[#5EEAD4]">
+                  {isEn ? `KPSP ${opt} Months Questionnaire` : `Kuesioner ${opt} Bulan`}
+                </div>
+                <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                  {opt < profile.ageInMonths
+                    ? isEn ? 'Evaluate foundational milestones' : 'Evaluasi kemampuan dasar'
+                    : isEn ? 'Evaluate advanced milestones' : 'Evaluasi kemampuan lanjutan'}
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowAgeSelectModal(false)}
-                className="mt-6 w-full h-11 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold text-xs rounded-xl"
-              >
-                Batal
-              </button>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+              <ArrowRight className="w-5 h-5 text-[#0F766E] dark:text-[#5EEAD4] shrink-0" aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </ModalSheet>
     </motion.div>
   );
 }
