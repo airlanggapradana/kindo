@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { collection, getCountFromServer, getDocs, query, Timestamp, where } from 'firebase/firestore';
 import { jsPDF } from 'jspdf';
-import { Download, FileSpreadsheet, FileText, Loader2, ShieldCheck } from 'lucide-react';
+import { FileSpreadsheet, FileText, Loader2, ShieldCheck } from 'lucide-react';
 import { db } from '../../../lib/firebase';
 import { UserProfile } from '../../../types';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import DisclaimerNote from '../../domain/DisclaimerNote';
+import { MOBILE_INPUT_CLASS } from '../../ui/FormField';
+import { LiveStatusBanner } from '../../ui/LiveStatus';
 import { ToastTone } from '../components/AdminToast';
 import { exportToCsv, writeAdminLog } from '../lib/adminActions';
 
@@ -21,6 +23,7 @@ export default function ReportsTab({ userProfile, pushToast }: ReportsTabProps) 
   const [anonymized, setAnonymized] = useState(true);
   const [reason, setReason] = useState('');
   const [generating, setGenerating] = useState(false);
+  const [exportStatus, setExportStatus] = useState<string | null>(null);
 
   const maskCell = (val: number) => (anonymized && val > 0 && val < 5 ? '< 5 (disamarkan)' : String(val));
 
@@ -157,8 +160,10 @@ export default function ReportsTab({ userProfile, pushToast }: ReportsTabProps) 
       });
 
       pushToast(`Laporan ${format.toUpperCase()} berhasil diunduh`, 'success');
+      setExportStatus(`Laporan ${format.toUpperCase()} (${dateFrom} s.d. ${dateTo}) berhasil diunduh.`);
     } catch (err: any) {
       pushToast('Gagal menyusun laporan', 'error', err?.message);
+      setExportStatus(null);
     } finally {
       setGenerating(false);
     }
@@ -176,21 +181,23 @@ export default function ReportsTab({ userProfile, pushToast }: ReportsTabProps) 
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Dari Tanggal</label>
+            <label htmlFor="report-date-from" className="text-xs font-semibold text-slate-700 dark:text-slate-200">Dari Tanggal</label>
             <input
+              id="report-date-from"
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="mt-1 w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm dark:text-white"
+              className={`mt-1 ${MOBILE_INPUT_CLASS}`}
             />
           </div>
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Sampai Tanggal</label>
+            <label htmlFor="report-date-to" className="text-xs font-semibold text-slate-700 dark:text-slate-200">Sampai Tanggal</label>
             <input
+              id="report-date-to"
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
-              className="mt-1 w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm dark:text-white"
+              className={`mt-1 ${MOBILE_INPUT_CLASS}`}
             />
           </div>
         </div>
@@ -201,13 +208,13 @@ export default function ReportsTab({ userProfile, pushToast }: ReportsTabProps) 
               type="checkbox"
               checked={anonymized}
               onChange={(e) => setAnonymized(e.target.checked)}
-              className="mt-1 accent-[#0F766E]"
+              className="mt-0.5 w-5 h-5 rounded accent-[#0F766E] shrink-0"
             />
             <div className="text-xs">
               <p className="font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4" /> Mode Teranonimkan (Direkomendasikan / Default)
+                <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" /> Mode Teranonimkan (Direkomendasikan / Default)
               </p>
-              <p className="text-emerald-800/80 dark:text-emerald-300/80 mt-0.5">
+              <p className="text-emerald-800/80 dark:text-emerald-300/80 mt-0.5 leading-relaxed">
                 Tanpa nama/email pribadi, wilayah hanya sampai Kabupaten/Kota, dan angka kecil (n &lt; 5) disamarkan untuk mencegah identifikasi ulang.
               </p>
             </div>
@@ -215,37 +222,42 @@ export default function ReportsTab({ userProfile, pushToast }: ReportsTabProps) 
 
           {!anonymized && (
             <div>
-              <label className="text-xs font-bold text-rose-700 dark:text-rose-300">
+              <label htmlFor="report-export-reason" className="text-xs font-bold text-rose-700 dark:text-rose-300">
                 Alasan Ekspor Teridentifikasi (Wajib — dicatat di Audit Log)
               </label>
               <input
+                id="report-export-reason"
                 type="text"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Contoh: Pelaporan resmi beban Nakes ke Dinas Kesehatan..."
-                className="mt-1 w-full px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-800 text-xs dark:text-white"
+                className={`mt-1 ${MOBILE_INPUT_CLASS} border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900`}
               />
             </div>
           )}
         </div>
 
-        <div className="flex flex-wrap gap-3">
+        {exportStatus && (
+          <LiveStatusBanner tone="success">{exportStatus}</LiveStatusBanner>
+        )}
+
+        <div className="flex flex-col sm:flex-row flex-wrap gap-3">
           <button
             type="button"
             disabled={generating}
             onClick={() => handleExport('csv')}
-            className="px-5 py-3 rounded-2xl bg-[#0F766E] hover:bg-[#115E59] text-white text-sm font-bold inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+            className="w-full sm:w-auto min-h-12 px-5 py-3 rounded-2xl bg-[#0F766E] hover:bg-[#115E59] text-white text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
           >
-            {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileSpreadsheet className="w-4 h-4" />}
+            {generating ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />}
             {t('admin.export_csv')}
           </button>
           <button
             type="button"
             disabled={generating}
             onClick={() => handleExport('pdf')}
-            className="px-5 py-3 rounded-2xl bg-[#263c32] hover:bg-[#1b2c24] text-white text-sm font-bold inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+            className="w-full sm:w-auto min-h-12 px-5 py-3 rounded-2xl bg-[#263c32] hover:bg-[#1b2c24] text-white text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
           >
-            {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+            {generating ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <FileText className="w-4 h-4" aria-hidden="true" />}
             {t('admin.export_pdf')}
           </button>
         </div>

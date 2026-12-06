@@ -23,6 +23,7 @@ import { db } from '../../../lib/firebase';
 import { AdminAction, AdminLog, UserProfile } from '../../../types';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { cn } from '../../../lib/utils';
+import { MOBILE_INPUT_CLASS } from '../../ui/FormField';
 import { ToastTone } from '../components/AdminToast';
 import {
   ACTION_META,
@@ -134,16 +135,17 @@ export default function AuditLogTab({ userProfile, pushToast }: AuditLogTabProps
             type="button"
             onClick={handleExportCsv}
             disabled={filteredLogs.length === 0}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+            className="min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" /> {t('admin.export_csv')}
+            <Download className="w-4 h-4" aria-hidden="true" /> {t('admin.export_csv')}
           </button>
           <button
             type="button"
             onClick={() => fetchLogs(null, false)}
-            className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+            aria-label={isEn ? 'Refresh audit logs' : 'Muat ulang audit log'}
+            className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center cursor-pointer"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -151,20 +153,22 @@ export default function AuditLogTab({ userProfile, pushToast }: AuditLogTabProps
       {/* Filters */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
         <div className="md:col-span-4 relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           <input
-            type="text"
+            type="search"
+            aria-label={isEn ? 'Search target email or reason' : 'Cari email target atau alasan'}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Cari email target / alasan..."
-            className="w-full pl-10 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+            className={cn(MOBILE_INPUT_CLASS, 'pl-10')}
           />
         </div>
         <div className="md:col-span-4">
           <select
+            aria-label={isEn ? 'Filter by action type' : 'Filter berdasarkan jenis aksi'}
             value={actionFilter}
             onChange={(e) => setActionFilter(e.target.value as any)}
-            className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+            className={MOBILE_INPUT_CLASS}
           >
             <option value="all">{isEn ? 'All Actions' : 'Semua Jenis Aksi'}</option>
             {Object.entries(ACTION_META).map(([key, meta]) => (
@@ -177,17 +181,19 @@ export default function AuditLogTab({ userProfile, pushToast }: AuditLogTabProps
         <div className="md:col-span-2">
           <input
             type="date"
+            aria-label={isEn ? 'From date' : 'Dari tanggal'}
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
-            className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+            className={MOBILE_INPUT_CLASS}
           />
         </div>
         <div className="md:col-span-2">
           <input
             type="date"
+            aria-label={isEn ? 'To date' : 'Sampai tanggal'}
             value={dateTo}
             onChange={(e) => setDateTo(e.target.value)}
-            className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+            className={MOBILE_INPUT_CLASS}
           />
         </div>
       </div>
@@ -235,13 +241,13 @@ export default function AuditLogTab({ userProfile, pushToast }: AuditLogTabProps
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">
+                    <p className="text-sm font-bold text-slate-900 dark:text-white break-words">
                       {isEn ? meta.labelEn : meta.labelId}
                       {log.targetEmail ? `: ${log.targetEmail}` : ''}
                     </p>
                     <span className="text-[11px] text-slate-400">{formatDateTimeId(log.timestamp)}</span>
                   </div>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-500 mt-0.5 break-words">
                     Pelaku: <span className="font-semibold text-slate-700 dark:text-slate-300">{log.adminName || log.adminId}</span>
                     {log.action ? ` · [${log.action}]` : ''}
                   </p>
@@ -250,7 +256,7 @@ export default function AuditLogTab({ userProfile, pushToast }: AuditLogTabProps
                       {Object.entries(log.details).map(([k, v]) => (
                         <span
                           key={k}
-                          className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                          className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 break-all"
                         >
                           <strong className="text-slate-800 dark:text-slate-100">{k}:</strong> {String(v)}
                         </span>
@@ -270,9 +276,9 @@ export default function AuditLogTab({ userProfile, pushToast }: AuditLogTabProps
             type="button"
             disabled={loadingMore}
             onClick={() => fetchLogs(lastDoc, true)}
-            className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 cursor-pointer"
+            className="min-h-11 px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 cursor-pointer"
           >
-            {loadingMore && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            {loadingMore && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
             {t('admin.users.load_more')}
           </button>
         </div>

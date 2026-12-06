@@ -4,6 +4,7 @@ import { Archive, Bell, Info, Loader2, Megaphone, Send, AlertTriangle } from 'lu
 import { db } from '../../../lib/firebase';
 import { Announcement, AnnouncementLevel, UserProfile, UserRole } from '../../../types';
 import { useLanguage } from '../../../contexts/LanguageContext';
+import { MOBILE_INPUT_CLASS } from '../../ui/FormField';
 import { ToastTone } from '../components/AdminToast';
 import { fetchWilayahCached, formatDateTimeId, WilayahItem, writeAdminLog } from '../lib/adminActions';
 
@@ -132,62 +133,67 @@ export default function AnnouncementsTab({ userProfile, pushToast }: Announcemen
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Judul (ID) *</label>
+            <label htmlFor="ann-title-id" className="text-xs font-semibold text-slate-700 dark:text-slate-200">Judul (ID) *</label>
             <input
+              id="ann-title-id"
               type="text"
               required
               maxLength={200}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Contoh: Jadwal Posyandu Bulan Ini"
-              className="mt-1 w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+              className={`mt-1 ${MOBILE_INPUT_CLASS}`}
             />
           </div>
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Title (EN - Opsional)</label>
+            <label htmlFor="ann-title-en" className="text-xs font-semibold text-slate-700 dark:text-slate-200">Title (EN - Opsional)</label>
             <input
+              id="ann-title-en"
               type="text"
               maxLength={200}
               value={titleEn}
               onChange={(e) => setTitleEn(e.target.value)}
               placeholder="e.g. Monthly Posyandu Schedule"
-              className="mt-1 w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+              className={`mt-1 ${MOBILE_INPUT_CLASS}`}
             />
           </div>
         </div>
 
         <div>
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Isi Pengumuman (ID) *</label>
+          <label htmlFor="ann-body-id" className="text-xs font-semibold text-slate-700 dark:text-slate-200">Isi Pengumuman (ID) *</label>
           <textarea
+            id="ann-body-id"
             required
             rows={3}
             maxLength={3000}
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder="Tuliskan pesan pengumuman untuk pengguna..."
-            className="mt-1 w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+            className={`mt-1 ${MOBILE_INPUT_CLASS} min-h-[88px] py-2.5`}
           />
         </div>
 
         <div>
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Body (EN - Opsional)</label>
+          <label htmlFor="ann-body-en" className="text-xs font-semibold text-slate-700 dark:text-slate-200">Body (EN - Opsional)</label>
           <textarea
+            id="ann-body-en"
             rows={2}
             maxLength={3000}
             value={bodyEn}
             onChange={(e) => setBodyEn(e.target.value)}
             placeholder="English version..."
-            className="mt-1 w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+            className={`mt-1 ${MOBILE_INPUT_CLASS} min-h-[72px] py-2.5`}
           />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Tingkat</label>
+            <label htmlFor="ann-level" className="text-xs font-semibold text-slate-700 dark:text-slate-200">Tingkat</label>
             <select
+              id="ann-level"
               value={level}
               onChange={(e) => setLevel(e.target.value as AnnouncementLevel)}
-              className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+              className={`mt-1 ${MOBILE_INPUT_CLASS}`}
             >
               <option value="info">Info</option>
               <option value="warning">Peringatan</option>
@@ -195,11 +201,12 @@ export default function AnnouncementsTab({ userProfile, pushToast }: Announcemen
             </select>
           </div>
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Target Peran</label>
+            <label htmlFor="ann-role" className="text-xs font-semibold text-slate-700 dark:text-slate-200">Target Peran</label>
             <select
+              id="ann-role"
               value={targetRole}
               onChange={(e) => setTargetRole(e.target.value as any)}
-              className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+              className={`mt-1 ${MOBILE_INPUT_CLASS}`}
             >
               <option value="all">Semua (Orang Tua & Nakes)</option>
               <option value="orang_tua">Hanya Orang Tua</option>
@@ -207,11 +214,12 @@ export default function AnnouncementsTab({ userProfile, pushToast }: Announcemen
             </select>
           </div>
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Target Provinsi</label>
+            <label htmlFor="ann-province" className="text-xs font-semibold text-slate-700 dark:text-slate-200">Target Provinsi</label>
             <select
+              id="ann-province"
               value={targetProvince}
               onChange={(e) => setTargetProvince(e.target.value)}
-              className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+              className={`mt-1 ${MOBILE_INPUT_CLASS}`}
             >
               <option value="">Semua Wilayah</option>
               {provinces.map((p) => (
@@ -223,21 +231,23 @@ export default function AnnouncementsTab({ userProfile, pushToast }: Announcemen
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Mulai Tampil</label>
+            <label htmlFor="ann-start" className="text-xs font-semibold text-slate-700 dark:text-slate-200">Mulai Tampil</label>
             <input
+              id="ann-start"
               type="datetime-local"
               value={startsAt}
               onChange={(e) => setStartsAt(e.target.value)}
-              className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+              className={`mt-1 ${MOBILE_INPUT_CLASS}`}
             />
           </div>
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Berakhir</label>
+            <label htmlFor="ann-end" className="text-xs font-semibold text-slate-700 dark:text-slate-200">Berakhir</label>
             <input
+              id="ann-end"
               type="datetime-local"
               value={endsAt}
               onChange={(e) => setEndsAt(e.target.value)}
-              className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+              className={`mt-1 ${MOBILE_INPUT_CLASS}`}
             />
           </div>
         </div>
@@ -247,7 +257,7 @@ export default function AnnouncementsTab({ userProfile, pushToast }: Announcemen
           <div className="space-y-1.5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pratinjau Banner</p>
             <div className={`p-3.5 rounded-2xl border flex items-start gap-3 ${previewBannerStyle}`}>
-              {level === 'info' ? <Info className="w-4 h-4 shrink-0 mt-0.5" /> : <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />}
+              {level === 'info' ? <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" /> : <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />}
               <div className="text-xs">
                 <p className="font-bold">{title || '(Judul)'}</p>
                 <p className="mt-0.5 opacity-90">{body || '(Isi pesan)'}</p>
@@ -259,9 +269,9 @@ export default function AnnouncementsTab({ userProfile, pushToast }: Announcemen
         <button
           type="submit"
           disabled={submitting}
-          className="w-full py-3 rounded-2xl bg-[#0F766E] hover:bg-[#115E59] text-white text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+          className="w-full min-h-12 py-3 rounded-2xl bg-[#0F766E] hover:bg-[#115E59] text-white text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
         >
-          {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+          {submitting ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Send className="w-4 h-4" aria-hidden="true" />}
           Terbitkan Pengumuman
         </button>
       </form>
@@ -288,10 +298,10 @@ export default function AnnouncementsTab({ userProfile, pushToast }: Announcemen
                   key={item.id}
                   className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 space-y-2"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
+                  <div className="flex flex-wrap items-start justify-between gap-2.5">
+                    <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-bold text-sm text-slate-900 dark:text-white">{item.title}</span>
+                        <span className="font-bold text-sm text-slate-900 dark:text-white break-words">{item.title}</span>
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                             isLive
@@ -304,14 +314,14 @@ export default function AnnouncementsTab({ userProfile, pushToast }: Announcemen
                           {isLive ? 'Tayang' : item.archived ? 'Arsip' : 'Terjadwal / Berakhir'}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{item.body}</p>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 break-words">{item.body}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleArchive(item)}
-                      className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                      className="min-h-11 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
                     >
-                      <Archive className="w-3 h-3" /> {item.archived ? 'Aktifkan' : 'Arsipkan'}
+                      <Archive className="w-3.5 h-3.5" aria-hidden="true" /> {item.archived ? 'Aktifkan' : 'Arsipkan'}
                     </button>
                   </div>
                   <p className="text-[11px] text-slate-400">

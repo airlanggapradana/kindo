@@ -12,10 +12,12 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { AlertTriangle, CheckCircle2, Clock, Eye, Loader2, RefreshCw, ShieldAlert, X } from 'lucide-react';
+import { CheckCircle2, Clock, Eye, Loader2, RefreshCw, ShieldAlert } from 'lucide-react';
 import { db } from '../../../lib/firebase';
 import { ChildProfile, FollowUpCase, FollowUpStatus, QuestionnaireResult, UserProfile } from '../../../types';
 import { useLanguage } from '../../../contexts/LanguageContext';
+import ModalSheet from '../../ui/ModalSheet';
+import { MOBILE_INPUT_CLASS } from '../../ui/FormField';
 import { ToastTone } from '../components/AdminToast';
 import {
   formatDateTimeId,
@@ -226,19 +228,21 @@ export default function FollowUpTab({ userProfile, pushToast }: FollowUpTabProps
           <button
             type="button"
             onClick={loadQueue}
-            className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+            aria-label={isEn ? 'Refresh high-risk queue' : 'Muat ulang antrean tindak lanjut'}
+            className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center cursor-pointer"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {(['all', 'unassigned', 'assigned_pending', 'consulted', 'resolved'] as const).map((st) => (
             <button
               key={st}
               type="button"
+              aria-pressed={statusFilter === st}
               onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+              className={`min-h-11 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer ${
                 statusFilter === st
                   ? 'bg-[#263c32] text-white'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -304,6 +308,7 @@ export default function FollowUpTab({ userProfile, pushToast }: FollowUpTabProps
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <select
+                      aria-label={isEn ? `Assign health worker for ${row.childInitials}` : `Tugaskan Nakes untuk inisial ${row.childInitials}`}
                       disabled={busyId === row.result.id}
                       value={row.assignedNakesId || ''}
                       onChange={(e) =>
@@ -314,7 +319,7 @@ export default function FollowUpTab({ userProfile, pushToast }: FollowUpTabProps
                           e.target.value || null,
                         )
                       }
-                      className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+                      className="min-h-11 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-base sm:text-xs dark:text-white max-w-full"
                     >
                       <option value="">-- Tugaskan Nakes --</option>
                       {verifiedNakes.map((n) => (
@@ -325,10 +330,11 @@ export default function FollowUpTab({ userProfile, pushToast }: FollowUpTabProps
                     </select>
 
                     <select
+                      aria-label={isEn ? `Follow-up status for ${row.childInitials}` : `Status tindak lanjut untuk inisial ${row.childInitials}`}
                       disabled={busyId === row.result.id}
                       value={st}
                       onChange={(e) => updateFollowUp(row, e.target.value as FollowUpStatus)}
-                      className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+                      className="min-h-11 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-base sm:text-xs dark:text-white max-w-full"
                     >
                       <option value="unassigned">Belum Ada Nakes</option>
                       <option value="assigned_pending">Ada Nakes, Belum Konsultasi</option>
@@ -340,10 +346,10 @@ export default function FollowUpTab({ userProfile, pushToast }: FollowUpTabProps
                       type="button"
                       disabled={busyId === row.result.id}
                       onClick={() => revealCaseDetail(row)}
-                      className="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950 text-amber-800 dark:text-amber-300 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                      className="min-h-11 px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950 text-amber-800 dark:text-amber-300 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                       title="Membuka detail identitas akan dicatat di Audit Log"
                     >
-                      <Eye className="w-3.5 h-3.5" /> Detail
+                      <Eye className="w-4 h-4" aria-hidden="true" /> Detail
                     </button>
                   </div>
                 </div>
@@ -355,28 +361,49 @@ export default function FollowUpTab({ userProfile, pushToast }: FollowUpTabProps
 
       <DisclaimerNote />
 
-      {/* Logged Detail Modal */}
-      {revealedCase && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm">
-          <div className="bg-white dark:bg-slate-900 rounded-[28px] p-6 max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-800 relative space-y-4">
-            <button
-              type="button"
-              onClick={() => setRevealedCase(null)}
-              className="absolute top-5 right-5 text-slate-400 hover:text-slate-600 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 text-xs font-bold">
-              <ShieldAlert className="w-4 h-4" /> Akses detail ini telah dicatat di Audit Log
+      {/* Logged Detail Modal (ModalSheet) */}
+      <ModalSheet
+        open={Boolean(revealedCase)}
+        onClose={() => setRevealedCase(null)}
+        mobileVariant="sheet"
+        maxWidthClass="sm:max-w-md"
+        title={isEn ? 'Case Follow-Up Details' : 'Detail Kasus Tindak Lanjut'}
+        headerIcon={<ShieldAlert className="w-5 h-5 text-amber-600 dark:text-amber-400" />}
+        footer={
+          revealedCase ? (
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <button
+                type="button"
+                onClick={() => updateFollowUp(revealedCase.row, effectiveStatus(revealedCase.row), revealedCase.note)}
+                className="flex-1 min-h-11 py-2.5 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-sm font-bold cursor-pointer"
+              >
+                {isEn ? 'Save Note' : 'Simpan Catatan'}
+              </button>
+              <button
+                type="button"
+                onClick={() => updateFollowUp(revealedCase.row, 'resolved', revealedCase.note)}
+                className="flex-1 min-h-11 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold cursor-pointer"
+              >
+                {isEn ? 'Mark Resolved' : 'Tandai Selesai'}
+              </button>
+            </div>
+          ) : undefined
+        }
+      >
+        {revealedCase && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 text-xs font-bold bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 px-3 py-2 rounded-xl">
+              <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{isEn ? 'This access has been logged to the Audit Log' : 'Akses detail ini telah dicatat di Audit Log'}</span>
             </div>
             <div className="space-y-2 text-xs">
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                <p className="text-slate-500">Orang Tua</p>
+                <p className="text-slate-500">{isEn ? 'Parent' : 'Orang Tua'}</p>
                 <p className="font-bold text-slate-900 dark:text-white">{revealedCase.parent?.name || '-'}</p>
-                <p className="text-slate-500">{revealedCase.parent?.email || '-'}</p>
+                <p className="text-slate-500 break-all">{revealedCase.parent?.email || '-'}</p>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                <p className="text-slate-500">Anak</p>
+                <p className="text-slate-500">{isEn ? 'Child' : 'Anak'}</p>
                 <p className="font-bold text-slate-900 dark:text-white">
                   {revealedCase.child?.name || '-'} ({revealedCase.child?.gender || '-'}, {revealedCase.child?.ageInMonths ?? '-'} bln)
                 </p>
@@ -386,34 +413,21 @@ export default function FollowUpTab({ userProfile, pushToast }: FollowUpTabProps
               </div>
             </div>
             <div>
-              <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Catatan Tindak Lanjut Admin</label>
+              <label htmlFor="followup-admin-note" className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                {isEn ? 'Admin Follow-Up Note' : 'Catatan Tindak Lanjut Admin'}
+              </label>
               <textarea
+                id="followup-admin-note"
                 rows={3}
                 value={revealedCase.note}
                 onChange={(e) => setRevealedCase({ ...revealedCase, note: e.target.value })}
                 placeholder="Contoh: Sudah menghubungi Nakes wilayah untuk tindak lanjut rujukan Puskesmas."
-                className="mt-1 w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 text-xs dark:text-white"
+                className={`mt-1 ${MOBILE_INPUT_CLASS} min-h-[88px] py-2.5`}
               />
             </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => updateFollowUp(revealedCase.row, effectiveStatus(revealedCase.row), revealedCase.note)}
-                className="flex-1 py-2.5 rounded-xl bg-[#0F766E] text-white text-xs font-bold cursor-pointer"
-              >
-                Simpan Catatan
-              </button>
-              <button
-                type="button"
-                onClick={() => updateFollowUp(revealedCase.row, 'resolved', revealedCase.note)}
-                className="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
-              >
-                Tandai Selesai
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </ModalSheet>
     </div>
   );
 }

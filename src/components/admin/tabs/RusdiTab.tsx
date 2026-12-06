@@ -3,6 +3,8 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { Bot, CheckCircle2, Database, Loader2, Power, RefreshCw, ThumbsDown, ThumbsUp, AlertTriangle } from 'lucide-react';
 import { UserProfile } from '../../../types';
 import { useLanguage } from '../../../contexts/LanguageContext';
+import ChartA11yWrapper from '../../ui/ChartA11yWrapper';
+import ResponsiveTable from '../../ui/ResponsiveTable';
 import ConfirmModal from '../components/ConfirmModal';
 import { ToastTone } from '../components/AdminToast';
 import { adminApiFetch, formatDateTimeId, writeAdminLog } from '../lib/adminActions';
@@ -121,22 +123,23 @@ export default function RusdiTab({ userProfile, pushToast }: RusdiTabProps) {
             <button
               type="button"
               onClick={() => setToggleConfirmOpen(true)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+              className={`min-h-11 px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
                 stats.enabled
                   ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 dark:bg-emerald-950 dark:text-emerald-300'
                   : 'bg-rose-100 text-rose-800 hover:bg-rose-200 dark:bg-rose-950 dark:text-rose-300'
               }`}
             >
-              <Power className="w-3.5 h-3.5" />
+              <Power className="w-4 h-4" aria-hidden="true" />
               Rusdi: {stats.enabled ? 'AKTIF' : 'NONAKTIF'}
             </button>
           )}
           <button
             type="button"
             onClick={loadStats}
-            className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+            aria-label={isEn ? 'Refresh Rusdi stats' : 'Muat ulang statistik Rusdi'}
+            className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center cursor-pointer"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -214,32 +217,48 @@ export default function RusdiTab({ userProfile, pushToast }: RusdiTabProps) {
                 </div>
               </div>
 
-              <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[28px] p-6 shadow-sm">
+              <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[28px] p-5 sm:p-6 shadow-sm">
                 <h3 className="font-bold text-slate-900 dark:text-white text-base mb-4">Tren Mingguan (8 Minggu Terakhir)</h3>
-                <div className="h-[220px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={stats.feedback.weeklyTrend}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-                      <XAxis dataKey="week" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                      <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} allowDecimals={false} />
-                      <Tooltip />
-                      <Bar dataKey="total" name="Total" fill="#94A3B8" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="helpful" name="Membantu" fill="#10B981" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+                <ChartA11yWrapper
+                  summaryLabel={
+                    isEn
+                      ? `Rusdi AI feedback trend over the last 8 weeks: ${stats.feedback.total} total feedback, ${stats.feedback.helpfulRatePct}% helpful.`
+                      : `Tren umpan balik Rusdi AI 8 minggu terakhir: ${stats.feedback.total} total umpan balik, ${stats.feedback.helpfulRatePct}% membantu.`
+                  }
+                  tableCaption={isEn ? 'Rusdi AI Weekly Feedback Trend' : 'Data Tren Mingguan Umpan Balik Rusdi AI'}
+                  columns={[
+                    { key: 'week', header: isEn ? 'Week' : 'Minggu', render: (row) => row.week },
+                    { key: 'total', header: 'Total', render: (row) => row.total, align: 'right' },
+                    { key: 'helpful', header: isEn ? 'Helpful' : 'Membantu', render: (row) => row.helpful, align: 'right' },
+                  ]}
+                  rows={stats.feedback.weeklyTrend}
+                  getRowKey={(row) => row.week}
+                >
+                  <div className="h-[220px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={stats.feedback.weeklyTrend}>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                        <XAxis dataKey="week" minTickGap={16} tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                        <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} allowDecimals={false} />
+                        <Tooltip />
+                        <Bar dataKey="total" name="Total" fill="#94A3B8" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="helpful" name="Membantu" fill="#10B981" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </ChartA11yWrapper>
               </div>
             </div>
           )}
 
           {/* Knowledge Releases Table */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[28px] p-6 shadow-sm">
+          <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[28px] p-5 sm:p-6 shadow-sm">
             <h3 className="font-bold text-slate-900 dark:text-white text-base mb-4">Riwayat Rilis Pengetahuan (PostgreSQL)</h3>
             {stats.releases.length === 0 ? (
               <p className="text-xs text-slate-500">Belum ada rilis PostgreSQL yang terbaca. Rusdi menggunakan snapshot lokal ({stats.snapshot.version}).</p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
+              <ResponsiveTable ariaLabel={isEn ? 'Knowledge base releases history' : 'Tabel riwayat rilis pengetahuan PostgreSQL'}>
+                <table className="w-full min-w-[560px] text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase">
                       <th className="py-2 px-3">Release ID</th>
@@ -259,7 +278,7 @@ export default function RusdiTab({ userProfile, pushToast }: RusdiTabProps) {
                         <td className="py-2.5 px-3">
                           {rel.active ? (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">
-                              <CheckCircle2 className="w-3 h-3" /> Aktif
+                              <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> Aktif
                             </span>
                           ) : (
                             <span className="text-slate-400">Arsip</span>
@@ -269,7 +288,7 @@ export default function RusdiTab({ userProfile, pushToast }: RusdiTabProps) {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ResponsiveTable>
             )}
           </div>
         </>

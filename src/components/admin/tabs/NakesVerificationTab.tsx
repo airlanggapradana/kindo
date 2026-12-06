@@ -42,6 +42,8 @@ import {
 } from '../lib/adminActions';
 import { ToastTone } from '../components/AdminToast';
 import { invalidateAdminCountCaches } from '../hooks/useAdminCounts';
+import ModalSheet from '../../ui/ModalSheet';
+import { MOBILE_INPUT_CLASS } from '../../ui/FormField';
 
 const SIP_VERIFY_URL = (import.meta.env.VITE_SIP_VERIFY_URL as string | undefined) || 'https://satusehat.kemkes.go.id/sdmk';
 
@@ -468,25 +470,25 @@ export default function NakesVerificationTab({
               href={SIP_VERIFY_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/50 text-[#0F766E] dark:text-teal-300 text-xs font-bold hover:bg-teal-100 dark:hover:bg-teal-900/60 transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-11 px-3.5 rounded-xl bg-teal-50 dark:bg-teal-950/50 text-[#0F766E] dark:text-teal-300 text-xs sm:text-sm font-bold hover:bg-teal-100 dark:hover:bg-teal-900/60 transition-colors"
             >
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLink className="w-4 h-4" aria-hidden="true" />
               {isEn ? 'Check SIP Portal' : 'Cek Direktori SIP'}
             </a>
             <button
               type="button"
               onClick={loadNakes}
-              className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+              className="w-11 h-11 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
               aria-label="Refresh"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
             </button>
           </div>
         </div>
 
         {/* Status Filter Pills */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap gap-2" role="group" aria-label={isEn ? 'Filter by verification status' : 'Filter status verifikasi'}>
             {(
               [
                 ['pending', isEn ? 'Pending' : 'Menunggu', counts.pending],
@@ -499,19 +501,20 @@ export default function NakesVerificationTab({
               <button
                 key={key}
                 type="button"
+                aria-pressed={statusFilter === key}
                 onClick={() => {
                   setStatusFilter(key);
                   setSelectedIds([]);
                 }}
                 className={cn(
-                  'px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5',
+                  'min-h-11 px-3.5 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer flex items-center gap-1.5',
                   statusFilter === key
                     ? 'bg-[#263c32] text-white'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700',
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700',
                 )}
               >
                 {label}
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/10 dark:bg-white/10">{count}</span>
+                <span className="px-1.5 py-0.5 rounded-full text-xs bg-black/10 dark:bg-white/10 tabular-nums">{count}</span>
               </button>
             ))}
           </div>
@@ -521,9 +524,9 @@ export default function NakesVerificationTab({
               type="button"
               disabled={busy}
               onClick={handleBulkVerify}
-              className="px-3.5 py-1.5 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="min-h-11 px-4 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer"
             >
-              <CheckCircle2 className="w-3.5 h-3.5" />
+              <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
               {t('admin.nakes.bulk_verify', { count: selectedIds.length })}
             </button>
           )}
@@ -568,47 +571,48 @@ export default function NakesVerificationTab({
                         aria-label={`Select ${nakes.name || nakes.email}`}
                       />
                     )}
-                    <div
+                    <button
+                      type="button"
                       onClick={() => {
                         setDetailNakes(nakes);
                         setVerifierNote(nakes.verificationNote || '');
                       }}
-                      className="min-w-0 cursor-pointer"
+                      className="min-w-0 text-left cursor-pointer rounded-xl focus-visible:outline-2"
                     >
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-bold text-sm text-slate-900 dark:text-white truncate">
                           {nakes.name || nakes.email}
                         </p>
-                        <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
+                        <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
                           SIP: {nakes.sip || '-'}
                         </span>
                         {overdue && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white">
-                            <Clock className="w-3 h-3" /> {waitDays} hari
+                          <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full bg-amber-600 text-white">
+                            <Clock className="w-3 h-3" aria-hidden="true" /> {waitDays} hari
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">{nakes.email}</p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      <p className="text-xs text-slate-600 dark:text-slate-300 truncate mt-0.5">{nakes.email}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         {nakes.regency ? `${nakes.regency}, ${nakes.province}` : 'Lokasi belum diisi'}
                         {nakes.createdAt ? ` · Daftar: ${formatDateTimeId(nakes.createdAt)}` : ''}
                       </p>
                       {nakes.rejectionReason && (effStatus === 'rejected' || effStatus === 'revoked') && (
-                        <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-1 font-medium">
+                        <p className="text-xs text-rose-700 dark:text-rose-400 mt-1 font-medium">
                           Alasan: {nakes.rejectionReason}
                         </p>
                       )}
-                    </div>
+                    </button>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                     {effStatus === 'pending' && (
                       <>
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => verifySingle(nakes)}
-                          className="px-3 py-1.5 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-bold cursor-pointer"
+                          className="min-h-11 px-4 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-xs sm:text-sm font-bold cursor-pointer"
                         >
                           {t('admin.nakes.verify')}
                         </button>
@@ -616,7 +620,7 @@ export default function NakesVerificationTab({
                           type="button"
                           disabled={busy}
                           onClick={() => setRejectTarget(nakes)}
-                          className="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 dark:bg-rose-950 dark:hover:bg-rose-900 text-rose-700 dark:text-rose-300 text-xs font-bold cursor-pointer"
+                          className="min-h-11 px-4 rounded-xl bg-rose-100 hover:bg-rose-200 dark:bg-rose-950 dark:hover:bg-rose-900 text-rose-800 dark:text-rose-200 text-xs sm:text-sm font-bold cursor-pointer"
                         >
                           {t('admin.nakes.reject')}
                         </button>
@@ -630,9 +634,9 @@ export default function NakesVerificationTab({
                           setRevokeTarget(nakes);
                           setReassignTargetNakesId('');
                         }}
-                        className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                        className="min-h-11 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 text-rose-800 dark:text-rose-200 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
                       >
-                        <ShieldOff className="w-3.5 h-3.5" />
+                        <ShieldOff className="w-4 h-4" aria-hidden="true" />
                         {t('admin.nakes.revoke')}
                       </button>
                     )}
@@ -641,7 +645,7 @@ export default function NakesVerificationTab({
                         type="button"
                         disabled={busy}
                         onClick={() => verifySingle(nakes)}
-                        className="px-3 py-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-xs font-bold cursor-pointer"
+                        className="min-h-11 px-4 rounded-xl bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 text-xs sm:text-sm font-bold cursor-pointer"
                       >
                         {isEn ? 'Re-verify' : 'Verifikasi Ulang'}
                       </button>
@@ -661,110 +665,135 @@ export default function NakesVerificationTab({
           <h3 className="font-bold text-slate-900 dark:text-white text-lg">{t('admin.nakes.add_title')}</h3>
         </div>
 
-        <form onSubmit={handleAddNakes} className="space-y-3.5">
+        <form onSubmit={handleAddNakes} className="space-y-4">
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Nama Lengkap</label>
+            <label htmlFor="add-nakes-name" className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              {isEn ? 'Full Name' : 'Nama Lengkap'}
+            </label>
             <input
+              id="add-nakes-name"
               type="text"
               required
+              autoComplete="name"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="dr. / Bd. Nama Lengkap"
-              className="mt-1 w-full bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 rounded-xl text-sm dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0F766E]/50"
+              className={cn('mt-1', MOBILE_INPUT_CLASS)}
             />
           </div>
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Nomor SIP</label>
+            <label htmlFor="add-nakes-sip" className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              {isEn ? 'SIP License Number' : 'Nomor SIP'}
+            </label>
             <input
+              id="add-nakes-sip"
               type="text"
               required
               value={newSIP}
               onChange={(e) => setNewSIP(e.target.value)}
               placeholder="Contoh: 503/SIP/2026/001"
-              className="mt-1 w-full bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 rounded-xl text-sm font-mono dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0F766E]/50"
+              className={cn('mt-1 font-mono', MOBILE_INPUT_CLASS)}
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Email</label>
+              <label htmlFor="add-nakes-email" className="text-xs font-semibold text-slate-700 dark:text-slate-200">Email</label>
               <input
+                id="add-nakes-email"
                 type="email"
                 required
+                autoComplete="email"
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
                 placeholder="nakes@klinik.id"
-                className="mt-1 w-full bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 rounded-xl text-sm dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0F766E]/50"
+                className={cn('mt-1', MOBILE_INPUT_CLASS)}
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Password Awal</label>
+              <label htmlFor="add-nakes-password" className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                {isEn ? 'Initial Password' : 'Password Awal'}
+              </label>
               <input
+                id="add-nakes-password"
                 type="password"
                 required
                 minLength={6}
+                autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Minimal 6 karakter"
-                className="mt-1 w-full bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 rounded-xl text-sm dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0F766E]/50"
+                placeholder={isEn ? 'Min 6 characters' : 'Minimal 6 karakter'}
+                className={cn('mt-1', MOBILE_INPUT_CLASS)}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Provinsi</label>
+              <label htmlFor="add-nakes-prov" className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                {isEn ? 'Province' : 'Provinsi'}
+              </label>
               <select
+                id="add-nakes-prov"
                 value={selectedProvince}
                 onChange={(e) => setSelectedProvince(e.target.value)}
                 required
-                className="mt-1 w-full bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 px-3 py-2.5 rounded-xl text-xs dark:text-white"
+                className={cn('mt-1', MOBILE_INPUT_CLASS)}
               >
-                <option value="" disabled>Pilih Provinsi</option>
+                <option value="" disabled>{isEn ? 'Select Province' : 'Pilih Provinsi'}</option>
                 {provinces.map((p) => (
                   <option key={p.code} value={p.code}>{p.name}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Kabupaten/Kota</label>
+              <label htmlFor="add-nakes-reg" className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                {isEn ? 'Regency/City' : 'Kabupaten/Kota'}
+              </label>
               <select
+                id="add-nakes-reg"
                 value={selectedRegency}
                 onChange={(e) => setSelectedRegency(e.target.value)}
                 required
                 disabled={!regencies.length}
-                className="mt-1 w-full bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 px-3 py-2.5 rounded-xl text-xs dark:text-white disabled:opacity-50"
+                className={cn('mt-1 disabled:opacity-50', MOBILE_INPUT_CLASS)}
               >
-                <option value="" disabled>Pilih Kab/Kota</option>
+                <option value="" disabled>{isEn ? 'Select Regency/City' : 'Pilih Kab/Kota'}</option>
                 {regencies.map((r) => (
                   <option key={r.code} value={r.code}>{r.name}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Kecamatan</label>
+              <label htmlFor="add-nakes-dist" className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                {isEn ? 'District' : 'Kecamatan'}
+              </label>
               <select
+                id="add-nakes-dist"
                 value={selectedDistrict}
                 onChange={(e) => setSelectedDistrict(e.target.value)}
                 required
                 disabled={!districts.length}
-                className="mt-1 w-full bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 px-3 py-2.5 rounded-xl text-xs dark:text-white disabled:opacity-50"
+                className={cn('mt-1 disabled:opacity-50', MOBILE_INPUT_CLASS)}
               >
-                <option value="" disabled>Pilih Kecamatan</option>
+                <option value="" disabled>{isEn ? 'Select District' : 'Pilih Kecamatan'}</option>
                 {districts.map((d) => (
                   <option key={d.code} value={d.code}>{d.name}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">Kelurahan/Desa</label>
+              <label htmlFor="add-nakes-vil" className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                {isEn ? 'Village' : 'Kelurahan/Desa'}
+              </label>
               <select
+                id="add-nakes-vil"
                 value={selectedVillage}
                 onChange={(e) => setSelectedVillage(e.target.value)}
                 required
                 disabled={!villages.length}
-                className="mt-1 w-full bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 px-3 py-2.5 rounded-xl text-xs dark:text-white disabled:opacity-50"
+                className={cn('mt-1 disabled:opacity-50', MOBILE_INPUT_CLASS)}
               >
-                <option value="" disabled>Pilih Kelurahan</option>
+                <option value="" disabled>{isEn ? 'Select Village' : 'Pilih Kelurahan'}</option>
                 {villages.map((v) => (
                   <option key={v.code} value={v.code}>{v.name}</option>
                 ))}
@@ -772,88 +801,48 @@ export default function NakesVerificationTab({
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 pt-1 cursor-pointer">
+          <label className="flex items-start gap-3 text-xs text-slate-600 dark:text-slate-300 pt-1 cursor-pointer min-h-11">
             <input
               type="checkbox"
               checked={sendResetAfterAdd}
               onChange={(e) => setSendResetAfterAdd(e.target.checked)}
-              className="rounded accent-[#0F766E]"
+              className="mt-0.5 w-5 h-5 rounded accent-[#0F766E] shrink-0"
             />
-            <span>Kirim email reset password agar Nakes segera mengganti kata sandi (B-7)</span>
+            <span className="leading-relaxed">
+              {isEn
+                ? 'Send password reset email so Health Worker updates password immediately (B-7)'
+                : 'Kirim email reset password agar Nakes segera mengganti kata sandi (B-7)'}
+            </span>
           </label>
 
           <button
             type="submit"
             disabled={isRegistering}
-            className="w-full bg-[#263c32] hover:bg-[#1c2e26] disabled:opacity-60 text-white px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="w-full min-h-12 bg-[#263c32] hover:bg-[#1c2e26] disabled:opacity-60 text-white px-4 py-3 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             {isRegistering ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
-            {isRegistering ? 'Mendaftarkan...' : t('admin.nakes.add_submit')}
+            {isRegistering ? (isEn ? 'Registering...' : 'Mendaftarkan...') : t('admin.nakes.add_submit')}
           </button>
         </form>
       </div>
 
-      {/* Detail Modal */}
-      {detailNakes && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-slate-900 rounded-[28px] p-6 sm:p-7 max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-800 relative space-y-4">
-            <button
-              type="button"
-              onClick={() => setDetailNakes(null)}
-              className="absolute top-5 right-5 text-slate-400 hover:text-slate-600 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Detail Tenaga Kesehatan</h3>
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="col-span-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                <p className="text-slate-500">Nama Lengkap</p>
-                <p className="font-bold text-sm text-slate-900 dark:text-white">{detailNakes.name || '-'}</p>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                <p className="text-slate-500">Nomor SIP</p>
-                <p className="font-bold font-mono text-slate-900 dark:text-white">{detailNakes.sip || '-'}</p>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                <p className="text-slate-500">Status</p>
-                <p className="font-bold uppercase text-[#0F766E] dark:text-teal-400">{getNakesEffectiveStatus(detailNakes)}</p>
-              </div>
-              <div className="col-span-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                <p className="text-slate-500">Email & Wilayah</p>
-                <p className="font-bold text-slate-900 dark:text-white">{detailNakes.email}</p>
-                <p className="text-slate-500 mt-0.5">
-                  {[detailNakes.village, detailNakes.district, detailNakes.regency, detailNakes.province].filter(Boolean).join(', ') || '-'}
-                </p>
-              </div>
-            </div>
-
-            <div>
-              <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Catatan Internal Pemeriksa</label>
-              <textarea
-                rows={2}
-                value={verifierNote}
-                onChange={(e) => setVerifierNote(e.target.value)}
-                placeholder="Catatan hasil pengecekan SIP..."
-                className="mt-1 w-full rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-2.5 text-xs dark:text-white"
-              />
-              <button
-                type="button"
-                disabled={busy}
-                onClick={handleSaveNote}
-                className="mt-1.5 text-xs font-bold text-[#0F766E] hover:underline cursor-pointer"
-              >
-                Simpan Catatan
-              </button>
-            </div>
-
-            <div className="flex gap-2 pt-2">
+      {/* Detail Modal (ModalSheet) */}
+      <ModalSheet
+        open={Boolean(detailNakes)}
+        onClose={() => setDetailNakes(null)}
+        mobileVariant="sheet"
+        maxWidthClass="sm:max-w-md"
+        title={isEn ? 'Health Worker Details' : 'Detail Tenaga Kesehatan'}
+        footer={
+          detailNakes ? (
+            <div className="flex gap-2.5">
               {getNakesEffectiveStatus(detailNakes) !== 'verified' ? (
                 <>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => verifySingle(detailNakes, verifierNote)}
-                    className="flex-1 py-2.5 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-bold cursor-pointer"
+                    className="flex-1 min-h-11 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-sm font-bold cursor-pointer"
                   >
                     Verifikasi
                   </button>
@@ -861,7 +850,7 @@ export default function NakesVerificationTab({
                     type="button"
                     disabled={busy}
                     onClick={() => setRejectTarget(detailNakes)}
-                    className="flex-1 py-2.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold cursor-pointer"
+                    className="flex-1 min-h-11 rounded-xl bg-rose-100 hover:bg-rose-200 dark:bg-rose-950 text-rose-800 dark:text-rose-200 text-sm font-bold cursor-pointer"
                   >
                     Tolak
                   </button>
@@ -871,15 +860,63 @@ export default function NakesVerificationTab({
                   type="button"
                   disabled={busy}
                   onClick={() => setRevokeTarget(detailNakes)}
-                  className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+                  className="flex-1 min-h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold cursor-pointer"
                 >
                   Cabut Verifikasi
                 </button>
               )}
             </div>
+          ) : undefined
+        }
+      >
+        {detailNakes && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3 text-xs sm:text-sm">
+              <div className="col-span-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                <p className="text-slate-500 dark:text-slate-400">Nama Lengkap</p>
+                <p className="font-bold text-slate-900 dark:text-white">{detailNakes.name || '-'}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                <p className="text-slate-500 dark:text-slate-400">Nomor SIP</p>
+                <p className="font-bold font-mono text-slate-900 dark:text-white break-all">{detailNakes.sip || '-'}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                <p className="text-slate-500 dark:text-slate-400">Status</p>
+                <p className="font-bold uppercase text-[#0F766E] dark:text-teal-400">{getNakesEffectiveStatus(detailNakes)}</p>
+              </div>
+              <div className="col-span-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                <p className="text-slate-500 dark:text-slate-400">Email & Wilayah</p>
+                <p className="font-bold text-slate-900 dark:text-white break-all">{detailNakes.email}</p>
+                <p className="text-slate-600 dark:text-slate-300 mt-0.5">
+                  {[detailNakes.village, detailNakes.district, detailNakes.regency, detailNakes.province].filter(Boolean).join(', ') || '-'}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="nakes-verifier-note" className="block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                Catatan Internal Pemeriksa
+              </label>
+              <textarea
+                id="nakes-verifier-note"
+                rows={2}
+                value={verifierNote}
+                onChange={(e) => setVerifierNote(e.target.value)}
+                placeholder="Catatan hasil pengecekan SIP..."
+                className={MOBILE_INPUT_CLASS}
+              />
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleSaveNote}
+                className="min-h-11 px-3 rounded-xl text-sm font-bold text-[#0F766E] dark:text-[#5EEAD4] hover:bg-teal-50 dark:hover:bg-teal-950/40 cursor-pointer"
+              >
+                Simpan Catatan
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </ModalSheet>
 
       {/* Reject Modal */}
       <ConfirmModal

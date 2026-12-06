@@ -42,6 +42,9 @@ import {
   writeAdminLog,
 } from '../lib/adminActions';
 import { invalidateAdminCountCaches } from '../hooks/useAdminCounts';
+import ResponsiveTable from '../../ui/ResponsiveTable';
+import ModalSheet from '../../ui/ModalSheet';
+import { FormField, MOBILE_INPUT_CLASS } from '../../ui/FormField';
 
 const PAGE_SIZE = 25;
 
@@ -330,9 +333,9 @@ export default function UsersTab({ userProfile, pushToast, onStatsChanged }: Use
         <button
           type="button"
           onClick={() => fetchUsersPage(null, false)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+          className="inline-flex items-center gap-1.5 min-h-11 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw aria-hidden="true" className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           {t('admin.refresh')}
         </button>
       </div>
@@ -340,20 +343,22 @@ export default function UsersTab({ userProfile, pushToast, onStatsChanged }: Use
       {/* Filters */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
         <div className="md:col-span-6 relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search aria-hidden="true" className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
-            type="text"
+            type="search"
+            aria-label={t('admin.users.search')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder={t('admin.users.search')}
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0F766E]/50"
+            className="w-full min-h-12 pl-10 pr-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 text-base dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0F766E]/50"
           />
         </div>
         <div className="md:col-span-3">
           <select
+            aria-label={isEn ? 'Filter by role' : 'Filter peran'}
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value as any)}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm dark:text-white"
+            className="w-full min-h-12 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 text-base dark:text-white"
           >
             <option value="all">{isEn ? 'All Roles' : 'Semua Peran'}</option>
             <option value="orang_tua">{isEn ? 'Parents' : 'Orang Tua'}</option>
@@ -363,9 +368,10 @@ export default function UsersTab({ userProfile, pushToast, onStatsChanged }: Use
         </div>
         <div className="md:col-span-3">
           <select
+            aria-label={isEn ? 'Filter by status' : 'Filter status'}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as any)}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm dark:text-white"
+            className="w-full min-h-12 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 text-base dark:text-white"
           >
             <option value="all">{isEn ? 'All Status' : 'Semua Status'}</option>
             <option value="active">{isEn ? 'Active' : 'Aktif'}</option>
@@ -374,22 +380,107 @@ export default function UsersTab({ userProfile, pushToast, onStatsChanged }: Use
         </div>
       </div>
 
-      {/* Table */}
+      {/* Hybrid ResponsiveTable: Mobile Cards (< md) + Desktop Table (md+) per KD-6 */}
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="w-7 h-7 animate-spin text-[#0F766E]" />
+        <div role="status" className="flex justify-center py-12">
+          <Loader2 className="w-7 h-7 animate-spin text-[#0F766E]" aria-hidden="true" />
         </div>
       ) : (
-        <div className="overflow-x-auto">
+        <ResponsiveTable
+          ariaLabel={isEn ? 'Users directory table' : 'Tabel direktori pengguna'}
+          mobileCards={
+            visibleUsers.length === 0 ? (
+              <div className="py-10 text-center text-sm text-slate-500 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800">
+                {isEn ? 'No users match the filter.' : 'Tidak ada pengguna yang cocok dengan filter.'}
+              </div>
+            ) : (
+              visibleUsers.map((u) => {
+                const isSelfOrAdmin = u.uid === userProfile.uid || u.role === 'admin';
+                const suspended = u.status === 'suspended';
+                return (
+                  <article key={u.uid} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-900 dark:text-white text-sm truncate">{u.name || '-'}</p>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 truncate">{u.email}</p>
+                      </div>
+                      {suspended ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200 shrink-0">
+                          <Ban className="w-3 h-3" aria-hidden="true" /> {isEn ? 'Suspended' : 'Nonaktif'}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200 shrink-0">
+                          <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> {isEn ? 'Active' : 'Aktif'}
+                        </span>
+                      )}
+                    </div>
+
+                    <dl className="grid grid-cols-2 gap-2 text-xs">
+                      <div>
+                        <dt className="text-slate-500 dark:text-slate-400">{isEn ? 'Role' : 'Peran'}</dt>
+                        <dd className="font-bold text-slate-800 dark:text-slate-200 mt-0.5">
+                          {u.role}{u.role === 'nakes' ? ` (${getNakesEffectiveStatus(u)})` : ''}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500 dark:text-slate-400">{isEn ? 'Region' : 'Wilayah'}</dt>
+                        <dd className="font-medium text-slate-700 dark:text-slate-300 mt-0.5 truncate">
+                          {u.regency ? `${u.regency}, ${u.province}` : u.province || '-'}
+                        </dd>
+                      </div>
+                      <div className="col-span-2">
+                        <dt className="text-slate-500 dark:text-slate-400">{isEn ? 'Last Active' : 'Aktif Terakhir'}</dt>
+                        <dd className="font-medium text-slate-700 dark:text-slate-300 mt-0.5">{formatDateTimeId(u.lastActive)}</dd>
+                      </div>
+                    </dl>
+
+                    <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                      <button
+                        type="button"
+                        onClick={() => openDetail(u)}
+                        className="flex-1 min-h-11 px-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Eye className="w-4 h-4" aria-hidden="true" />
+                        <span>{isEn ? 'Details' : 'Detail'}</span>
+                      </button>
+                      {!isSelfOrAdmin &&
+                        (suspended ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleReactivate(u)}
+                            className="flex-1 min-h-11 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <UserCheck className="w-4 h-4" aria-hidden="true" />
+                            <span>{t('admin.users.reactivate')}</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setSuspendTarget(u)}
+                            className="flex-1 min-h-11 px-3.5 rounded-xl bg-rose-100 hover:bg-rose-200 dark:bg-rose-950 text-rose-800 dark:text-rose-200 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <Ban className="w-4 h-4" aria-hidden="true" />
+                            <span>{t('admin.users.suspend')}</span>
+                          </button>
+                        ))}
+                    </div>
+                  </article>
+                );
+              })
+            )
+          }
+        >
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-500">
-                <th className="py-3 px-3">Pengguna</th>
-                <th className="py-3 px-3">Peran</th>
-                <th className="py-3 px-3">Wilayah</th>
-                <th className="py-3 px-3">Status</th>
-                <th className="py-3 px-3">Aktif Terakhir</th>
-                <th className="py-3 px-3 text-right">Aksi</th>
+                <th scope="col" className="py-3 px-3">Pengguna</th>
+                <th scope="col" className="py-3 px-3">Peran</th>
+                <th scope="col" className="py-3 px-3">Wilayah</th>
+                <th scope="col" className="py-3 px-3">Status</th>
+                <th scope="col" className="py-3 px-3">Aktif Terakhir</th>
+                <th scope="col" className="py-3 px-3 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
@@ -425,24 +516,25 @@ export default function UsersTab({ userProfile, pushToast, onStatsChanged }: Use
                     <td className="py-3 px-3">
                       {suspended ? (
                         <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
-                          <Ban className="w-3 h-3" /> Nonaktif
+                          <Ban className="w-3 h-3" aria-hidden="true" /> Nonaktif
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                          <CheckCircle2 className="w-3 h-3" /> Aktif
+                          <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> Aktif
                         </span>
                       )}
                     </td>
                     <td className="py-3 px-3 text-xs text-slate-500">{formatDateTimeId(u.lastActive)}</td>
                     <td className="py-3 px-3 text-right">
-                      <div className="inline-flex items-center gap-1.5">
+                      <div className="inline-flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => openDetail(u)}
-                          className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
+                          className="w-11 h-11 flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
                           title="Detail"
+                          aria-label={`Detail ${u.name || u.email}`}
                         >
-                          <Eye className="w-3.5 h-3.5" />
+                          <Eye className="w-4 h-4" aria-hidden="true" />
                         </button>
                         {!isSelfOrAdmin &&
                           (suspended ? (
@@ -450,20 +542,22 @@ export default function UsersTab({ userProfile, pushToast, onStatsChanged }: Use
                               type="button"
                               disabled={busy}
                               onClick={() => handleReactivate(u)}
-                              className="p-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-700 cursor-pointer"
+                              className="w-11 h-11 flex items-center justify-center rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-700 cursor-pointer"
                               title={t('admin.users.reactivate')}
+                              aria-label={`${t('admin.users.reactivate')} ${u.name || u.email}`}
                             >
-                              <UserCheck className="w-3.5 h-3.5" />
+                              <UserCheck className="w-4 h-4" aria-hidden="true" />
                             </button>
                           ) : (
                             <button
                               type="button"
                               disabled={busy}
                               onClick={() => setSuspendTarget(u)}
-                              className="p-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 cursor-pointer"
+                              className="w-11 h-11 flex items-center justify-center rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 cursor-pointer"
                               title={t('admin.users.suspend')}
+                              aria-label={`${t('admin.users.suspend')} ${u.name || u.email}`}
                             >
-                              <Ban className="w-3.5 h-3.5" />
+                              <Ban className="w-4 h-4" aria-hidden="true" />
                             </button>
                           ))}
                       </div>
@@ -480,7 +574,7 @@ export default function UsersTab({ userProfile, pushToast, onStatsChanged }: Use
               )}
             </tbody>
           </table>
-        </div>
+        </ResponsiveTable>
       )}
 
       {hasMore && (
@@ -489,62 +583,57 @@ export default function UsersTab({ userProfile, pushToast, onStatsChanged }: Use
             type="button"
             disabled={loadingMore}
             onClick={() => fetchUsersPage(lastDoc, true)}
-            className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 cursor-pointer"
+            className="min-h-11 px-5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 cursor-pointer"
           >
-            {loadingMore && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            {loadingMore && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
             {t('admin.users.load_more')}
           </button>
         </div>
       )}
 
-      {/* User Detail Modal */}
-      {selectedUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-slate-900 rounded-[28px] p-6 max-w-lg w-full shadow-2xl border border-slate-200 dark:border-slate-800 relative space-y-4 max-h-[90vh] overflow-y-auto">
-            <button
-              type="button"
-              onClick={() => setSelectedUser(null)}
-              className="absolute top-5 right-5 text-slate-400 hover:text-slate-600 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <div>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">{selectedUser.name || selectedUser.email}</h3>
-              <p className="text-xs text-slate-500">{selectedUser.email} · {selectedUser.role}</p>
-            </div>
-
+      {/* User Detail Modal (ModalSheet) */}
+      <ModalSheet
+        open={Boolean(selectedUser)}
+        onClose={() => setSelectedUser(null)}
+        mobileVariant="sheet"
+        maxWidthClass="sm:max-w-lg"
+        title={selectedUser?.name || selectedUser?.email || ''}
+        description={selectedUser ? `${selectedUser.email} · ${selectedUser.role}` : undefined}
+      >
+        {selectedUser && (
+          <div className="space-y-4">
             {loadingDetail ? (
               <div className="py-6 flex justify-center">
-                <Loader2 className="w-6 h-6 animate-spin text-[#0F766E]" />
+                <Loader2 className="w-6 h-6 animate-spin text-[#0F766E]" aria-hidden="true" />
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="grid grid-cols-2 gap-3 text-xs sm:text-sm">
                 {selectedUser.role === 'orang_tua' && (
                   <>
                     <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                      <p className="text-slate-500">Jumlah Anak</p>
-                      <p className="text-lg font-extrabold text-slate-900 dark:text-white">{detailMeta?.childCount ?? 0}</p>
+                      <p className="text-slate-500 dark:text-slate-400">Jumlah Anak</p>
+                      <p className="text-lg font-extrabold text-slate-900 dark:text-white tabular-nums">{detailMeta?.childCount ?? 0}</p>
                     </div>
                     <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                      <p className="text-slate-500">Total Skrining</p>
-                      <p className="text-lg font-extrabold text-slate-900 dark:text-white">{detailMeta?.screeningCount ?? 0}</p>
+                      <p className="text-slate-500 dark:text-slate-400">Total Skrining</p>
+                      <p className="text-lg font-extrabold text-slate-900 dark:text-white tabular-nums">{detailMeta?.screeningCount ?? 0}</p>
                     </div>
                   </>
                 )}
                 {selectedUser.role === 'nakes' && (
                   <>
                     <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                      <p className="text-slate-500">Nomor SIP</p>
-                      <p className="font-bold font-mono text-slate-900 dark:text-white">{selectedUser.sip || '-'}</p>
+                      <p className="text-slate-500 dark:text-slate-400">Nomor SIP</p>
+                      <p className="font-bold font-mono text-slate-900 dark:text-white break-all">{selectedUser.sip || '-'}</p>
                     </div>
                     <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                      <p className="text-slate-500">Pasien Terhubung</p>
-                      <p className="text-lg font-extrabold text-slate-900 dark:text-white">{detailMeta?.patientCount ?? 0}</p>
+                      <p className="text-slate-500 dark:text-slate-400">Pasien Terhubung</p>
+                      <p className="text-lg font-extrabold text-slate-900 dark:text-white tabular-nums">{detailMeta?.patientCount ?? 0}</p>
                     </div>
                   </>
                 )}
                 <div className="col-span-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                  <p className="text-slate-500">Wilayah</p>
+                  <p className="text-slate-500 dark:text-slate-400">Wilayah</p>
                   <p className="font-bold text-slate-900 dark:text-white">
                     {[selectedUser.village, selectedUser.district, selectedUser.regency, selectedUser.province].filter(Boolean).join(', ') || '-'}
                   </p>
@@ -559,14 +648,14 @@ export default function UsersTab({ userProfile, pushToast, onStatsChanged }: Use
             )}
 
             {/* Quick Actions */}
-            <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex flex-wrap gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => handleSendReset(selectedUser)}
-                className="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-11 px-3.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <KeyRound className="w-3.5 h-3.5" /> {t('admin.users.reset_password')}
+                <KeyRound className="w-4 h-4" aria-hidden="true" /> {t('admin.users.reset_password')}
               </button>
               <button
                 type="button"
@@ -575,9 +664,9 @@ export default function UsersTab({ userProfile, pushToast, onStatsChanged }: Use
                   setEditRegionTarget(selectedUser);
                   setProvCode(selectedUser.provinceCode || '');
                 }}
-                className="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-11 px-3.5 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <MapPin className="w-3.5 h-3.5" /> {t('admin.users.edit_region')}
+                <MapPin className="w-4 h-4" aria-hidden="true" /> {t('admin.users.edit_region')}
               </button>
               {selectedUser.role !== 'admin' && selectedUser.uid !== userProfile.uid && (
                 selectedUser.status === 'suspended' ? (
@@ -585,24 +674,23 @@ export default function UsersTab({ userProfile, pushToast, onStatsChanged }: Use
                     type="button"
                     disabled={busy}
                     onClick={() => handleReactivate(selectedUser)}
-                    className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-11 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    <UserCheck className="w-3.5 h-3.5" /> {t('admin.users.reactivate')}
+                    <UserCheck className="w-4 h-4" aria-hidden="true" /> {t('admin.users.reactivate')}
                   </button>
                 ) : (
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => setSuspendTarget(selectedUser)}
-                    className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-11 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Ban className="w-3.5 h-3.5" /> {t('admin.users.suspend')}
+                    <Ban className="w-4 h-4" aria-hidden="true" /> {t('admin.users.suspend')}
                   </button>
                 )
               )}
             </div>
 
-            {/* Related Audit Logs */}
             {detailMeta && detailMeta.recentLogs.length > 0 && (
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-300">Riwayat Aksi Admin Terkait</p>
@@ -611,69 +699,79 @@ export default function UsersTab({ userProfile, pushToast, onStatsChanged }: Use
                     <span className="font-semibold text-slate-700 dark:text-slate-200">
                       {ACTION_META[l.action]?.labelId || l.action}
                     </span>
-                    <span className="text-slate-400">{formatDateTimeId(l.timestamp)}</span>
+                    <span className="text-slate-500">{formatDateTimeId(l.timestamp)}</span>
                   </div>
                 ))}
               </div>
             )}
           </div>
-        </div>
-      )}
+        )}
+      </ModalSheet>
 
-      {/* Edit Region Modal */}
-      {editRegionTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <form
-            onSubmit={handleSaveRegion}
-            className="bg-white dark:bg-slate-900 rounded-[28px] p-6 max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4"
-          >
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              Ubah Wilayah — {editRegionTarget.name || editRegionTarget.email}
-            </h3>
-            <div className="space-y-3">
+      {/* Edit Region Modal (ModalSheet) */}
+      <ModalSheet
+        open={Boolean(editRegionTarget)}
+        onClose={() => setEditRegionTarget(null)}
+        mobileVariant="sheet"
+        maxWidthClass="sm:max-w-md"
+        title={editRegionTarget ? `Ubah Wilayah — ${editRegionTarget.name || editRegionTarget.email}` : ''}
+        footer={
+          <div className="flex gap-2.5">
+            <button
+              type="button"
+              onClick={() => setEditRegionTarget(null)}
+              className="flex-1 min-h-11 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="admin-edit-region-form"
+              disabled={busy || !provCode || !regCode}
+              className="flex-1 min-h-11 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
+            >
+              Simpan Wilayah
+            </button>
+          </div>
+        }
+      >
+        <form id="admin-edit-region-form" onSubmit={handleSaveRegion} className="space-y-4">
+          <FormField label={isEn ? 'Province' : 'Provinsi'} required>
+            {(props) => (
               <select
+                {...props}
                 required
                 value={provCode}
                 onChange={(e) => setProvCode(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm dark:text-white"
+                className={MOBILE_INPUT_CLASS}
               >
                 <option value="" disabled>Pilih Provinsi</option>
                 {provinces.map((p) => (
                   <option key={p.code} value={p.code}>{p.name}</option>
                 ))}
               </select>
+            )}
+          </FormField>
+
+          <FormField label={isEn ? 'Regency / City' : 'Kabupaten / Kota'} required>
+            {(props) => (
               <select
+                {...props}
                 required
                 value={regCode}
                 disabled={!regencies.length}
                 onChange={(e) => setRegCode(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm dark:text-white disabled:opacity-50"
+                className={MOBILE_INPUT_CLASS}
               >
                 <option value="" disabled>Pilih Kabupaten/Kota</option>
                 {regencies.map((r) => (
                   <option key={r.code} value={r.code}>{r.name}</option>
                 ))}
               </select>
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setEditRegionTarget(null)}
-                className="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                disabled={busy || !provCode || !regCode}
-                className="flex-1 py-2.5 rounded-xl bg-[#0F766E] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
-              >
-                Simpan Wilayah
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+            )}
+          </FormField>
+        </form>
+      </ModalSheet>
 
       {/* Suspend Confirm Modal */}
       <ConfirmModal

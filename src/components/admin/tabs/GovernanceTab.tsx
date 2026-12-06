@@ -39,6 +39,8 @@ import {
 } from '../../../types';
 import { EDUKASI_CATEGORIES } from '../../../data/edukasiData';
 import { QUESTIONS_DATA } from '../../../data/questions';
+import { MOBILE_INPUT_CLASS } from '../../ui/FormField';
+import SegmentedTabs from '../../ui/SegmentedTabs';
 import { ToastTone } from '../components/AdminToast';
 import ConfirmModal from '../components/ConfirmModal';
 import { adminApiFetch, formatDateTimeId, writeAdminLog } from '../lib/adminActions';
@@ -334,38 +336,31 @@ export default function GovernanceTab({ userProfile, pushToast, onStatsChanged }
   return (
     <div className="space-y-6">
       {/* Sub-tabs */}
-      <div className="flex flex-wrap gap-2">
-        {[
-          { key: 'tickets' as SubTab, label: 'Kotak Masuk Bantuan (EF-16)', icon: LifeBuoy },
-          { key: 'pdp' as SubTab, label: 'Kepatuhan UU PDP (EF-15)', icon: FileWarning },
-          { key: 'content' as SubTab, label: 'Konten Edukasi & KPSP (EF-13)', icon: BookOpen },
-        ].map(({ key, label, icon: Icon }) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setSubTab(key)}
-            className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
-              subTab === key
-                ? 'bg-[#263c32] text-white'
-                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            <Icon className="w-3.5 h-3.5" /> {label}
-          </button>
-        ))}
-      </div>
+      <SegmentedTabs
+        ariaLabel="Bagian Tata Kelola dan Privasi"
+        mode="tabs"
+        wrap
+        value={subTab}
+        onChange={setSubTab}
+        items={[
+          { id: 'tickets', label: 'Kotak Masuk Bantuan', icon: LifeBuoy },
+          { id: 'pdp', label: 'Kepatuhan UU PDP', icon: FileWarning },
+          { id: 'content', label: 'Konten Edukasi & KPSP', icon: BookOpen },
+        ]}
+      />
 
       {/* EF-16: Support Tickets */}
       {subTab === 'tickets' && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[28px] p-6 shadow-sm space-y-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[28px] p-5 sm:p-6 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {(['all', 'open', 'in_progress', 'resolved'] as const).map((st) => (
                 <button
                   key={st}
                   type="button"
+                  aria-pressed={ticketFilter === st}
                   onClick={() => setTicketFilter(st)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                  className={`min-h-11 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer ${
                     ticketFilter === st ? 'bg-[#0F766E] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                   }`}
                 >
@@ -376,9 +371,10 @@ export default function GovernanceTab({ userProfile, pushToast, onStatsChanged }
             <button
               type="button"
               onClick={loadTickets}
-              className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+              aria-label="Muat ulang tiket bantuan"
+              className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center cursor-pointer"
             >
-              <RefreshCw className={`w-4 h-4 ${loadingTickets ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${loadingTickets ? 'animate-spin' : ''}`} aria-hidden="true" />
             </button>
           </div>
 
@@ -416,16 +412,17 @@ export default function GovernanceTab({ userProfile, pushToast, onStatsChanged }
                     <div className="flex flex-col sm:flex-row gap-2 pt-1">
                       <input
                         type="text"
+                        aria-label={`Balasan admin untuk tiket ${tk.subject}`}
                         value={replyDrafts[tk.id!] ?? tk.adminReply ?? ''}
                         onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [tk.id!]: e.target.value }))}
                         placeholder="Tulis balasan admin..."
-                        className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+                        className={`flex-1 ${MOBILE_INPUT_CLASS} bg-white dark:bg-slate-900`}
                       />
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => handleUpdateTicket(tk, 'in_progress')}
-                        className="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold cursor-pointer"
+                        className="min-h-11 px-4 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold cursor-pointer"
                       >
                         Diproses
                       </button>
@@ -433,9 +430,9 @@ export default function GovernanceTab({ userProfile, pushToast, onStatsChanged }
                         type="button"
                         disabled={busy}
                         onClick={() => handleUpdateTicket(tk, 'resolved')}
-                        className="px-3 py-2 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                        className="min-h-11 px-4 py-2 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
-                        <Send className="w-3 h-3" /> Selesaikan
+                        <Send className="w-3.5 h-3.5" aria-hidden="true" /> Selesaikan
                       </button>
                     </div>
                   </div>
@@ -460,9 +457,10 @@ export default function GovernanceTab({ userProfile, pushToast, onStatsChanged }
               <button
                 type="button"
                 onClick={loadRequests}
-                className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                aria-label="Muat ulang permintaan UU PDP"
+                className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center shrink-0 cursor-pointer"
               >
-                <RefreshCw className={`w-4 h-4 ${loadingRequests ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-4 h-4 ${loadingRequests ? 'animate-spin' : ''}`} aria-hidden="true" />
               </button>
             </div>
 
@@ -492,25 +490,15 @@ export default function GovernanceTab({ userProfile, pushToast, onStatsChanged }
                         Dibuat: {formatDateTimeId(req.createdAt)} {req.dueDate ? `· Tenggat: ${formatDateTimeId(req.dueDate)}` : ''}
                       </p>
                     </div>
-                    <div className="flex flex-wrap gap-2 shrink-0">
+                    <div className="flex flex-wrap gap-2.5 shrink-0">
                       {req.type === 'export' && (
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => handleExportUserBundle(req)}
-                          className="px-3 py-1.5 rounded-xl bg-[#0F766E] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                          className="min-h-11 px-3.5 py-2 rounded-xl bg-[#0F766E] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                         >
-                          <Download className="w-3.5 h-3.5" /> Ekspor JSON
-                        </button>
-                      )}
-                      {req.type === 'deletion' && req.status !== 'completed' && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => setDeleteTargetReq(req)}
-                          className="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" /> Eksekusi Hapus
+                          <Download className="w-4 h-4" aria-hidden="true" /> Ekspor JSON
                         </button>
                       )}
                       {req.status !== 'completed' && (
@@ -518,9 +506,19 @@ export default function GovernanceTab({ userProfile, pushToast, onStatsChanged }
                           type="button"
                           disabled={busy}
                           onClick={() => handleUpdateRequestStatus(req, 'completed')}
-                          className="px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                          className="min-h-11 px-3.5 py-2 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                         >
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Selesai
+                          <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Selesai
+                        </button>
+                      )}
+                      {req.type === 'deletion' && req.status !== 'completed' && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setDeleteTargetReq(req)}
+                          className="min-h-11 px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" aria-hidden="true" /> Eksekusi Hapus
                         </button>
                       )}
                     </div>
@@ -542,24 +540,26 @@ export default function GovernanceTab({ userProfile, pushToast, onStatsChanged }
               <textarea
                 rows={2}
                 required
+                aria-label="Ringkasan insiden keamanan data"
                 value={incidentDesc}
                 onChange={(e) => setIncidentDesc(e.target.value)}
                 placeholder="Ringkasan insiden keamanan / akses tak sah..."
-                className="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+                className={`${MOBILE_INPUT_CLASS} min-h-[76px] py-2.5`}
               />
               <textarea
                 rows={2}
                 required
+                aria-label="Tindakan mitigasi dan pemberitahuan"
                 value={incidentAction}
                 onChange={(e) => setIncidentAction(e.target.value)}
                 placeholder="Tindakan mitigasi dan pemberitahuan yang diambil..."
-                className="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+                className={`${MOBILE_INPUT_CLASS} min-h-[76px] py-2.5`}
               />
             </div>
             <button
               type="submit"
               disabled={busy}
-              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+              className="min-h-11 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
             >
               Simpan ke Audit Log
             </button>
@@ -576,13 +576,14 @@ export default function GovernanceTab({ userProfile, pushToast, onStatsChanged }
                 <h3 className="font-bold text-slate-900 dark:text-white text-base">Editor Konten Edukasi (Override Dinamis)</h3>
                 <p className="text-xs text-slate-500">Perubahan yang diterbitkan langsung tampil di modul Edukasi dengan fallback otomatis ke data bawaan.</p>
               </div>
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {(['sesuai', 'meragukan', 'penyimpangan'] as const).map((k) => (
                   <button
                     key={k}
                     type="button"
+                    aria-pressed={eduKey === k}
                     onClick={() => setEduKey(k)}
-                    className={`px-3 py-1 rounded-xl text-xs font-bold capitalize cursor-pointer ${
+                    className={`min-h-11 px-3.5 py-2 rounded-xl text-xs font-bold capitalize cursor-pointer ${
                       eduKey === k ? 'bg-[#0F766E] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                     }`}
                   >
@@ -598,78 +599,83 @@ export default function GovernanceTab({ userProfile, pushToast, onStatsChanged }
               </div>
             ) : (
               <div className="space-y-3 text-xs">
-                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
                   <span>Status: <strong className="uppercase">{eduDraft.status}</strong> · Versi {eduDraft.version}</span>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={handleResetEdu}
-                    className="inline-flex items-center gap-1 text-rose-600 hover:underline font-bold cursor-pointer"
+                    className="min-h-11 px-3 rounded-xl inline-flex items-center gap-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-bold cursor-pointer"
                   >
-                    <RotateCcw className="w-3 h-3" /> Reset ke Bawaan
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" /> Reset ke Bawaan
                   </button>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="font-bold text-slate-700 dark:text-slate-200">Judul (ID)</label>
+                    <label htmlFor="edu-title-id" className="font-bold text-slate-700 dark:text-slate-200">Judul (ID)</label>
                     <input
+                      id="edu-title-id"
                       value={eduDraft.title}
                       onChange={(e) => setEduDraft({ ...eduDraft, title: e.target.value })}
-                      className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 dark:text-white"
+                      className={`mt-1 ${MOBILE_INPUT_CLASS}`}
                     />
                   </div>
                   <div>
-                    <label className="font-bold text-slate-700 dark:text-slate-200">Title (EN)</label>
+                    <label htmlFor="edu-title-en" className="font-bold text-slate-700 dark:text-slate-200">Title (EN)</label>
                     <input
+                      id="edu-title-en"
                       value={eduDraft.titleEn}
                       onChange={(e) => setEduDraft({ ...eduDraft, titleEn: e.target.value })}
-                      className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 dark:text-white"
+                      className={`mt-1 ${MOBILE_INPUT_CLASS}`}
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-200">Ringkasan (ID)</label>
+                  <label htmlFor="edu-summary-id" className="font-bold text-slate-700 dark:text-slate-200">Ringkasan (ID)</label>
                   <textarea
+                    id="edu-summary-id"
                     rows={2}
                     value={eduDraft.summary}
                     onChange={(e) => setEduDraft({ ...eduDraft, summary: e.target.value })}
-                    className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 dark:text-white"
+                    className={`mt-1 ${MOBILE_INPUT_CLASS} min-h-[76px] py-2.5`}
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-200">Summary (EN)</label>
+                  <label htmlFor="edu-summary-en" className="font-bold text-slate-700 dark:text-slate-200">Summary (EN)</label>
                   <textarea
+                    id="edu-summary-en"
                     rows={2}
                     value={eduDraft.summaryEn}
                     onChange={(e) => setEduDraft({ ...eduDraft, summaryEn: e.target.value })}
-                    className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 dark:text-white"
+                    className={`mt-1 ${MOBILE_INPUT_CLASS} min-h-[76px] py-2.5`}
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-200">Penjelasan Klinis Kemenkes (ID)</label>
+                  <label htmlFor="edu-clinical-id" className="font-bold text-slate-700 dark:text-slate-200">Penjelasan Klinis Kemenkes (ID)</label>
                   <textarea
+                    id="edu-clinical-id"
                     rows={3}
                     value={eduDraft.clinicalMeaning}
                     onChange={(e) => setEduDraft({ ...eduDraft, clinicalMeaning: e.target.value })}
-                    className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 dark:text-white"
+                    className={`mt-1 ${MOBILE_INPUT_CLASS} min-h-[92px] py-2.5`}
                   />
                 </div>
-                <div className="flex gap-2 pt-2">
+                <div className="flex flex-wrap gap-2.5 pt-2">
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => handleSaveEdu(false)}
-                    className="px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-11 px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Save className="w-3.5 h-3.5" /> Simpan Draft
+                    <Save className="w-4 h-4" aria-hidden="true" /> Simpan Draft
                   </button>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => handleSaveEdu(true)}
-                    className="px-4 py-2.5 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-11 px-4 py-2.5 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Send className="w-3.5 h-3.5" /> Terbitkan Perubahan
+                    <Send className="w-4 h-4" aria-hidden="true" /> Terbitkan Perubahan
                   </button>
                 </div>
               </div>
@@ -677,18 +683,19 @@ export default function GovernanceTab({ userProfile, pushToast, onStatsChanged }
           </div>
 
           {/* Read-only KPSP Bank Inspector (§9 invariant) */}
-          <div className="xl:col-span-5 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[28px] p-6 shadow-sm space-y-4">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="xl:col-span-5 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[28px] p-5 sm:p-6 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="font-bold text-slate-900 dark:text-white text-base flex items-center gap-1.5">
-                  <Lock className="w-4 h-4 text-slate-400" /> Bank Soal KPSP (Hanya Baca)
+                  <Lock className="w-4 h-4 text-slate-400" aria-hidden="true" /> Bank Soal KPSP (Hanya Baca)
                 </h3>
                 <p className="text-[11px] text-slate-500">Instrumen resmi Kemenkes RI tidak dapat diubah bebas dari UI (§9).</p>
               </div>
               <select
+                aria-label="Pilih kategori usia KPSP"
                 value={kpspAge}
                 onChange={(e) => setKpspAge(e.target.value as AgeCategory)}
-                className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs dark:text-white"
+                className="min-h-11 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-xs dark:text-white"
               >
                 {Object.keys(QUESTIONS_DATA).map((age) => (
                   <option key={age} value={age}>{age.replace('_bulan', ' Bulan')}</option>
