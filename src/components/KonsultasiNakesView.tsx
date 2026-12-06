@@ -59,6 +59,7 @@ import { cn } from '../lib/utils';
 import dayjs from 'dayjs';
 import { getNakesPlaceholder, getParentPlaceholder } from '../utils/avatarPlaceholders';
 import { useLanguage } from '../contexts/LanguageContext';
+import ModalSheet from './ui/ModalSheet';
 
 interface ContactItem {
   id: string;
@@ -635,7 +636,9 @@ export default function KonsultasiNakesView({
     return language === 'en' ? INITIAL_CONSULTATION_MESSAGES_EN : INITIAL_CONSULTATION_MESSAGES;
   });
   const [inputText, setInputText] = useState('');
-  const [mobileView, setMobileView] = useState<'list' | 'chat'>('chat');
+  const [mobileView, setMobileView] = useState<'list' | 'chat'>(() =>
+    currentUser.role === 'nakes' && !initialTargetUser ? 'list' : 'chat',
+  );
 
   // Interactive states
   const [activeCall, setActiveCall] = useState<'audio' | 'video' | null>(null);
@@ -1261,42 +1264,45 @@ export default function KonsultasiNakesView({
             <>
               {/* Search Box (Patient / Parent Search) */}
               <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                 <input 
                   type="text"
+                  aria-label={txt.nakesSearchPlaceholder}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={txt.nakesSearchPlaceholder}
-                  className="w-full bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl pl-9 pr-8 py-2.5 text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                  className="w-full min-h-12 bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl pl-10 pr-11 py-2.5 text-base font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
                 />
                 {searchQuery && (
                   <button 
                     type="button" 
+                    aria-label={language === 'en' ? 'Clear search' : 'Hapus pencarian'}
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    className="absolute right-0.5 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-4 h-4" aria-hidden="true" />
                   </button>
                 )}
               </div>
 
               {/* Patient-Centric Filter Pills for Nakes */}
-              <div className="flex items-center gap-1.5 mt-3 overflow-x-auto no-scrollbar pt-1">
+              <div className="flex items-center gap-1.5 mt-3 overflow-x-auto no-scrollbar pt-1" role="group" aria-label={language === 'en' ? 'Filter patient contacts' : 'Filter daftar pasien'}>
                 {[
                   { id: 'all', label: `${txt.categories.all} (${contacts.length})` },
-                  { id: 'online', label: `🟢 Online (${onlineCount})` },
+                  { id: 'online', label: `Online (${onlineCount})` },
                   { id: 'assigned', label: `${txt.nakesFilterAssigned} (${assignedCount})` },
                   { id: 'unread', label: `${txt.nakesFilterUnread}${unreadContactsCount > 0 ? ` (${unreadContactsCount})` : ''}` }
                 ].map(tab => (
                   <button
                     type="button"
                     key={tab.id}
+                    aria-pressed={filterCategory === tab.id}
                     onClick={() => setFilterCategory(tab.id as any)}
                     className={cn(
-                      "text-[11px] font-semibold px-2.5 py-1 rounded-lg transition-colors whitespace-nowrap",
+                      "min-h-11 text-xs font-semibold px-3 py-2 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer",
                       filterCategory === tab.id
                         ? "bg-indigo-600 text-white shadow-xs"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700"
                     )}
                   >
                     {tab.label}
@@ -1486,8 +1492,11 @@ export default function KonsultasiNakesView({
                         {contact.lastMessage || txt.startNewChat}
                       </p>
                       {Boolean(contact.unreadCount && contact.unreadCount > 0) && (
-                        <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0 shadow-xs">
+                        <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0 shadow-xs tabular-nums">
                           {contact.unreadCount}
+                          <span className="sr-only">
+                            {language === 'en' ? ' unread messages' : ' pesan belum dibaca'}
+                          </span>
                         </span>
                       )}
                     </div>
@@ -1684,94 +1693,87 @@ export default function KonsultasiNakesView({
           )
         ) : (
           <>
-            {/* Chat Window Header */}
-            <header className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md z-10">
-              <div className="flex items-center gap-3 min-w-0">
+            {/* Chat Window Header (decongested for 320px, 44x44px targets) */}
+            <header className="px-3 sm:px-6 py-2.5 sm:py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md z-10">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 {/* Mobile Back Button */}
                 <button
                   type="button"
                   onClick={() => setMobileView('list')}
-                  className="md:hidden p-2 text-slate-600 hover:text-slate-900 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 rounded-xl shrink-0"
+                  aria-label={txt.backToList}
                   title={txt.backToList}
+                  className="md:hidden w-11 h-11 flex items-center justify-center text-slate-700 hover:text-slate-900 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-xl shrink-0 cursor-pointer"
                 >
-                  <ChevronLeft className="w-5 h-5" />
+                  <ChevronLeft className="w-5 h-5" aria-hidden="true" />
                 </button>
 
-                {/* Contact Avatar with Live Indicator */}
-                <div 
-                  className="relative cursor-pointer shrink-0"
+                {/* Clickable Contact Profile Trigger */}
+                <button
+                  type="button"
                   onClick={() => setShowInfoModal(true)}
                   title={currentUser.role === 'nakes' ? txt.nakesClickProfile : txt.clickProfile}
+                  className="flex items-center gap-2.5 min-w-0 text-left rounded-xl py-1 pr-1 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
                 >
-                  <img 
-                    src={selectedContact.avatar} 
-                    alt={selectedContact.name} 
-                    className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-xs"
-                  />
-                  {selectedContact.online ? (
-                    <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-white dark:border-slate-900 rounded-full">
-                      <span className="absolute inset-0 rounded-full bg-emerald-400 animate-ping opacity-75" />
-                    </span>
-                  ) : (
-                    <span className="absolute bottom-0 right-0 w-3 h-3 bg-slate-400 dark:bg-slate-500 border-2 border-white dark:border-slate-900 rounded-full" />
-                  )}
-                </div>
-
-                {/* Name & Role */}
-                <div className="min-w-0">
-                  <h2 
-                    onClick={() => setShowInfoModal(true)}
-                    className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-50 cursor-pointer hover:text-[#1b4332] dark:hover:text-emerald-400 transition-colors flex items-center gap-1.5 truncate"
-                  >
-                    <span className="truncate">{selectedContact.name}</span>
-                    {selectedContact.isAssignedNakes ? (
-                      <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-bold bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] border border-emerald-200/80 dark:border-emerald-800 shrink-0">
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>{currentUser.role === 'nakes' ? txt.badgeYourPatient : txt.badgeYourNakes}</span>
-                      </span>
-                    ) : (
-                      currentUser.role === 'orang_tua' && (
-                        <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-bold bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] border border-amber-200 dark:border-amber-800 shrink-0">
-                          <Lock className="w-3 h-3 text-amber-600" />
-                          <span>{txt.badgeNotReferred}</span>
-                        </span>
-                      )
-                    )}
-                  </h2>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate flex items-center gap-1.5">
-                    <span>{getTranslatedRole(selectedContact.role, language)}</span>
-                    <span>•</span>
+                  <div className="relative shrink-0">
+                    <img 
+                      src={selectedContact.avatar} 
+                      alt="" 
+                      className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-xs"
+                    />
                     {selectedContact.online ? (
-                      <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-bold bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] border border-emerald-200/80 dark:border-emerald-800">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        {txt.online}
-                      </span>
+                      <span aria-hidden="true" className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-white dark:border-slate-900 rounded-full" />
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 font-medium bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] border border-slate-200 dark:border-slate-700">
-                        <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                        {txt.offline}
-                      </span>
+                      <span aria-hidden="true" className="absolute bottom-0 right-0 w-3 h-3 bg-slate-400 dark:bg-slate-500 border-2 border-white dark:border-slate-900 rounded-full" />
                     )}
-                  </p>
-                </div>
+                  </div>
+
+                  <div className="min-w-0">
+                    <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-50 flex items-center gap-1.5 truncate">
+                      <span className="truncate">{selectedContact.name}</span>
+                      {selectedContact.isAssignedNakes ? (
+                        <span className="hidden sm:inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-bold bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full text-[11px] border border-emerald-200/80 dark:border-emerald-800 shrink-0">
+                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                          <span>{currentUser.role === 'nakes' ? txt.badgeYourPatient : txt.badgeYourNakes}</span>
+                        </span>
+                      ) : (
+                        currentUser.role === 'orang_tua' && (
+                          <span className="hidden sm:inline-flex items-center gap-1 text-amber-800 dark:text-amber-300 font-bold bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded-full text-[11px] border border-amber-200 dark:border-amber-800 shrink-0">
+                            <Lock className="w-3 h-3 text-amber-600" aria-hidden="true" />
+                            <span>{txt.badgeNotReferred}</span>
+                          </span>
+                        )
+                      )}
+                    </h2>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 font-medium truncate flex items-center gap-1.5">
+                      <span className="truncate">{getTranslatedRole(selectedContact.role, language)}</span>
+                      <span aria-hidden="true">•</span>
+                      <span className={cn(
+                        "font-semibold shrink-0",
+                        selectedContact.online ? "text-emerald-700 dark:text-emerald-300" : "text-slate-500 dark:text-slate-400"
+                      )}>
+                        {selectedContact.online ? txt.online : txt.offline}
+                      </span>
+                    </p>
+                  </div>
+                </button>
               </div>
 
-          {/* Action Icons & Language Toggle (Brand Style: Forest Green & Emerald) */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Language Toggle in Chat Header */}
+          {/* Action Icons & Language Toggle (desktop sm+ shows inline lang toggle; mobile uses App header toggle) */}
+          <div className="flex items-center gap-1 shrink-0">
             <div 
-              className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xs mr-1"
+              className="hidden sm:flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xs mr-1"
               role="group"
               aria-label={txt.languageToggleTitle}
             >
               <button
                 type="button"
+                aria-pressed={language === 'id'}
                 onClick={() => setLanguage('id')}
                 className={cn(
-                  "px-2 py-1 rounded-lg text-[11px] font-bold transition-all",
+                  "min-h-9 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer",
                   language === 'id'
                     ? "bg-[#1b4332] text-white shadow-xs"
-                    : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
                 )}
                 title="Bahasa Indonesia"
               >
@@ -1779,12 +1781,13 @@ export default function KonsultasiNakesView({
               </button>
               <button
                 type="button"
+                aria-pressed={language === 'en'}
                 onClick={() => setLanguage('en')}
                 className={cn(
-                  "px-2 py-1 rounded-lg text-[11px] font-bold transition-all",
+                  "min-h-9 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer",
                   language === 'en'
                     ? "bg-[#1b4332] text-white shadow-xs"
-                    : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
                 )}
                 title="English"
               >
@@ -1800,15 +1803,16 @@ export default function KonsultasiNakesView({
                 setActiveCall('audio');
                 setIsMuted(false);
               }}
+              aria-label={!isChatAllowed ? txt.callRestricted : txt.callVoice}
               title={!isChatAllowed ? txt.callRestricted : txt.callVoice}
               className={cn(
-                "p-2 sm:p-2.5 rounded-xl transition-all",
+                "w-11 h-11 flex items-center justify-center rounded-xl transition-all",
                 isChatAllowed 
-                  ? "text-slate-600 dark:text-slate-300 hover:text-[#1b4332] hover:bg-[#1b4332]/10 dark:hover:text-emerald-400 dark:hover:bg-emerald-900/30"
+                  ? "text-slate-700 dark:text-slate-200 hover:text-[#1b4332] hover:bg-[#1b4332]/10 dark:hover:text-emerald-400 dark:hover:bg-emerald-900/30 cursor-pointer"
                   : "text-slate-300 dark:text-slate-600 cursor-not-allowed opacity-40"
               )}
             >
-              <Phone className="w-4 h-4 sm:w-5 sm:h-5" />
+              <Phone className="w-5 h-5" aria-hidden="true" />
             </button>
 
             <button
@@ -1820,41 +1824,67 @@ export default function KonsultasiNakesView({
                 setIsMuted(false);
                 setIsVideoOff(false);
               }}
+              aria-label={!isChatAllowed ? txt.callRestricted : txt.callVideo}
               title={!isChatAllowed ? txt.callRestricted : txt.callVideo}
               className={cn(
-                "p-2 sm:p-2.5 rounded-xl transition-all",
+                "w-11 h-11 flex items-center justify-center rounded-xl transition-all",
                 isChatAllowed 
-                  ? "text-slate-600 dark:text-slate-300 hover:text-[#1b4332] hover:bg-[#1b4332]/10 dark:hover:text-emerald-400 dark:hover:bg-emerald-900/30"
+                  ? "text-slate-700 dark:text-slate-200 hover:text-[#1b4332] hover:bg-[#1b4332]/10 dark:hover:text-emerald-400 dark:hover:bg-emerald-900/30 cursor-pointer"
                   : "text-slate-300 dark:text-slate-600 cursor-not-allowed opacity-40"
               )}
             >
-              <Video className="w-4 h-4 sm:w-5 sm:h-5" />
+              <Video className="w-5 h-5" aria-hidden="true" />
             </button>
 
             <button
               type="button"
               onClick={() => setShowInfoModal(true)}
+              aria-label={txt.practiceProfile}
               title={txt.practiceProfile}
-              className="p-2 sm:p-2.5 text-slate-600 dark:text-slate-300 hover:text-[#1b4332] hover:bg-[#1b4332]/10 dark:hover:text-emerald-400 dark:hover:bg-emerald-900/30 rounded-xl transition-all"
+              className="w-11 h-11 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:text-[#1b4332] hover:bg-[#1b4332]/10 dark:hover:text-emerald-400 dark:hover:bg-emerald-900/30 rounded-xl transition-all cursor-pointer"
             >
-              <MoreVertical className="w-4 h-4 sm:w-5 sm:h-5" />
+              <MoreVertical className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
         </header>
 
         {/* Chat Feed Area */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-slate-50/60 dark:bg-slate-950/40">
+        <div
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions"
+          aria-label={language === 'en' ? 'Consultation message history' : 'Riwayat pesan konsultasi'}
+          className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-4 bg-slate-50/60 dark:bg-slate-950/40"
+        >
           
-          {/* Emergency Alert Banner - Role-aware */}
+          {/* Emergency Alert Banner - Role-aware with clickable tel:119 */}
           {currentUser.role === 'nakes' ? (
-            <div className="max-w-lg mx-auto p-3 bg-indigo-50/90 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900/60 rounded-2xl flex items-center justify-center gap-2 text-xs text-indigo-800 dark:text-indigo-200 font-semibold text-center shadow-xs">
-              <Stethoscope className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <div className="max-w-lg mx-auto px-3.5 py-2.5 bg-indigo-50/90 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900/60 rounded-2xl flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm text-indigo-900 dark:text-indigo-200 font-semibold text-center shadow-xs">
+              <Stethoscope className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" aria-hidden="true" />
               <span>{txt.nakesEmergencyNotice}</span>
+              <a
+                href="tel:119"
+                className="min-h-11 -my-2 px-2 inline-flex items-center gap-1 underline font-extrabold text-indigo-800 dark:text-indigo-200"
+              >
+                <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>119</span>
+              </a>
             </div>
           ) : (
-            <div className="max-w-lg mx-auto p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 rounded-2xl flex items-center justify-center gap-2 text-xs text-[#B91C1C] dark:text-rose-300 font-semibold text-center shadow-xs">
-              <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
-              <span>Chat ini bukan untuk kondisi darurat. Hubungi 119 atau datang ke IGD.</span>
+            <div className="max-w-lg mx-auto px-3.5 py-2.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 rounded-2xl flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs sm:text-sm text-[#B91C1C] dark:text-rose-200 font-semibold text-center shadow-xs">
+              <span aria-hidden="true" className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+              <span>
+                {language === 'en'
+                  ? 'This chat is not for emergencies. Visit the nearest ER or call'
+                  : 'Chat ini bukan untuk kondisi darurat. Datang ke IGD atau hubungi'}
+              </span>
+              <a
+                href="tel:119"
+                className="min-h-11 -my-2 px-2 inline-flex items-center gap-1 underline font-extrabold text-[#991B1B] dark:text-rose-200"
+              >
+                <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>119</span>
+              </a>
             </div>
           )}
 
@@ -1969,9 +1999,10 @@ export default function KonsultasiNakesView({
                       msg.text
                     )}
                   </div>
-                  <span className="text-[10px] text-slate-400 mt-1 pr-1 flex items-center gap-1 font-medium">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 mt-1 pr-1 flex items-center gap-1 font-medium">
                     {msg.timestamp}
-                    <CheckCheck className="w-3.5 h-3.5 text-[#0F766E] dark:text-teal-400 inline" />
+                    <CheckCheck aria-hidden="true" className="w-3.5 h-3.5 text-[#0F766E] dark:text-teal-400 inline" />
+                    <span className="sr-only">{language === 'en' ? 'Read' : 'Dibaca'}</span>
                   </span>
                 </div>
               );
@@ -1995,8 +2026,8 @@ export default function KonsultasiNakesView({
 
         {/* Quick Consultation Chips (Role-aware) */}
         {isChatAllowed && (
-          <div className="px-4 sm:px-6 py-2 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider shrink-0">
+          <div className="px-3 sm:px-6 py-2 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider shrink-0">
               {currentUser.role === 'nakes' ? txt.nakesQuickRepliesLabel : txt.quickQuestionsLabel}
             </span>
             {(currentUser.role === 'nakes' ? txt.nakesQuickReplies : txt.quickQuestions).map((topic) => (
@@ -2005,7 +2036,7 @@ export default function KonsultasiNakesView({
                 key={topic}
                 onClick={() => handleSendMessage(topic)}
                 className={cn(
-                  "text-xs font-medium px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-full transition-colors whitespace-nowrap shrink-0 border border-slate-200/60 dark:border-slate-700",
+                  "min-h-11 text-xs sm:text-sm font-medium px-3.5 py-2 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-full transition-colors whitespace-nowrap shrink-0 border border-slate-200/80 dark:border-slate-700 cursor-pointer",
                   currentUser.role === 'nakes'
                     ? "hover:bg-indigo-50 hover:text-indigo-700 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-300"
                     : "hover:bg-[#1b4332]/10 hover:text-[#1b4332] dark:hover:bg-emerald-950/50 dark:hover:text-emerald-300"
@@ -2019,13 +2050,13 @@ export default function KonsultasiNakesView({
 
         {/* Bottom Message Input Capsule Bar vs Locked State */}
         {isChatAllowed ? (
-          <div className="p-3 sm:p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 shrink-0">
+          <div className="p-2.5 sm:p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 shrink-0">
             <form 
               onSubmit={(e) => {
                 e.preventDefault();
                 handleSendMessage();
               }}
-              className="bg-slate-100/90 dark:bg-slate-800/90 rounded-2xl p-1.5 sm:p-2 pl-3 sm:pl-4 flex items-center gap-2 border border-slate-200 dark:border-slate-700 shadow-xs"
+              className="bg-slate-100/90 dark:bg-slate-800/90 rounded-2xl p-1 sm:p-1.5 flex items-center gap-1 sm:gap-1.5 border border-slate-300 dark:border-slate-700 shadow-xs"
             >
               {/* Attachment Button */}
               <input 
@@ -2038,70 +2069,81 @@ export default function KonsultasiNakesView({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
+                aria-label={txt.attachTooltip}
                 title={txt.attachTooltip}
-                className="p-1.5 text-slate-500 hover:text-[#1b4332] dark:hover:text-emerald-400 transition-colors"
+                className="w-11 h-11 flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#1b4332] dark:hover:text-emerald-400 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors shrink-0 cursor-pointer"
               >
-                <Paperclip className="w-5 h-5" />
+                <Paperclip className="w-5 h-5" aria-hidden="true" />
               </button>
 
-              {/* Input Box */}
+              {/* Input Box (16px to prevent iOS Safari zoom) */}
               <input 
                 type="text"
+                aria-label={currentUser.role === 'nakes' ? txt.nakesChatPlaceholder : txt.chatPlaceholder}
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 placeholder={currentUser.role === 'nakes' ? txt.nakesChatPlaceholder : txt.chatPlaceholder}
-                className="flex-1 bg-transparent border-none outline-none text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                className="flex-1 min-w-0 min-h-11 bg-transparent border-none outline-none text-base font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 px-1"
               />
 
               {/* Camera Button */}
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
+                aria-label={txt.cameraTooltip}
                 title={txt.cameraTooltip}
-                className="p-1.5 text-slate-500 hover:text-[#1b4332] dark:hover:text-emerald-400 transition-colors hidden sm:block"
+                className="w-11 h-11 hidden sm:flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#1b4332] dark:hover:text-emerald-400 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors shrink-0 cursor-pointer"
               >
-                <Camera className="w-5 h-5" />
+                <Camera className="w-5 h-5" aria-hidden="true" />
               </button>
 
-              {/* Emoji Button */}
-              <button
-                type="button"
-                onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-                title="Emoji"
-                className="p-1.5 text-slate-500 hover:text-[#1b4332] dark:hover:text-emerald-400 transition-colors relative"
-              >
-                <Smile className="w-5 h-5" />
+              {/* Emoji Picker Container (non-nested valid HTML) */}
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+                  aria-label="Emoji"
+                  aria-expanded={showEmojiPicker}
+                  title="Emoji"
+                  className="w-11 h-11 flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#1b4332] dark:hover:text-emerald-400 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors cursor-pointer"
+                >
+                  <Smile className="w-5 h-5" aria-hidden="true" />
+                </button>
 
                 {showEmojiPicker && (
                   <div 
+                    role="dialog"
+                    aria-label={language === 'en' ? 'Choose emoji' : 'Pilih emoji'}
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute bottom-12 right-0 bg-white dark:bg-slate-800 p-2.5 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 flex items-center gap-2 z-30"
+                    className="absolute bottom-14 right-0 bg-white dark:bg-slate-800 p-2 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 grid grid-cols-4 gap-1 z-30 w-48"
                   >
                     {['👍', '❤️', '👶', '🥛', '🍎', '🩺', '🙏', '😊'].map(emoji => (
                       <button
                         type="button"
                         key={emoji}
+                        aria-label={emoji}
                         onClick={() => {
                           setInputText(prev => prev + emoji);
                           setShowEmojiPicker(false);
                         }}
-                        className="text-base hover:scale-125 transition-transform p-1"
+                        className="w-11 h-11 rounded-xl text-lg hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center transition-colors cursor-pointer"
                       >
                         {emoji}
                       </button>
                     ))}
                   </div>
                 )}
-              </button>
+              </div>
 
               {/* Send / Microphone Button in Brand Green */}
               {inputText.trim() ? (
                 <button
                   type="submit"
+                  aria-label={txt.sendMessageTooltip}
                   title={txt.sendMessageTooltip}
-                  className="w-9 h-9 sm:w-10 sm:h-10 bg-[#0F766E] hover:bg-[#115E59] text-white rounded-xl flex items-center justify-center transition-all shadow-sm shrink-0 hover:scale-105"
+                  className="w-11 h-11 bg-[#0F766E] hover:bg-[#115E59] text-white rounded-xl flex items-center justify-center transition-all shadow-sm shrink-0 cursor-pointer"
                 >
-                  <Send className="w-4 h-4 ml-0.5" />
+                  <Send className="w-5 h-5 ml-0.5" aria-hidden="true" />
                 </button>
               ) : (
                 <button
@@ -2113,38 +2155,39 @@ export default function KonsultasiNakesView({
                       setIsRecordingVoice(true);
                     }
                   }}
+                  aria-label={isRecordingVoice ? txt.sendVoiceTooltip : txt.recordVoiceTooltip}
                   title={isRecordingVoice ? txt.sendVoiceTooltip : txt.recordVoiceTooltip}
                   className={cn(
-                    "w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center transition-all shadow-sm shrink-0 hover:scale-105",
+                    "w-11 h-11 rounded-xl flex items-center justify-center transition-all shadow-sm shrink-0 cursor-pointer",
                     isRecordingVoice 
                       ? "bg-rose-600 text-white animate-pulse" 
                       : "bg-[#1b4332] hover:bg-[#143527] text-white"
                   )}
                 >
-                  <Mic className="w-4 h-4" />
+                  <Mic className="w-5 h-5" aria-hidden="true" />
                 </button>
               )}
             </form>
 
             {/* Voice recording alert */}
             {isRecordingVoice && (
-              <div className="mt-2 px-3 py-1.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl flex items-center justify-between text-xs text-rose-700 dark:text-rose-400">
-                <span className="flex items-center gap-2 font-semibold">
-                  <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+              <div role="status" aria-live="polite" className="mt-2 px-3 py-2 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-rose-800 dark:text-rose-300">
+                <span className="flex items-center gap-2 font-semibold tabular-nums">
+                  <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
                   {txt.recordingVoice} (0:{voiceSeconds < 10 ? '0' : ''}{voiceSeconds})
                 </span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setIsRecordingVoice(false)}
-                    className="text-slate-500 hover:text-slate-800 text-[11px] underline"
+                    className="min-h-11 px-3 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 font-semibold text-xs cursor-pointer"
                   >
                     {txt.cancel}
                   </button>
                   <button
                     type="button"
                     onClick={handleVoiceSend}
-                    className="bg-rose-600 text-white font-bold px-2.5 py-1 rounded-lg text-[11px]"
+                    className="min-h-11 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs cursor-pointer"
                   >
                     {txt.send}
                   </button>
@@ -2199,26 +2242,32 @@ export default function KonsultasiNakesView({
         )}
       </section>
 
-      {/* --- MODAL 1: Audio Call Simulation --- */}
-      {activeCall === 'audio' && selectedContact && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-7 max-w-sm w-full shadow-2xl border border-slate-200 dark:border-slate-800 text-center flex flex-col items-center">
+      {/* --- MODAL 1: Audio Call Simulation (ModalSheet) --- */}
+      <ModalSheet
+        open={activeCall === 'audio' && Boolean(selectedContact)}
+        onClose={() => setActiveCall(null)}
+        mobileVariant="sheet"
+        maxWidthClass="sm:max-w-sm"
+        title={txt.activeVoiceCall}
+      >
+        {selectedContact && (
+          <div className="text-center flex flex-col items-center py-2">
             <div className="relative mb-5">
               <img 
                 src={selectedContact.avatar} 
                 alt={selectedContact.name} 
                 className="w-24 h-24 rounded-full object-cover border-4 border-[#1b4332] shadow-md"
               />
-              <span className="absolute bottom-1 right-1 w-4 h-4 bg-emerald-500 border-2 border-white rounded-full animate-pulse" />
+              <span aria-hidden="true" className="absolute bottom-1 right-1 w-4 h-4 bg-emerald-500 border-2 border-white rounded-full animate-pulse" />
             </div>
 
             <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">
               {selectedContact.name}
             </h3>
-            <p className="text-xs text-[#1b4332] dark:text-emerald-400 font-semibold mb-1">
+            <p className="text-xs sm:text-sm text-[#1b4332] dark:text-emerald-400 font-semibold mb-1">
               {getTranslatedRole(selectedContact.role, language)}
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-mono mb-6">
+            <p role="status" className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-mono mb-6 tabular-nums">
               {callDuration > 0 
                 ? `${txt.connectedVoice} ${Math.floor(callDuration / 60)}:${(callDuration % 60).toString().padStart(2, '0')}` 
                 : txt.connectingVoice}
@@ -2227,136 +2276,154 @@ export default function KonsultasiNakesView({
             <div className="flex items-center gap-4">
               <button
                 type="button"
+                aria-pressed={isMuted}
+                aria-label={isMuted ? txt.micMuted : txt.micActive}
                 onClick={() => setIsMuted(!isMuted)}
                 className={cn(
-                  "p-3.5 rounded-full transition-all",
-                  isMuted ? "bg-amber-100 text-amber-700" : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+                  "w-12 h-12 rounded-full flex items-center justify-center transition-all cursor-pointer",
+                  isMuted ? "bg-amber-100 text-amber-800" : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
                 )}
                 title={isMuted ? txt.micMuted : txt.micActive}
               >
-                {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                {isMuted ? <MicOff className="w-5 h-5" aria-hidden="true" /> : <Mic className="w-5 h-5" aria-hidden="true" />}
               </button>
 
               <button
                 type="button"
+                aria-label={txt.endCall}
                 onClick={() => setActiveCall(null)}
-                className="p-3.5 bg-rose-600 hover:bg-rose-700 text-white rounded-full shadow-lg shadow-rose-600/30 transition-all hover:scale-105"
+                className="w-12 h-12 bg-rose-600 hover:bg-rose-700 text-white rounded-full flex items-center justify-center shadow-lg shadow-rose-600/30 transition-all cursor-pointer"
                 title={txt.endCall}
               >
-                <PhoneOff className="w-5 h-5" />
+                <PhoneOff className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </ModalSheet>
 
-      {/* --- MODAL 2: Telemedicine Video Call Simulation --- */}
-      {activeCall === 'video' && selectedContact && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 sm:p-6">
-          <div className="bg-slate-900 rounded-3xl overflow-hidden max-w-3xl w-full h-[520px] shadow-2xl border border-slate-800 relative flex flex-col justify-between">
-            <div className="absolute inset-0 z-0 flex flex-col items-center justify-center bg-gradient-to-b from-slate-900 via-[#1b4332]/50 to-slate-950">
+      {/* --- MODAL 2: Telemedicine Video Call Simulation (ModalSheet) --- */}
+      <ModalSheet
+        open={activeCall === 'video' && Boolean(selectedContact)}
+        onClose={() => setActiveCall(null)}
+        mobileVariant="fullscreen"
+        maxWidthClass="sm:max-w-3xl"
+        title={txt.encryptedVideo}
+        description={
+          selectedContact
+            ? `${selectedContact.name} • ${Math.floor(callDuration / 60)}:${(callDuration % 60).toString().padStart(2, '0')}`
+            : undefined
+        }
+      >
+        {selectedContact && (
+          <div className="bg-slate-900 rounded-2xl overflow-hidden w-full min-h-[380px] sm:h-[460px] shadow-xl border border-slate-800 relative flex flex-col justify-between">
+            <div className="absolute inset-0 z-0 flex flex-col items-center justify-center bg-gradient-to-b from-slate-900 via-[#1b4332]/50 to-slate-950 p-4 text-center">
               <div className="relative mb-3 flex items-center justify-center">
                 <img 
                   src={selectedContact.avatar} 
                   alt={selectedContact.name} 
                   className="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover border-4 border-emerald-500/40 shadow-2xl shadow-emerald-950/60"
                 />
-                <span className="absolute bottom-1 right-1 w-4 h-4 bg-emerald-500 border-2 border-slate-900 rounded-full animate-pulse" />
+                <span aria-hidden="true" className="absolute bottom-1 right-1 w-4 h-4 bg-emerald-500 border-2 border-slate-900 rounded-full animate-pulse" />
               </div>
-              <p className="text-sm font-semibold text-white/90">{selectedContact.name}</p>
-              <p className="text-xs text-emerald-400/80 font-medium">
+              <p className="text-sm font-semibold text-white/95">{selectedContact.name}</p>
+              <p className="text-xs text-emerald-300 font-medium">
                 {currentUser.role === 'nakes' ? txt.parentCameraActive : txt.doctorCameraActive}
               </p>
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/40 pointer-events-none" />
             </div>
 
-            <div className="relative z-10 p-6 flex items-center justify-between text-white">
-              <div>
-                <h4 className="text-base sm:text-lg font-bold">{selectedContact.name}</h4>
-                <p className="text-xs text-emerald-400 font-mono">
-                  {txt.callVideo} • {Math.floor(callDuration / 60)}:{(callDuration % 60).toString().padStart(2, '0')}
-                </p>
-              </div>
+            <div className="relative z-10 p-4 flex items-center justify-end text-white">
               <span className="text-xs bg-[#1b4332]/90 px-3 py-1 rounded-full font-semibold border border-emerald-400/30">
                 {txt.medicalEncryptedBadge}
               </span>
             </div>
 
-            <div className="absolute bottom-24 right-6 w-32 sm:w-36 h-44 sm:h-48 bg-slate-800 rounded-2xl overflow-hidden border-2 border-white/40 shadow-2xl z-10">
+            <div className="absolute bottom-20 right-4 w-24 sm:w-32 h-32 sm:h-40 bg-slate-800 rounded-2xl overflow-hidden border-2 border-white/40 shadow-2xl z-10">
               {isVideoOff ? (
-                <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 text-xs gap-2">
-                  <VideoOff className="w-5 h-5" />
-                  {txt.cameraOffBadge}
+                <div className="w-full h-full flex flex-col items-center justify-center text-slate-300 text-xs gap-1.5 text-center p-2">
+                  <VideoOff className="w-5 h-5" aria-hidden="true" />
+                  <span>{txt.cameraOffBadge}</span>
                 </div>
               ) : (
                 <img 
                   src={currentUser.role === 'nakes'
                     ? getNakesPlaceholder('dokter', currentUser.name || currentUser.email)
                     : getParentPlaceholder(currentUser.name || currentUser.email)} 
-                  alt="Self Camera" 
+                  alt={txt.selfCamera}
                   className="w-full h-full object-cover" 
                 />
               )}
-              <span className="absolute bottom-2 left-2 text-[10px] bg-black/60 text-white px-1.5 py-0.5 rounded">
+              <span className="absolute bottom-1.5 left-1.5 text-[10px] bg-black/70 text-white px-1.5 py-0.5 rounded">
                 {txt.youBadge}
               </span>
             </div>
 
-            <div className="relative z-10 p-6 flex items-center justify-center gap-4">
+            <div className="relative z-10 p-4 flex items-center justify-center gap-4">
               <button
                 type="button"
+                aria-pressed={isMuted}
+                aria-label={isMuted ? txt.micMuted : txt.micActive}
                 onClick={() => setIsMuted(!isMuted)}
                 className={cn(
-                  "p-3.5 rounded-full transition-all text-white",
+                  "w-12 h-12 rounded-full flex items-center justify-center transition-all text-white cursor-pointer",
                   isMuted ? "bg-amber-600" : "bg-white/20 hover:bg-white/30 backdrop-blur-md"
                 )}
                 title={isMuted ? txt.micMuted : txt.micActive}
               >
-                {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                {isMuted ? <MicOff className="w-5 h-5" aria-hidden="true" /> : <Mic className="w-5 h-5" aria-hidden="true" />}
               </button>
 
               <button
                 type="button"
+                aria-pressed={isVideoOff}
+                aria-label={isVideoOff ? txt.cameraOffBadge : txt.doctorCameraActive}
                 onClick={() => setIsVideoOff(!isVideoOff)}
                 className={cn(
-                  "p-3.5 rounded-full transition-all text-white",
+                  "w-12 h-12 rounded-full flex items-center justify-center transition-all text-white cursor-pointer",
                   isVideoOff ? "bg-amber-600" : "bg-white/20 hover:bg-white/30 backdrop-blur-md"
                 )}
                 title={isVideoOff ? txt.cameraOffBadge : txt.doctorCameraActive}
               >
-                {isVideoOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
+                {isVideoOff ? <VideoOff className="w-5 h-5" aria-hidden="true" /> : <Video className="w-5 h-5" aria-hidden="true" />}
               </button>
 
               <button
                 type="button"
+                aria-label={txt.endCall}
                 onClick={() => setActiveCall(null)}
-                className="p-3.5 bg-rose-600 hover:bg-rose-700 text-white rounded-full shadow-lg shadow-rose-600/40 transition-all hover:scale-105"
+                className="w-12 h-12 bg-rose-600 hover:bg-rose-700 text-white rounded-full flex items-center justify-center shadow-lg shadow-rose-600/40 transition-all cursor-pointer"
                 title={txt.endCall}
               >
-                <PhoneOff className="w-5 h-5" />
+                <PhoneOff className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </ModalSheet>
 
-      {/* --- MODAL 3: Contact / Profile Details Modal (Role-aware) --- */}
-      {showInfoModal && selectedContact && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-800">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-5">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                {currentUser.role === 'nakes' ? txt.nakesPatientProfileTitle : txt.profileDetailsTitle}
-              </h3>
-              <button 
-                type="button" 
-                onClick={() => setShowInfoModal(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
+      {/* --- MODAL 3: Contact / Profile Details Modal (ModalSheet) --- */}
+      <ModalSheet
+        open={showInfoModal && Boolean(selectedContact)}
+        onClose={() => setShowInfoModal(false)}
+        mobileVariant="sheet"
+        maxWidthClass="sm:max-w-md"
+        title={currentUser.role === 'nakes' ? txt.nakesPatientProfileTitle : txt.profileDetailsTitle}
+        footer={
+          <button
+            type="button"
+            onClick={() => setShowInfoModal(false)}
+            className={cn(
+              "w-full min-h-11 text-white font-semibold rounded-xl text-sm transition-colors cursor-pointer",
+              currentUser.role === 'nakes' ? "bg-indigo-600 hover:bg-indigo-700" : "bg-[#1b4332] hover:bg-[#143527]"
+            )}
+          >
+            {txt.closeInfo}
+          </button>
+        }
+      >
+        {selectedContact && (
+          <div>
             <div className="flex flex-col items-center text-center mb-5">
               <img 
                 src={selectedContact.avatar} 
@@ -2366,11 +2433,11 @@ export default function KonsultasiNakesView({
                   currentUser.role === 'nakes' ? "border-indigo-600" : "border-[#1b4332]"
                 )}
               />
-              <h4 className="text-base font-bold text-slate-900 dark:text-white">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
                 {selectedContact.name}
-              </h4>
+              </h3>
               <p className={cn(
-                "text-xs font-semibold",
+                "text-xs sm:text-sm font-semibold",
                 currentUser.role === 'nakes' ? "text-indigo-600 dark:text-indigo-400" : "text-[#1b4332] dark:text-emerald-400"
               )}>
                 {getTranslatedRole(selectedContact.role, language)}
@@ -2378,38 +2445,37 @@ export default function KonsultasiNakesView({
             </div>
 
             {currentUser.role === 'nakes' ? (
-              <div className="space-y-3 text-xs text-slate-600 dark:text-slate-300">
+              <div className="space-y-3 text-sm text-slate-600 dark:text-slate-300">
                 <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl flex items-start gap-2.5">
-                  <Baby className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                  <Baby className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 block">{txt.nakesChildDataLabel}</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">{txt.nakesChildDataLabel}</span>
                     <span>{selectedContact.childrenNames || txt.nakesNoChildData}</span>
                   </div>
                 </div>
 
                 <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl flex items-start gap-2.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 block">{txt.nakesMentoringStatusLabel}</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">{txt.nakesMentoringStatusLabel}</span>
                     <span>{selectedContact.isAssignedNakes ? txt.nakesMentoringAssigned : txt.nakesMentoringUnassigned}</span>
                   </div>
                 </div>
 
                 <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl flex items-start gap-2.5">
-                  <MapPin className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                  <MapPin className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 block">{txt.nakesDomicileLabel}</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">{txt.nakesDomicileLabel}</span>
                     <span>{selectedContact.facility || txt.nakesDomicileEmpty}</span>
                   </div>
                 </div>
 
-                {/* Live Presence Status in Patient Profile Modal */}
                 <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">
                       {txt.nakesPresenceLabel}
                     </span>
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 block truncate">
                       {selectedContact.statusText || (selectedContact.online 
                         ? (language === 'en' ? 'Online • Parent Active' : 'Online • Orang Tua Aktif') 
                         : (language === 'en' ? 'Offline • Parent Inactive' : 'Offline • Orang Tua Tidak Aktif'))}
@@ -2418,12 +2484,12 @@ export default function KonsultasiNakesView({
                   <div className="shrink-0">
                     {selectedContact.online ? (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                        <span aria-hidden="true" className="w-2 h-2 rounded-full bg-emerald-500" />
                         Online
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
-                        <span className="w-2 h-2 rounded-full bg-slate-400" />
+                        <span aria-hidden="true" className="w-2 h-2 rounded-full bg-slate-400" />
                         Offline
                       </span>
                     )}
@@ -2431,46 +2497,45 @@ export default function KonsultasiNakesView({
                 </div>
               </div>
             ) : (
-              <div className="space-y-3 text-xs text-slate-600 dark:text-slate-300">
+              <div className="space-y-3 text-sm text-slate-600 dark:text-slate-300">
                 <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl flex items-start gap-2.5">
-                  <Award className="w-4 h-4 text-[#1b4332] dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <Award className="w-4 h-4 text-[#1b4332] dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 block">{txt.specialtyLabel}</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">{txt.specialtyLabel}</span>
                     <span>{selectedContact.specialty || (language === 'en' ? 'Child Growth, Nutrition & Stimulation' : 'Tumbuh Kembang, Nutrisi & Stimulasi Balita')}</span>
                   </div>
                 </div>
 
                 <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl flex items-start gap-2.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 block">{txt.sipLabel}</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">{txt.sipLabel}</span>
                     <span>{selectedContact.sipNumber || (language === 'en' ? 'SIP.440/1082/DS-A/2024 (Verified)' : 'SIP.440/1082/DS-A/2024 (Terverifikasi)')}</span>
                   </div>
                 </div>
 
                 <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl flex items-start gap-2.5">
-                  <MapPin className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                  <MapPin className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 block">{txt.facilityLabel}</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">{txt.facilityLabel}</span>
                     <span>{selectedContact.facility || (language === 'en' ? 'UMS Hospital & Primary Community Health Center' : 'RS UMS & Puskesmas Pembina')}</span>
                   </div>
                 </div>
 
                 <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl flex items-start gap-2.5">
-                  <Clock className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
+                  <Clock className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 block">{txt.hoursLabel}</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">{txt.hoursLabel}</span>
                     <span>{selectedContact.activeHours || (language === 'en' ? 'Monday - Friday, 08:00 - 15:00 WIB' : 'Senin - Jumat, 08:00 - 15:00 WIB')}</span>
                   </div>
                 </div>
 
-                {/* Live Presence Status in Profile Modal (Real-time read-only) */}
                 <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <span className="font-bold text-slate-800 dark:text-slate-200 block text-xs">
-                      Status Layanan Nakes
+                      {language === 'en' ? 'Health Worker Status' : 'Status Layanan Nakes'}
                     </span>
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 block truncate">
                       {selectedContact.statusText || (selectedContact.online 
                         ? (language === 'en' ? 'Online • Ready for Consultation' : 'Online • Siap Melayani Konsultasi') 
                         : (language === 'en' ? 'Offline • Outside Service Hours' : 'Offline • Di Luar Jam Pelayanan'))}
@@ -2479,12 +2544,12 @@ export default function KonsultasiNakesView({
                   <div className="shrink-0">
                     {selectedContact.online ? (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                        <span aria-hidden="true" className="w-2 h-2 rounded-full bg-emerald-500" />
                         Online
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
-                        <span className="w-2 h-2 rounded-full bg-slate-400" />
+                        <span aria-hidden="true" className="w-2 h-2 rounded-full bg-slate-400" />
                         Offline
                       </span>
                     )}
@@ -2492,20 +2557,9 @@ export default function KonsultasiNakesView({
                 </div>
               </div>
             )}
-
-            <button
-              type="button"
-              onClick={() => setShowInfoModal(false)}
-              className={cn(
-                "mt-5 w-full py-2.5 text-white font-semibold rounded-xl text-xs transition-colors",
-                currentUser.role === 'nakes' ? "bg-indigo-600 hover:bg-indigo-700" : "bg-[#1b4332] hover:bg-[#143527]"
-              )}
-            >
-              {txt.closeInfo}
-            </button>
           </div>
-        </div>
-      )}
+        )}
+      </ModalSheet>
 
     </div>
   );

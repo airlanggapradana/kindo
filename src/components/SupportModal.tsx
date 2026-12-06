@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { addDoc, collection, getDocs, query, serverTimestamp, where } from 'firebase/firestore';
-import { CheckCircle2, FileWarning, LifeBuoy, Loader2, Send, X } from 'lucide-react';
+import { FileWarning, LifeBuoy, Loader2, Send } from 'lucide-react';
 import { db } from '../lib/firebase';
 import {
   DataRequest,
@@ -10,6 +10,10 @@ import {
   UserProfile,
 } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
+import ModalSheet from './ui/ModalSheet';
+import SegmentedTabs from './ui/SegmentedTabs';
+import { FormField, MOBILE_INPUT_CLASS } from './ui/FormField';
+import { LiveStatusBanner } from './ui/LiveStatus';
 
 interface SupportModalProps {
   open: boolean;
@@ -53,8 +57,6 @@ export default function SupportModal({ open, userProfile, onClose }: SupportModa
     }
   }, [open]);
 
-  if (!open) return null;
-
   const handleSubmitTicket = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!subject.trim() || !message.trim()) return;
@@ -82,7 +84,7 @@ export default function SupportModal({ open, userProfile, onClose }: SupportModa
       setSuccessMsg(isEn ? 'Support ticket submitted.' : 'Laporan / saran berhasil dikirim ke Admin.');
       await loadMine();
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Gagal mengirim tiket.');
+      setErrorMsg(err?.message || (isEn ? 'Failed to submit support ticket.' : 'Gagal mengirim tiket.'));
     } finally {
       setSubmitting(false);
     }
@@ -109,136 +111,141 @@ export default function SupportModal({ open, userProfile, onClose }: SupportModa
       setSuccessMsg(isEn ? 'Data privacy request submitted.' : 'Permintaan hak data UU PDP berhasil diajukan.');
       await loadMine();
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Gagal mengajukan permintaan.');
+      setErrorMsg(err?.message || (isEn ? 'Failed to submit data request.' : 'Gagal mengajukan permintaan.'));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm">
-      <div className="bg-white dark:bg-slate-900 rounded-[28px] p-6 max-w-lg w-full shadow-2xl border border-slate-200 dark:border-slate-800 relative max-h-[90vh] overflow-y-auto space-y-4">
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute top-5 right-5 text-slate-400 hover:text-slate-600 cursor-pointer"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-          {isEn ? 'Help & Data Privacy' : 'Bantuan & Hak Privasi Data'}
-        </h3>
-
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setTab('ticket')}
-            className={`flex-1 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
-              tab === 'ticket' ? 'bg-[#263c32] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            <LifeBuoy className="w-3.5 h-3.5" /> {isEn ? 'Report / Feedback' : 'Laporkan Masalah / Saran'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('pdp')}
-            className={`flex-1 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
-              tab === 'pdp' ? 'bg-[#263c32] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            <FileWarning className="w-3.5 h-3.5" /> {isEn ? 'My Data Rights (PDP)' : 'Hak Data (UU PDP)'}
-          </button>
+    <ModalSheet
+      open={open}
+      onClose={onClose}
+      mobileVariant="sheet"
+      maxWidthClass="sm:max-w-lg"
+      title={isEn ? 'Help & Data Privacy' : 'Bantuan & Hak Privasi Data'}
+      headerIcon={
+        <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/50 text-[#0F766E] dark:text-[#5EEAD4] flex items-center justify-center">
+          <LifeBuoy className="w-5 h-5" aria-hidden="true" />
         </div>
+      }
+    >
+      <div className="space-y-4">
+        <SegmentedTabs
+          mode="tabs"
+          ariaLabel={isEn ? 'Support and privacy tabs' : 'Tab bantuan dan privasi data'}
+          value={tab}
+          onChange={(val) => {
+            setTab(val as 'ticket' | 'pdp');
+            setSuccessMsg(null);
+            setErrorMsg(null);
+          }}
+          items={[
+            { id: 'ticket', label: isEn ? 'Report / Feedback' : 'Laporkan / Saran', icon: LifeBuoy },
+            { id: 'pdp', label: isEn ? 'Data Rights (PDP)' : 'Hak Data (UU PDP)', icon: FileWarning },
+          ]}
+        />
 
-        {successMsg && (
-          <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0" /> {successMsg}
-          </div>
-        )}
-        {errorMsg && (
-          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-semibold">
-            {errorMsg}
-          </div>
-        )}
+        {successMsg && <LiveStatusBanner tone="success">{successMsg}</LiveStatusBanner>}
+        {errorMsg && <LiveStatusBanner tone="error">{errorMsg}</LiveStatusBanner>}
 
         {tab === 'ticket' ? (
           <>
-            <form onSubmit={handleSubmitTicket} className="space-y-3 text-xs">
-              <div>
-                <label className="font-bold text-slate-700 dark:text-slate-200">Kategori</label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as SupportTicketCategory)}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 dark:text-white"
-                >
-                  <option value="technical">Kendala Teknis</option>
-                  <option value="account">Akun & Login</option>
-                  <option value="verification">Verifikasi Nakes</option>
-                  <option value="content">Konten & Edukasi</option>
-                  <option value="abuse">Laporkan Penyalahgunaan Percakapan</option>
-                  <option value="other">Lainnya</option>
-                </select>
-              </div>
-              <div>
-                <label className="font-bold text-slate-700 dark:text-slate-200">Subjek</label>
-                <input
-                  required
-                  maxLength={200}
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                  placeholder="Ringkasan masalah atau saran Anda..."
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="font-bold text-slate-700 dark:text-slate-200">Pesan</label>
-                <textarea
-                  required
-                  rows={3}
-                  maxLength={3000}
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Jelaskan detail kendala atau masukan Anda..."
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 dark:text-white"
-                />
-              </div>
-              {category === 'abuse' && (
-                <div>
-                  <label className="font-bold text-rose-700 dark:text-rose-300">
-                    Kutipan Pesan yang Dilaporkan (Dengan persetujuan Anda untuk ditinjau Admin)
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={reportedExcerpt}
-                    onChange={(e) => setReportedExcerpt(e.target.value)}
-                    placeholder="Salin pesan yang ingin dilaporkan..."
-                    className="mt-1 w-full px-3 py-2 rounded-xl bg-rose-50/50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 dark:text-white"
+            <form onSubmit={handleSubmitTicket} className="space-y-4">
+              <FormField label={isEn ? 'Category' : 'Kategori'}>
+                {(props) => (
+                  <select
+                    {...props}
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value as SupportTicketCategory)}
+                    className={MOBILE_INPUT_CLASS}
+                  >
+                    <option value="technical">{isEn ? 'Technical Issue' : 'Kendala Teknis'}</option>
+                    <option value="account">{isEn ? 'Account & Login' : 'Akun & Login'}</option>
+                    <option value="verification">{isEn ? 'Health Worker Verification' : 'Verifikasi Nakes'}</option>
+                    <option value="content">{isEn ? 'Content & Education' : 'Konten & Edukasi'}</option>
+                    <option value="abuse">{isEn ? 'Report Chat Abuse' : 'Laporkan Penyalahgunaan Percakapan'}</option>
+                    <option value="other">{isEn ? 'Other' : 'Lainnya'}</option>
+                  </select>
+                )}
+              </FormField>
+
+              <FormField label={isEn ? 'Subject' : 'Subjek'} required>
+                {(props) => (
+                  <input
+                    {...props}
+                    required
+                    maxLength={200}
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    placeholder={isEn ? 'Summary of your issue or feedback...' : 'Ringkasan masalah atau saran Anda...'}
+                    className={MOBILE_INPUT_CLASS}
                   />
-                </div>
+                )}
+              </FormField>
+
+              <FormField label={isEn ? 'Message' : 'Pesan'} required>
+                {(props) => (
+                  <textarea
+                    {...props}
+                    required
+                    rows={3}
+                    maxLength={3000}
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    placeholder={isEn ? 'Describe your issue or suggestion in detail...' : 'Jelaskan detail kendala atau masukan Anda...'}
+                    className={MOBILE_INPUT_CLASS}
+                  />
+                )}
+              </FormField>
+
+              {category === 'abuse' && (
+                <FormField
+                  label={
+                    <span className="text-rose-700 dark:text-rose-300">
+                      {isEn
+                        ? 'Reported Message Excerpt (with your consent for Admin review)'
+                        : 'Kutipan Pesan yang Dilaporkan (Dengan persetujuan Anda untuk ditinjau Admin)'}
+                    </span>
+                  }
+                >
+                  {(props) => (
+                    <textarea
+                      {...props}
+                      rows={2}
+                      value={reportedExcerpt}
+                      onChange={(e) => setReportedExcerpt(e.target.value)}
+                      placeholder={isEn ? 'Paste the message to report...' : 'Salin pesan yang ingin dilaporkan...'}
+                      className={MOBILE_INPUT_CLASS}
+                    />
+                  )}
+                </FormField>
               )}
+
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-2.5 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full min-h-12 rounded-xl bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
               >
-                {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                Kirim Laporan
+                {submitting ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Send className="w-4 h-4" aria-hidden="true" />}
+                <span>{isEn ? 'Submit Report' : 'Kirim Laporan'}</span>
               </button>
             </form>
 
             {myTickets.length > 0 && (
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs">
-                <p className="font-bold text-slate-600 dark:text-slate-300">Tiket Saya ({myTickets.length})</p>
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5 text-sm">
+                <p className="font-bold text-slate-700 dark:text-slate-200">
+                  {isEn ? `My Tickets (${myTickets.length})` : `Tiket Saya (${myTickets.length})`}
+                </p>
                 {myTickets.slice(0, 5).map((tk) => (
-                  <div key={tk.id} className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                    <div className="flex justify-between font-bold text-slate-800 dark:text-slate-200">
-                      <span>{tk.subject}</span>
-                      <span className="uppercase text-[10px] text-[#0F766E]">{tk.status}</span>
+                  <div key={tk.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+                    <div className="flex items-start justify-between gap-2 font-bold text-slate-800 dark:text-slate-100">
+                      <span className="break-words">{tk.subject}</span>
+                      <span className="uppercase text-xs text-[#0F766E] dark:text-[#5EEAD4] shrink-0">{tk.status}</span>
                     </div>
                     {tk.adminReply && (
-                      <p className="text-slate-600 dark:text-slate-300 mt-1">
-                        <strong>Balasan Admin:</strong> {tk.adminReply}
+                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
+                        <strong>{isEn ? 'Admin Reply:' : 'Balasan Admin:'}</strong> {tk.adminReply}
                       </p>
                     )}
                   </div>
@@ -248,49 +255,60 @@ export default function SupportModal({ open, userProfile, onClose }: SupportModa
           </>
         ) : (
           <>
-            <form onSubmit={handleSubmitPdp} className="space-y-3 text-xs">
-              <p className="text-slate-500 leading-relaxed">
-                Sesuai UU No. 27 Tahun 2022 (UU PDP), Anda dapat mengajukan permintaan salinan data pribadi, koreksi, atau penghapusan akun beserta data anak.
+            <form onSubmit={handleSubmitPdp} className="space-y-4">
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                {isEn
+                  ? 'Under Indonesian Law No. 27 of 2022 (UU PDP), you may request a copy of your personal data, data correction, or full deletion of your account and child records.'
+                  : 'Sesuai UU No. 27 Tahun 2022 (UU PDP), Anda dapat mengajukan permintaan salinan data pribadi, koreksi, atau penghapusan akun beserta data anak.'}
               </p>
-              <div>
-                <label className="font-bold text-slate-700 dark:text-slate-200">Jenis Permintaan</label>
-                <select
-                  value={pdpType}
-                  onChange={(e) => setPdpType(e.target.value as DataRequestType)}
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 dark:text-white"
-                >
-                  <option value="export">Ekspor / Salinan Data Pribadi</option>
-                  <option value="correction">Permintaan Koreksi Data</option>
-                  <option value="deletion">Penghapusan Akun & Seluruh Data</option>
-                </select>
-              </div>
-              <div>
-                <label className="font-bold text-slate-700 dark:text-slate-200">Keterangan Tambahan</label>
-                <textarea
-                  rows={2}
-                  value={pdpReason}
-                  onChange={(e) => setPdpReason(e.target.value)}
-                  placeholder="Opsional: detail data yang ingin dikoreksi atau alasan..."
-                  className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 dark:text-white"
-                />
-              </div>
+
+              <FormField label={isEn ? 'Request Type' : 'Jenis Permintaan'}>
+                {(props) => (
+                  <select
+                    {...props}
+                    value={pdpType}
+                    onChange={(e) => setPdpType(e.target.value as DataRequestType)}
+                    className={MOBILE_INPUT_CLASS}
+                  >
+                    <option value="export">{isEn ? 'Export / Copy of Personal Data' : 'Ekspor / Salinan Data Pribadi'}</option>
+                    <option value="correction">{isEn ? 'Data Correction Request' : 'Permintaan Koreksi Data'}</option>
+                    <option value="deletion">{isEn ? 'Delete Account & All Data' : 'Penghapusan Akun & Seluruh Data'}</option>
+                  </select>
+                )}
+              </FormField>
+
+              <FormField label={isEn ? 'Additional Notes' : 'Keterangan Tambahan'}>
+                {(props) => (
+                  <textarea
+                    {...props}
+                    rows={2}
+                    value={pdpReason}
+                    onChange={(e) => setPdpReason(e.target.value)}
+                    placeholder={isEn ? 'Optional: details on data to correct or reason...' : 'Opsional: detail data yang ingin dikoreksi atau alasan...'}
+                    className={MOBILE_INPUT_CLASS}
+                  />
+                )}
+              </FormField>
+
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-2.5 rounded-xl bg-[#263c32] hover:bg-[#1b2c24] text-white font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full min-h-12 rounded-xl bg-[#263c32] hover:bg-[#1b2c24] disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
               >
-                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                Ajukan Permintaan Data
+                {submitting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+                <span>{isEn ? 'Submit Data Request' : 'Ajukan Permintaan Data'}</span>
               </button>
             </form>
 
             {myRequests.length > 0 && (
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs">
-                <p className="font-bold text-slate-600 dark:text-slate-300">Riwayat Permintaan ({myRequests.length})</p>
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5 text-sm">
+                <p className="font-bold text-slate-700 dark:text-slate-200">
+                  {isEn ? `Request History (${myRequests.length})` : `Riwayat Permintaan (${myRequests.length})`}
+                </p>
                 {myRequests.slice(0, 5).map((r) => (
-                  <div key={r.id} className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex justify-between">
+                  <div key={r.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 flex justify-between gap-2">
                     <span className="font-bold uppercase">{r.type}</span>
-                    <span className="text-[#0F766E] font-bold">{r.status}</span>
+                    <span className="text-[#0F766E] dark:text-[#5EEAD4] font-bold">{r.status}</span>
                   </div>
                 ))}
               </div>
@@ -298,6 +316,6 @@ export default function SupportModal({ open, userProfile, onClose }: SupportModa
           </>
         )}
       </div>
-    </div>
+    </ModalSheet>
   );
 }
