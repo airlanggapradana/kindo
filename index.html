@@ -73,7 +73,7 @@
     <meta name="google-site-verification" content="7a529e106c03a0e9" />
 
     <!-- JSON-LD Structured Data -->
-    <script type="application/ld+json">
+    <script id="kindo-jsonld" type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@graph": [
@@ -98,8 +98,7 @@
             "@type": "ContactPoint",
             "contactType": "customer support",
             "availableLanguage": ["Indonesian", "English"]
-          },
-          "inLanguage": "id-ID"
+          }
         },
         {
           "@type": "WebSite",
@@ -110,15 +109,7 @@
           "publisher": {
             "@id": "https://kindo.fun/#organization"
           },
-          "inLanguage": "id-ID",
-          "potentialAction": {
-            "@type": "SearchAction",
-            "target": {
-              "@type": "EntryPoint",
-              "urlTemplate": "https://kindo.fun/?q={search_term_string}"
-            },
-            "query-input": "required name=search_term_string"
-          }
+          "inLanguage": "id-ID"
         },
         {
           "@type": "SoftwareApplication",
@@ -132,13 +123,6 @@
             "@type": "Offer",
             "price": "0",
             "priceCurrency": "IDR"
-          },
-          "aggregateRating": {
-            "@type": "AggregateRating",
-            "ratingValue": "4.8",
-            "ratingCount": "120",
-            "bestRating": "5",
-            "worstRating": "1"
           },
           "inLanguage": ["id-ID", "en-US"],
           "featureList": [
@@ -170,72 +154,7 @@
             "width": 1200,
             "height": 630
           },
-          "inLanguage": "id-ID",
-          "breadcrumb": {
-            "@type": "BreadcrumbList",
-            "itemListElement": [
-              {
-                "@type": "ListItem",
-                "position": 1,
-                "name": "Beranda",
-                "item": "https://kindo.fun/"
-              }
-            ]
-          }
-        },
-        {
-          "@type": "FAQPage",
-          "@id": "https://kindo.fun/#faq",
-          "mainEntity": [
-            {
-              "@type": "Question",
-              "name": "Apa itu Kindo?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Kindo adalah platform digital pemantauan tumbuh kembang anak berbasis KPSP (Kuesioner Pra Skrining Perkembangan) yang membantu orang tua memantau perkembangan anak usia 0-72 bulan secara mudah dan akurat."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "Apakah Kindo gratis?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Ya, Kindo sepenuhnya gratis digunakan. Orang tua dapat melakukan evaluasi tumbuh kembang anak, mendapatkan analisis AI, dan berkonsultasi dengan tenaga kesehatan tanpa biaya."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "Anak usia berapa yang bisa menggunakan Kindo?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Kindo mendukung pemantauan tumbuh kembang anak usia 3 bulan hingga 72 bulan (6 tahun), dengan kuisioner yang disesuaikan untuk setiap kelompok usia."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "Siapa tenaga kesehatan yang ada di Kindo?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Kindo menghubungkan orang tua dengan bidan dan dokter yang telah terverifikasi untuk konsultasi virtual mengenai tumbuh kembang anak."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "Bagaimana cara menggunakan Kindo?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Daftar akun gratis di kindo.fun, masukkan data anak, lalu isi kuisioner KPSP sesuai usia anak. Sistem akan memberikan analisis AI tentang tumbuh kembang anak dan rekomendasi stimulasi yang tepat."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "Apakah data anak saya aman di Kindo?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Ya, data pribadi anak dan orang tua dilindungi dengan enkripsi dan disimpan secara aman. Kindo tidak menjual atau membagikan data kepada pihak ketiga."
-              }
-            }
-          ]
+          "inLanguage": "id-ID"
         }
       ]
     }

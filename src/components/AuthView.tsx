@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { Loader2, Users, Stethoscope, ArrowLeft, AlertCircle, ShieldCheck, Zap } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { cn } from '../lib/utils';
 import { UserRole } from '../types';
 import { applySEO, PAGE_SEO } from '../lib/seo';
@@ -102,14 +102,13 @@ export default function AuthView({
   initialError?: string;
   onClearInitialError?: () => void;
 }) {
-  const navigate = useNavigate();
   const [isLogin, setIsLogin] = useState(initialMode === 'login');
 
   useEffect(() => {
     setIsLogin(initialMode === 'login');
   }, [initialMode]);
 
-  // Apply per-page SEO metadata with noindex for auth pages
+  // Apply per-page SEO metadata & BreadcrumbList for auth pages
   useEffect(() => {
     if (initialMode === 'login') {
       applySEO(PAGE_SEO.login());
@@ -351,6 +350,24 @@ export default function AuthView({
         transition={{ duration: 0.3 }}
         className="w-full max-w-[480px] bg-white dark:bg-[#111A2B] rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl p-6 sm:p-8 lg:p-10 relative z-10"
       >
+        {/* Breadcrumb Navigation */}
+        <nav aria-label="Breadcrumb" className="mb-4 text-xs text-slate-500 dark:text-slate-400">
+          <ol className="flex items-center gap-1.5">
+            <li>
+              <Link
+                to="/"
+                className="hover:text-[#0F766E] dark:hover:text-[#5EEAD4] transition-colors"
+              >
+                Beranda
+              </Link>
+            </li>
+            <li aria-hidden="true">/</li>
+            <li aria-current="page" className="font-semibold text-[#0F766E] dark:text-[#5EEAD4]">
+              {isLogin ? 'Masuk' : 'Daftar Akun'}
+            </li>
+          </ol>
+        </nav>
+
         {/* Top Header & Back Button */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
@@ -361,31 +378,34 @@ export default function AuthView({
               referrerPolicy="no-referrer"
             />
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-[#0F172A] dark:text-white leading-tight">
+              <span className="block text-xl font-bold tracking-tight text-[#0F172A] dark:text-white leading-tight">
                 KINDO
-              </h1>
+              </span>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Tumbuh Kembang Anak
               </p>
             </div>
           </div>
 
-          {onBack && (
-            <button 
-              type="button"
-              onClick={onBack}
-              className="text-xs font-semibold text-slate-500 hover:text-[#0F766E] dark:hover:text-[#5EEAD4] flex items-center gap-1.5 transition-colors p-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Kembali
-            </button>
-          )}
+          <Link
+            to="/"
+            onClick={(e) => {
+              if (onBack) {
+                e.preventDefault();
+                onBack();
+              }
+            }}
+            className="text-xs font-semibold text-slate-500 hover:text-[#0F766E] dark:hover:text-[#5EEAD4] flex items-center gap-1.5 transition-colors p-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Kembali
+          </Link>
         </div>
 
         <div className="mb-6">
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             {isLogin ? 'Masuk ke Akun Anda' : 'Buat Akun Baru'}
-          </h2>
+          </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
             {isLogin 
               ? 'Lanjutkan pemantauan tumbuh kembang buah hati secara terpadu.'
@@ -721,24 +741,19 @@ export default function AuthView({
           <span className="text-slate-500 dark:text-slate-400">
             {isLogin ? 'Belum memiliki akun?' : 'Sudah memiliki akun?'}
           </span>{' '}
-          <button 
-            type="button"
+          <Link
+            to={isLogin ? '/auth/register' : '/auth/login'}
             onClick={() => {
               setError('');
               setNotice('');
               onClearInitialError?.();
               setPassword('');
               setConfirmPassword('');
-              if (isLogin) {
-                navigate('/auth/register');
-              } else {
-                navigate('/auth/login');
-              }
             }}
             className="text-[#0F766E] dark:text-[#5EEAD4] font-bold hover:underline"
           >
             {isLogin ? 'Daftar di sini' : 'Masuk di sini'}
-          </button>
+          </Link>
         </div>
       </motion.div>
     </div>

@@ -4,11 +4,13 @@
 User-agent: *
 # Izinkan akses halaman publik
 Allow: /
+Allow: /panduan
+Allow: /auth/login
+Allow: /auth/register
 Allow: /privacy-policy
 Allow: /terms-of-service
 
-# Blokir crawling halaman autentikasi dan dashboard privat (dilindungi login & noindex)
-Disallow: /auth/
+# Blokir crawling dashboard privat & API internal (dilindungi login & noindex)
 Disallow: /dashboard
 Disallow: /onboarding
 Disallow: /questionnaire

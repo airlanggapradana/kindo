@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion, useScroll, useTransform, useSpring, useReducedMotion } from 'motion/react';
 import { Shield, Sparkles, ArrowRight, LineChart, ChevronRight, CheckCircle2 } from 'lucide-react';
-import { useNavigate, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { cn } from '../lib/utils';
 import { applySEO, PAGE_SEO } from '../lib/seo';
 import { KINDO_LOGO_URL } from './PageTransition';
@@ -15,7 +15,6 @@ const LANDING_SECTIONS: LandingSectionItem[] = [
 ];
 
 export default function LandingView() {
-  const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
   const { scrollYProgress } = useScroll();
   const smoothProgress = useSpring(scrollYProgress, {
@@ -127,46 +126,54 @@ export default function LandingView() {
         className="fixed top-6 inset-x-0 z-50 flex justify-center px-4 will-change-transform"
       >
         <nav aria-label="Navigasi utama Kindo" className="bg-[#0B1410]/80 backdrop-blur-md border border-white/10 rounded-full w-full max-w-5xl px-4 py-3 flex items-center justify-between shadow-2xl shadow-black/50 transform-gpu">
-          <div className="flex items-center gap-3 pl-2">
+          <a
+            href="#beranda"
+            onClick={(e) => { e.preventDefault(); scrollToSection('beranda'); }}
+            className="flex items-center gap-3 pl-2"
+          >
              <div className="w-8 h-8 rounded-lg bg-white p-0.5 shadow-sm flex items-center justify-center shrink-0">
                <img src={KINDO_LOGO_URL} alt="Logo Kindo" width={32} height={32} className="w-full h-full object-contain" referrerPolicy="no-referrer" />
              </div>
              <span className="font-bold tracking-widest text-sm text-white/90 hidden sm:block">KINDO</span>
-          </div>
+          </a>
           
-          <div className="hidden md:flex items-center gap-8 text-sm font-medium">
-            <button 
-              onClick={() => scrollToSection('beranda')} 
+          <div className="hidden md:flex items-center gap-5 lg:gap-8 text-sm font-medium">
+            <a 
+              href="#beranda"
+              onClick={(e) => { e.preventDefault(); scrollToSection('beranda'); }} 
               className={cn("cursor-pointer transition-colors relative", activeSection === 'beranda' ? "text-[#bef264] after:absolute after:-bottom-1 after:left-1/2 after:-translate-x-1/2 after:w-1 after:h-1 after:bg-[#bef264] after:rounded-full" : "text-white/70 hover:text-white")}
-            >Beranda</button>
-            <button 
-              onClick={() => scrollToSection('fitur')} 
+            >Beranda</a>
+            <a 
+              href="#fitur"
+              onClick={(e) => { e.preventDefault(); scrollToSection('fitur'); }} 
               className={cn("cursor-pointer transition-colors relative", activeSection === 'fitur' ? "text-[#bef264] after:absolute after:-bottom-1 after:left-1/2 after:-translate-x-1/2 after:w-1 after:h-1 after:bg-[#bef264] after:rounded-full" : "text-white/70 hover:text-white")}
-            >Fitur</button>
-            <button 
-              onClick={() => scrollToSection('cara-kerja')} 
+            >Fitur</a>
+            <a 
+              href="#cara-kerja"
+              onClick={(e) => { e.preventDefault(); scrollToSection('cara-kerja'); }} 
               className={cn("cursor-pointer transition-colors relative", activeSection === 'cara-kerja' ? "text-[#bef264] after:absolute after:-bottom-1 after:left-1/2 after:-translate-x-1/2 after:w-1 after:h-1 after:bg-[#bef264] after:rounded-full" : "text-white/70 hover:text-white")}
-            >Cara Kerja</button>
-            <button 
-              onClick={() => scrollToSection('tim-kami')} 
+            >Cara Kerja</a>
+            <a 
+              href="#tim-kami"
+              onClick={(e) => { e.preventDefault(); scrollToSection('tim-kami'); }} 
               className={cn("cursor-pointer transition-colors relative", activeSection === 'tim-kami' ? "text-[#bef264] after:absolute after:-bottom-1 after:left-1/2 after:-translate-x-1/2 after:w-1 after:h-1 after:bg-[#bef264] after:rounded-full" : "text-white/70 hover:text-white")}
-            >Tim Kami</button>
-            <Link to="/panduan" className="hidden xl:inline-flex text-white/80 hover:text-white transition-colors">Buku Panduan</Link>
+            >Tim Kami</a>
+            <Link to="/panduan" className="inline-flex text-white/80 hover:text-white transition-colors">Buku Panduan</Link>
           </div>
 
           <div className="flex items-center gap-4">
-            <button 
-              onClick={() => navigate('/auth/login')}
+            <Link 
+              to="/auth/login"
               className="text-sm font-medium px-4 py-2 text-white/70 hover:text-white transition-colors"
             >
               Masuk
-            </button>
-            <button 
-              onClick={() => navigate('/auth/register')}
+            </Link>
+            <Link 
+              to="/auth/register"
               className="bg-gradient-to-b from-[#d9f99d] to-[#bef264] hover:to-[#a3e635] text-[#050A07] px-6 py-2.5 rounded-full text-sm font-bold transition-all shadow-[0_0_20px_rgba(217,249,157,0.4)] flex items-center gap-2"
             >
               Mulai Sekarang <ArrowRight className="w-4 h-4" />
-            </button>
+            </Link>
           </div>
         </nav>
       </motion.div>
@@ -207,12 +214,12 @@ export default function LandingView() {
           </p>
 
           <div className="flex flex-col items-center gap-6 pt-4">
-            <button 
-              onClick={() => navigate('/auth/register')}
+            <Link 
+              to="/auth/register"
               className="bg-gradient-to-b from-[#d9f99d] to-[#bef264] hover:to-[#a3e635] text-[#050A07] px-8 py-4 rounded-full text-base font-bold transition-all shadow-[0_0_40px_rgba(217,249,157,0.3)] hover:shadow-[0_0_60px_rgba(217,249,157,0.4)] flex items-center justify-center gap-2 group"
             >
               Mulai Evaluasi Gratis <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-            </button>
+            </Link>
             <div className="flex flex-wrap justify-center gap-4 sm:gap-8 text-sm text-white/50 font-medium">
               <span className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-[#d9f99d]" /> Gratis digunakan</span>
               <span className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-[#d9f99d]" /> Konsultasi cepat</span>
@@ -450,10 +457,12 @@ export default function LandingView() {
               </div>
               <span>© {new Date().getFullYear()} Kindo. All rights reserved.</span>
            </div>
-           <nav aria-label="Footer links" className="flex flex-wrap justify-center gap-x-6 gap-y-3">
+           <nav aria-label="Footer links" className="flex flex-wrap justify-center items-center gap-x-6 gap-y-3">
              <Link to="/panduan" className="text-sm font-semibold text-white/80 hover:text-white transition-colors">Buku Panduan</Link>
-             <Link to="/privacy-policy" className="hover:text-white transition-colors">Privacy Policy</Link>
-             <Link to="/terms-of-service" className="hover:text-white transition-colors">Terms of Service</Link>
+             <Link to="/auth/login" className="hover:text-white transition-colors">Masuk</Link>
+             <Link to="/auth/register" className="hover:text-white transition-colors">Daftar Akun</Link>
+             <Link to="/privacy-policy" className="hover:text-white transition-colors">Kebijakan Privasi</Link>
+             <Link to="/terms-of-service" className="hover:text-white transition-colors">Syarat dan Ketentuan</Link>
            </nav>
         </div>
       </footer>

@@ -195,6 +195,20 @@ export default function UserGuideView({ userRole, isSignedIn, theme, onToggleThe
       </header>
 
       <main id="guide-content" tabIndex={-1} className="mx-auto max-w-7xl px-4 pb-16 pt-6 outline-none sm:px-6 sm:pt-8 lg:px-8">
+        <nav aria-label="Breadcrumb" className="mb-4 text-xs text-slate-500 dark:text-slate-400">
+          <ol className="flex flex-wrap items-center gap-1.5">
+            <li>
+              <Link to="/" className={cn('rounded hover:text-teal-700 dark:hover:text-teal-300 transition-colors', focusStyle)}>
+                {en ? 'Home' : 'Beranda'}
+              </Link>
+            </li>
+            <li aria-hidden="true">/</li>
+            <li aria-current="page" className="font-semibold text-teal-700 dark:text-teal-300">
+              {en ? 'User Guide' : 'Buku Panduan'}
+            </li>
+          </ol>
+        </nav>
+
         <section aria-labelledby="guide-title" className="guide-hero">
           <div className="guide-hero-copy">
             <p className="guide-eyebrow"><span />{en ? 'THE KINDO HANDBOOK' : 'PANDUAN PENGGUNA KINDO'}</p>

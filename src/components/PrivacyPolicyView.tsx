@@ -48,12 +48,16 @@ export default function PrivacyPolicyView() {
       {/* Main Content */}
       <main className="max-w-4xl mx-auto px-4 sm:px-8 py-12">
         {/* Breadcrumb Navigation */}
-        <nav aria-label="Breadcrumb" className="mb-8 text-xs text-white/50 flex items-center gap-2">
-          <Link to="/" className="hover:text-white flex items-center gap-1 transition-colors">
-            <Home className="w-3.5 h-3.5" /> Beranda
-          </Link>
-          <span>/</span>
-          <span className="text-[#d9f99d] font-medium" aria-current="page">Kebijakan Privasi</span>
+        <nav aria-label="Breadcrumb" className="mb-8 text-xs text-white/50">
+          <ol className="flex items-center gap-2">
+            <li>
+              <Link to="/" className="hover:text-white flex items-center gap-1 transition-colors">
+                <Home className="w-3.5 h-3.5" /> Beranda
+              </Link>
+            </li>
+            <li aria-hidden="true">/</li>
+            <li className="text-[#d9f99d] font-medium" aria-current="page">Kebijakan Privasi</li>
+          </ol>
         </nav>
 
         {/* Hero Title */}

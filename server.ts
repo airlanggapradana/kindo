@@ -1,6 +1,7 @@
 import dotenv from "dotenv";
 dotenv.config({ quiet: true });
 import express from "express";
+import fs from "fs";
 import os from "os";
 import path from "path";
 import type { ViteDevServer } from "vite";
@@ -12,6 +13,7 @@ import { closeKnowledgePool } from "./server/rusdi/database.ts";
 import { adminRouter } from "./server/admin/router.ts";
 import { metricsMiddleware } from "./server/admin/metrics.ts";
 import { closeAdminRusdiPool } from "./server/admin/rusdi.ts";
+import { buildRobotsTxt, buildSitemapXml, injectRouteSEO } from "./server/seo.ts";
 import { INTERVENSI_KNOWLEDGE } from "./src/data/knowledge.ts";
 
 // ── Terminal Styling & Logger Utilities ───────────────────────────────────────
@@ -507,77 +509,14 @@ async function startServer() {
   // ── Static SEO files: registered FIRST, before ALL middleware ──────────────
   // Must be at the top so neither Vite nor express.static can intercept them.
   app.get("/sitemap.xml", (_req, res) => {
-    const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-        xmlns:xhtml="http://www.w3.org/1999/xhtml"
-        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
-  <url>
-    <loc>${SITE_URL}/</loc>
-    <lastmod>2026-11-07</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
-    <xhtml:link rel="alternate" hreflang="id" href="${SITE_URL}/"/>
-    <xhtml:link rel="alternate" hreflang="en" href="${SITE_URL}/"/>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/airlanggapradana/image/upload/v1780069902/landing-page_z1k25e.webp</image:loc>
-      <image:caption>Kindo - Platform Pemantauan Tumbuh Kembang Anak</image:caption>
-      <image:title>Kindo Beranda</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>${SITE_URL}/panduan</loc>
-    <lastmod>2026-11-28</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>${SITE_URL}/privacy-policy</loc>
-    <lastmod>2026-11-07</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-  </url>
-  <url>
-    <loc>${SITE_URL}/terms-of-service</loc>
-    <lastmod>2026-11-07</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-  </url>
-</urlset>`;
+    const sitemap = buildSitemapXml(SITE_URL);
     res.set("Content-Type", "application/xml; charset=utf-8");
     res.set("Cache-Control", "public, max-age=86400");
     res.send(sitemap);
   });
 
   app.get("/robots.txt", (_req, res) => {
-    const robotsTxt = [
-      "# Robots.txt untuk Kindo (kindo.fun)",
-      "User-agent: *",
-      "Allow: /",
-      "Allow: /privacy-policy",
-      "Allow: /terms-of-service",
-      "",
-      "Disallow: /auth/",
-      "Disallow: /dashboard",
-      "Disallow: /onboarding",
-      "Disallow: /questionnaire",
-      "Disallow: /result",
-      "Disallow: /admin",
-      "Disallow: /nakes",
-      "Disallow: /chat",
-      "Disallow: /api/",
-      "Disallow: /*.json$",
-      "",
-      "Allow: /*.js$",
-      "Allow: /*.css$",
-      "Allow: /*.webp$",
-      "Allow: /*.png$",
-      "Allow: /*.jpg$",
-      "Allow: /*.jpeg$",
-      "Allow: /*.svg$",
-      "Allow: /sitemap.xml",
-      "",
-      `Sitemap: ${SITE_URL}/sitemap.xml`,
-    ].join("\n");
+    const robotsTxt = buildRobotsTxt(SITE_URL);
     res.set("Content-Type", "text/plain; charset=utf-8");
     res.set("Cache-Control", "public, max-age=86400");
     res.send(robotsTxt);
@@ -832,17 +771,20 @@ ${text}`;
     app.use(viteServer.middlewares);
   } else {
     const distPath = path.join(process.cwd(), "dist");
+    const indexHtmlTemplate = fs.readFileSync(path.join(distPath, "index.html"), "utf-8");
     app.use((req, res, next) => {
       let pathname: string;
       try { pathname = decodeURIComponent(req.path); } catch { res.status(400).end(); return; }
       if (/(?:^|[\\/])server\.cjs(?:\.map)?$/i.test(pathname)) { res.status(404).end(); return; }
       next();
     });
-    app.use(express.static(distPath));
+    app.use(express.static(distPath, { index: false }));
     app.use((req, res, next) => {
       if (req.method !== "GET" && req.method !== "HEAD") return next();
       if (req.path.startsWith("/api/")) return next();
-      res.sendFile(path.join(distPath, "index.html"));
+      const html = injectRouteSEO(indexHtmlTemplate, req.path, SITE_URL);
+      res.set("Content-Type", "text/html; charset=utf-8");
+      res.send(html);
     });
   }
 
