@@ -116,6 +116,7 @@ export function buildOrganizationNode(baseUrl: string = DEFAULT_BASE_URL): Recor
     foundingOrganization: {
       '@type': 'EducationalOrganization',
       name: 'Universitas Muhammadiyah Surakarta',
+      alternateName: 'UMS',
       url: 'https://www.ums.ac.id/',
     },
     contactPoint: {
@@ -236,9 +237,9 @@ export function createPageSEO(baseUrl: string = DEFAULT_BASE_URL) {
 
   return {
     landing: (): SEOMeta => ({
-      title: 'Kindo - Aplikasi Pemantauan Tumbuh Kembang Anak',
+      title: 'Kindo - Aplikasi Pemantauan Tumbuh Kembang Anak | UMS',
       description:
-        'Kindo adalah platform digital pemantauan tumbuh kembang anak berbasis KPSP. Pantau perkembangan anak usia 0-72 bulan, konsultasi dengan nakes, dan dapatkan analisis AI secara gratis.',
+        'Kindo adalah platform pemantauan tumbuh kembang anak berbasis KPSP dari Universitas Muhammadiyah Surakarta (UMS) dengan analisis AI dan konsultasi nakes gratis.',
       canonical: homeUrl,
       robots: INDEX_ROBOTS,
       ogType: 'website',
@@ -252,9 +253,9 @@ export function createPageSEO(baseUrl: string = DEFAULT_BASE_URL) {
             '@type': 'WebPage',
             '@id': `${homeUrl}#webpage`,
             url: homeUrl,
-            name: 'Kindo - Aplikasi Pemantauan Tumbuh Kembang Anak',
+            name: 'Kindo - Aplikasi Pemantauan Tumbuh Kembang Anak | UMS',
             description:
-              'Platform digital pemantauan tumbuh kembang anak berbasis KPSP. Pantau perkembangan anak usia 0-72 bulan, konsultasi dengan nakes, dan dapatkan analisis AI secara gratis.',
+              'Kindo adalah platform pemantauan tumbuh kembang anak berbasis KPSP dari Universitas Muhammadiyah Surakarta (UMS) dengan analisis AI dan konsultasi nakes gratis.',
             isPartOf: {
               '@id': `${homeUrl}#website`,
             },

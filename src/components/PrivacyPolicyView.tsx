@@ -175,7 +175,16 @@ export default function PrivacyPolicyView() {
             </p>
             <div className="p-5 rounded-2xl bg-white/5 border border-white/10 text-white/80 space-y-1">
               <p><strong className="text-white">Tim Pengembang Kindo</strong></p>
-              <p>Universitas Muhammadiyah Surakarta (UMS)</p>
+              <p>
+                <a
+                  href="https://www.ums.ac.id/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-white underline decoration-white/30 underline-offset-4 transition-colors"
+                >
+                  Universitas Muhammadiyah Surakarta (UMS)
+                </a>
+              </p>
               <p>Jl. A. Yani, Pabelan, Kartasura, Sukoharjo, Jawa Tengah 57169</p>
               <p>Situs Web: <a href="https://kindo.fun" className="text-[#d9f99d] underline">https://kindo.fun</a></p>
             </div>

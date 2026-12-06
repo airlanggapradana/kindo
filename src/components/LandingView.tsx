@@ -390,7 +390,7 @@ export default function LandingView() {
             className="max-w-2xl mx-auto mb-16"
           >
              <h2 className="text-4xl font-medium tracking-tight mb-4">Dikembangkan Oleh Tim Ahli</h2>
-             <p className="text-white/60">Mahasiswa Universitas Muhammadiyah Surakarta mendedikasikan platform ini demi kesehatan masa depan bangsa.</p>
+             <p className="text-white/60">Mahasiswa Universitas Muhammadiyah Surakarta (UMS) mendedikasikan platform ini demi kesehatan masa depan bangsa.</p>
           </motion.div>
           <motion.div 
             initial="hidden"
@@ -446,8 +446,16 @@ export default function LandingView() {
       {/* Footer */}
       <footer className="py-12 border-t border-white/10 relative z-10 bg-black/20 text-center flex flex-col items-center" aria-label="Footer Kindo">
         <p className="text-xs tracking-widest uppercase text-white/40 font-semibold mb-8">Didukung oleh Institusi Besar</p>
-        <div className="flex flex-wrap justify-center items-center gap-8 sm:gap-16 opacity-50 grayscale hover:grayscale-0 transition-all duration-500 mb-16 px-6">
-           <img src="https://res.cloudinary.com/airlanggapradana/image/upload/v1779886057/Resmi_Logo_UMS_White_FullText_1_pygmt0.webp" alt="Logo Universitas Muhammadiyah Surakarta" width={160} height={40} loading="lazy" className="h-10 w-auto object-contain brightness-0 invert" />
+        <div className="flex flex-wrap justify-center items-center gap-8 sm:gap-16 opacity-50 grayscale hover:opacity-100 hover:grayscale-0 transition-all duration-500 mb-16 px-6">
+           <a
+             href="https://www.ums.ac.id/"
+             target="_blank"
+             rel="noopener noreferrer"
+             aria-label="Situs resmi Universitas Muhammadiyah Surakarta (UMS)"
+             className="inline-flex items-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d9f99d] rounded-lg"
+           >
+             <img src="https://res.cloudinary.com/airlanggapradana/image/upload/v1779886057/Resmi_Logo_UMS_White_FullText_1_pygmt0.webp" alt="Logo Universitas Muhammadiyah Surakarta" width={160} height={40} loading="lazy" className="h-10 w-auto object-contain brightness-0 invert" />
+           </a>
         </div>
         
         <div className="w-full max-w-5xl border-t border-white/10 pt-8 flex flex-col sm:flex-row justify-between items-center gap-4 px-6 text-xs text-white/40">

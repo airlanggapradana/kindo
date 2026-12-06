@@ -15,7 +15,8 @@ function extractJsonLdBlocks(html: string): Record<string, unknown>[] {
 
 test('injectRouteSEO renders clean homepage metadata and schema without unverified FAQ or ratings', () => {
   const html = injectRouteSEO(indexHtml, '/', 'https://kindo.fun');
-  assert.match(html, /<title>Kindo - Aplikasi Pemantauan Tumbuh Kembang Anak<\/title>/);
+  assert.match(html, /<title>Kindo - Aplikasi Pemantauan Tumbuh Kembang Anak \| UMS<\/title>/);
+  assert.match(html, /Universitas Muhammadiyah Surakarta \(UMS\)/);
   assert.match(html, /<link rel="canonical" href="https:\/\/kindo\.fun\/" \/>/);
   assert.match(html, /<meta name="robots" content="index, follow/);
 
