@@ -14,6 +14,7 @@ import DisclaimerNote from './domain/DisclaimerNote';
 import PuskesmasMapModal from './DeferredPuskesmasMapModal';
 import EdukasiTumbuhKembang from './EdukasiTumbuhKembang';
 import { EDUKASI_CATEGORIES } from '../data/edukasiData';
+import { LiveStatusBanner } from './ui/LiveStatus';
 
 const categoryI18nKeyMap: Record<string, string> = {
   "Gerak Kasar": "questionnaire.category.gross_motor",
@@ -46,6 +47,7 @@ export default function ResultView({
   onGoToChat
 }: ResultViewProps) {
   const { language, t } = useLanguage();
+  const isEn = language === 'en';
   const questions = QUESTIONS_DATA[age] || [];
 
   const totalScore = useMemo(() => {
@@ -70,20 +72,26 @@ export default function ResultView({
   }, [totalScore]);
 
   const statusTitle = useMemo(() => {
-    if (kpspStatus === 'sesuai') return 'Perkembangan Sesuai Usia';
-    if (kpspStatus === 'meragukan') return 'Perkembangan Meragukan';
-    return 'Kemungkinan Penyimpangan';
-  }, [kpspStatus]);
+    if (kpspStatus === 'sesuai') return isEn ? 'Age-Appropriate Development' : 'Perkembangan Sesuai Usia';
+    if (kpspStatus === 'meragukan') return isEn ? 'Borderline Development (Needs Stimulation)' : 'Perkembangan Meragukan';
+    return isEn ? 'Possible Developmental Deviation' : 'Kemungkinan Penyimpangan';
+  }, [kpspStatus, isEn]);
 
   const statusSubtitle = useMemo(() => {
     if (kpspStatus === 'sesuai') {
-      return 'Perkembangan anak Anda berjalan sangat baik sesuai tahapan usianya. Terus berikan stimulasi harian dengan penuh kasih sayang!';
+      return isEn
+        ? 'Your child’s development is progressing very well for their age stage. Continue providing loving daily stimulation!'
+        : 'Perkembangan anak Anda berjalan sangat baik sesuai tahapan usianya. Terus berikan stimulasi harian dengan penuh kasih sayang!';
     }
     if (kpspStatus === 'meragukan') {
-      return 'Terdapat beberapa aspek yang perlu dilatih lebih intensif. Lakukan stimulasi fokus selama 2 minggu ke depan sebelum evaluasi skrining ulang.';
+      return isEn
+        ? 'Several aspects need more intensive practice. Provide focused stimulation over the next 2 weeks before re-screening.'
+        : 'Terdapat beberapa aspek yang perlu dilatih lebih intensif. Lakukan stimulasi fokus selama 2 minggu ke depan sebelum evaluasi skrining ulang.';
     }
-    return 'Perkembangan anak memerlukan evaluasi langsung oleh dokter spesialis anak atau tenaga kesehatan puskesmas untuk pemeriksaan komprehensif.';
-  }, [kpspStatus]);
+    return isEn
+      ? 'Your child’s development requires direct evaluation by a pediatrician or community health center professional for a comprehensive examination.'
+      : 'Perkembangan anak memerlukan evaluasi langsung oleh dokter spesialis anak atau tenaga kesehatan puskesmas untuk pemeriksaan komprehensif.';
+  }, [kpspStatus, isEn]);
 
   const [aiAnalysis, setAiAnalysis] = useState<string | null>(existingAnalysis || null);
   const [aiAnalysisEn, setAiAnalysisEn] = useState<string | null>(existingAnalysisEn || null);
@@ -93,15 +101,24 @@ export default function ResultView({
   const [isMapOpen, setIsMapOpen] = useState<boolean>(false);
 
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfFeedback, setPdfFeedback] = useState<{ tone: 'info' | 'success' | 'error'; text: string } | null>(null);
   const pdfRef = useRef<HTMLDivElement>(null);
 
   const handleExportPdf = async () => {
     try {
       setExportingPdf(true);
+      setPdfFeedback({
+        tone: 'info',
+        text: isEn ? 'Preparing your PDF screening report...' : 'Sedang menyiapkan laporan PDF skrining...',
+      });
       setTimeout(async () => {
         const element = pdfRef.current;
         if (!element) {
           setExportingPdf(false);
+          setPdfFeedback({
+            tone: 'error',
+            text: isEn ? 'Report template could not be rendered.' : 'Template laporan tidak dapat dimuat.',
+          });
           return;
         }
 
@@ -110,7 +127,7 @@ export default function ResultView({
             import('html-to-image'),
             import('jspdf'),
           ]);
-          const dataUrl = await toJpeg(element, { quality: 0.98, backgroundColor: '#ffffff', pixelRatio: 2 });
+          const dataUrl = await toJpeg(element, { quality: 0.96, backgroundColor: '#ffffff', pixelRatio: 2 });
           const pdfWidthIn = 8.27; // A4 width in inches
           const pdfHeightIn = (element.offsetHeight * pdfWidthIn) / element.offsetWidth;
           
@@ -122,15 +139,31 @@ export default function ResultView({
 
           pdf.addImage(dataUrl, 'JPEG', 0, 0, pdfWidthIn, pdfHeightIn);
           pdf.save(`Laporan_KPSP_${profile?.name || 'Anak'}.pdf`);
+          setPdfFeedback({
+            tone: 'success',
+            text: isEn
+              ? 'PDF report generated. Check your browser downloads folder.'
+              : 'Laporan PDF berhasil dibuat. Silakan cek folder unduhan perangkat Anda.',
+          });
         } catch (e) {
           console.error("PDF generation error: ", e);
+          setPdfFeedback({
+            tone: 'error',
+            text: isEn
+              ? 'Failed to generate PDF on this device. Try again or use browser print.'
+              : 'Gagal membuat PDF di perangkat ini. Coba lagi atau gunakan fitur cetak browser.',
+          });
         } finally {
           setExportingPdf(false);
         }
-      }, 500);
+      }, 350);
     } catch (err) {
       console.error(err);
       setExportingPdf(false);
+      setPdfFeedback({
+        tone: 'error',
+        text: isEn ? 'Failed to export PDF report.' : 'Gagal mengekspor laporan PDF.',
+      });
     }
   };
 
@@ -201,56 +234,62 @@ export default function ResultView({
       {/* Top Bento Box: Main Status & Score Ring */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Status Utama Card (Col 8) */}
-        <div className="lg:col-span-8 bg-white dark:bg-slate-900 rounded-[24px] border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-sm flex flex-col justify-between">
+        <div className="lg:col-span-8 bg-white dark:bg-slate-900 rounded-[24px] border border-slate-200 dark:border-slate-800 p-5 sm:p-8 shadow-sm flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                KPSP Kemenkes RI • Skrining Usia {formatAgeCategory(age)}
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                {isEn
+                  ? `KPSP Kemenkes RI • Age ${formatAgeCategory(age)} Screening`
+                  : `KPSP Kemenkes RI • Skrining Usia ${formatAgeCategory(age)}`}
               </span>
               <StatusBadge status={kpspStatus} size="md" />
             </div>
 
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-3">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-3">
               {statusTitle}
-            </h2>
+            </h1>
 
-            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed font-normal mb-6">
+            <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed font-normal mb-6">
               {statusSubtitle}
             </p>
           </div>
 
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center gap-3">
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
             <button
               type="button"
               onClick={() => setIsMapOpen(true)}
-              className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors flex items-center gap-2"
+              className="min-h-11 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
-              <MapPin className="w-4 h-4 text-[#0F766E] dark:text-teal-400" />
-              <span>Cari Faskes / Puskesmas</span>
+              <MapPin className="w-4 h-4 text-[#0F766E] dark:text-teal-400 shrink-0" aria-hidden="true" />
+              <span>{isEn ? 'Find Clinic / Health Center' : 'Cari Faskes / Puskesmas'}</span>
             </button>
 
             {onGoToChat && (
               <button
                 type="button"
                 onClick={onGoToChat}
-                className="px-4 py-2.5 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800/60 text-[#0F766E] dark:text-teal-300 text-xs sm:text-sm font-semibold hover:bg-teal-100/60 transition-colors flex items-center gap-2"
+                className="min-h-11 px-4 py-2.5 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800/60 text-[#0F766E] dark:text-teal-300 text-sm font-semibold hover:bg-teal-100/60 transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
-                <MessageSquare className="w-4 h-4" />
-                <span>Konsultasi Tenaga Kesehatan</span>
+                <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{isEn ? 'Consult Health Worker' : 'Konsultasi Tenaga Kesehatan'}</span>
               </button>
             )}
           </div>
         </div>
 
         {/* ScoreRing Card (Col 4) */}
-        <div className="lg:col-span-4 bg-white dark:bg-slate-900 rounded-[24px] border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-sm flex flex-col items-center justify-center text-center">
+        <div className="lg:col-span-4 bg-white dark:bg-slate-900 rounded-[24px] border border-slate-200 dark:border-slate-800 p-5 sm:p-8 shadow-sm flex flex-col items-center justify-center text-center">
           <ScoreRing score={totalScore} maxScore={10} size={150} strokeWidth={12} />
           <div className="mt-4">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">
-              Total Skor Perkembangan
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
+              {isEn ? 'Total Development Score' : 'Total Skor Perkembangan'}
             </span>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {totalScore >= 9 ? '9-10 Jawaban Ya (Optimal)' : totalScore >= 7 ? '7-8 Jawaban Ya (Perlu Latihan)' : '≤6 Jawaban Ya (Perlu Rujukan)'}
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+              {totalScore >= 9
+                ? isEn ? '9–10 Yes Answers (Optimal)' : '9-10 Jawaban Ya (Optimal)'
+                : totalScore >= 7
+                  ? isEn ? '7–8 Yes Answers (Needs Practice)' : '7-8 Jawaban Ya (Perlu Latihan)'
+                  : isEn ? '≤6 Yes Answers (Referral Recommended)' : '≤6 Jawaban Ya (Perlu Rujukan)'}
             </p>
           </div>
         </div>
@@ -258,11 +297,13 @@ export default function ResultView({
 
       {/* 4 Aspect Cards Grid */}
       <div>
-        <div className="flex items-center justify-between mb-3 px-1">
-          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider">
-            Evaluasi Berdasarkan 4 Aspek Perkembangan
-          </h3>
-          <span className="text-xs text-slate-400">Target skor per aspek</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider">
+            {isEn ? 'Evaluation Across 4 Developmental Aspects' : 'Evaluasi Berdasarkan 4 Aspek Perkembangan'}
+          </h2>
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            {isEn ? 'Target score per aspect' : 'Target skor per aspek'}
+          </span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <AspectCard 
@@ -292,31 +333,35 @@ export default function ResultView({
       <div className="bg-white dark:bg-slate-900 rounded-[24px] border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
         <button
           type="button"
+          aria-expanded={isAccordionOpen}
+          aria-controls="ai-stimulation-panel"
           onClick={() => setIsAccordionOpen(!isAccordionOpen)}
-          className="w-full p-5 sm:p-6 bg-purple-50/40 dark:bg-purple-950/20 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 text-left transition-colors hover:bg-purple-50/70"
+          className="w-full min-h-[64px] p-5 sm:p-6 bg-purple-50/40 dark:bg-purple-950/20 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 text-left transition-colors hover:bg-purple-50/70 cursor-pointer"
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 flex items-center justify-center shrink-0">
-              <Sparkles className="w-5 h-5" />
+              <Sparkles className="w-5 h-5" aria-hidden="true" />
             </div>
-            <div>
-              <h3 className="font-bold text-base sm:text-lg text-slate-900 dark:text-slate-50 tracking-tight">
+            <div className="min-w-0">
+              <h2 className="font-bold text-base sm:text-lg text-slate-900 dark:text-slate-50 tracking-tight">
                 {t('app.ai_analysis_title')}
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Panduan stimulasi harian dan intervensi dini berbasis usia
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                {isEn
+                  ? 'Age-based daily stimulation and early intervention guide'
+                  : 'Panduan stimulasi harian dan intervensi dini berbasis usia'}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
             {isFallback && (
-              <span className="text-[11px] font-semibold bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 bg-amber-500 rounded-full" />
+              <span className="text-[11px] font-semibold bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 bg-amber-500 rounded-full" aria-hidden="true" />
                 Local Engine
               </span>
             )}
-            <div className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
+            <div className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300" aria-hidden="true">
               {isAccordionOpen ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
             </div>
           </div>
@@ -325,16 +370,17 @@ export default function ResultView({
         <AnimatePresence>
           {isAccordionOpen && (
             <motion.div
+              id="ai-stimulation-panel"
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               transition={{ duration: 0.25 }}
               className="overflow-hidden"
             >
-              <div className="p-6 sm:p-8">
+              <div className="p-5 sm:p-8">
                 {loadingAi ? (
-                  <div className="flex flex-col items-center justify-center py-12 text-slate-400 space-y-3">
-                    <Loader2 className="w-8 h-8 animate-spin text-[#0F766E]" />
+                  <div role="status" aria-live="polite" className="flex flex-col items-center justify-center py-12 text-slate-500 dark:text-slate-400 space-y-3">
+                    <Loader2 className="w-8 h-8 animate-spin text-[#0F766E]" aria-hidden="true" />
                     <span className="text-sm font-medium">{t('app.ai_loading')}</span>
                   </div>
                 ) : aiAnalysis ? (
@@ -344,14 +390,14 @@ export default function ResultView({
                     </ReactMarkdown>
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center justify-center py-10 text-slate-400 text-sm font-medium gap-3">
-                    <span className="text-rose-500 font-bold">{t('app.ai_error')}</span>
+                  <div role="alert" className="flex flex-col items-center justify-center py-10 text-slate-500 text-sm font-medium gap-3">
+                    <span className="text-rose-600 dark:text-rose-400 font-bold">{t('app.ai_error')}</span>
                     <button
                       type="button"
                       onClick={fetchAiAnalysis}
-                      className="px-4 py-2 bg-purple-100 text-purple-700 hover:bg-purple-200 dark:bg-purple-900/30 dark:text-purple-400 rounded-xl flex items-center gap-2 font-bold text-xs"
+                      className="min-h-11 px-4 py-2 bg-purple-100 text-purple-800 hover:bg-purple-200 dark:bg-purple-900/30 dark:text-purple-300 rounded-xl flex items-center gap-2 font-bold text-sm cursor-pointer"
                     >
-                      <RefreshCcw className="w-3.5 h-3.5" />
+                      <RefreshCcw className="w-4 h-4" aria-hidden="true" />
                       <span>{t('app.ai_regenerate')}</span>
                     </button>
                   </div>
@@ -365,11 +411,11 @@ export default function ResultView({
       {/* Rekapitulasi 10 Jawaban */}
       <div className="bg-white dark:bg-slate-900 rounded-[24px] border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
         <div className="p-5 sm:p-6 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
-          <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
+          <h2 className="font-bold text-base sm:text-lg text-slate-900 dark:text-slate-100">
             {t('app.recap_title')}
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            10 parameter perkembangan yang telah dievaluasi
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5">
+            {isEn ? '10 developmental parameters evaluated' : '10 parameter perkembangan yang telah dievaluasi'}
           </p>
         </div>
 
@@ -377,16 +423,16 @@ export default function ResultView({
           {questions.map((q, i) => {
             const score = answers[q.id];
             return (
-              <div key={q.id} className="p-5 bg-white dark:bg-slate-900 flex flex-col justify-between">
+              <div key={q.id} className="p-4 sm:p-5 bg-white dark:bg-slate-900 flex flex-col justify-between">
                 <div className="flex items-start gap-3 mb-3">
-                  <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 font-bold text-xs flex items-center justify-center shrink-0 tabular-nums">
+                  <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-xs flex items-center justify-center shrink-0 tabular-nums">
                     {i + 1}
                   </span>
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
                       {t(categoryI18nKeyMap[q.kategori] || q.kategori)}
                     </span>
-                    <p className="text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-medium leading-relaxed">
+                    <p className="text-slate-800 dark:text-slate-200 text-sm font-medium leading-relaxed">
                       {t(`question.${q.id}`)}
                     </p>
                   </div>
@@ -397,9 +443,11 @@ export default function ResultView({
                     "inline-flex items-center px-3 py-1 rounded-full text-xs font-bold tabular-nums",
                     score === 1
                       ? "bg-teal-50 text-teal-800 border border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800"
-                      : "bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+                      : "bg-amber-50 text-amber-900 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
                   )}>
-                    {score === 1 ? 'Ya (Skor 1)' : 'Tidak (Skor 0)'}
+                    {score === 1
+                      ? isEn ? 'Yes (Score 1)' : 'Ya (Skor 1)'
+                      : isEn ? 'No (Score 0)' : 'Tidak (Skor 0)'}
                   </span>
                 </div>
               </div>
@@ -418,15 +466,19 @@ export default function ResultView({
       {/* Medical Disclaimer per Design System */}
       <DisclaimerNote />
 
+      {pdfFeedback && (
+        <LiveStatusBanner tone={pdfFeedback.tone}>{pdfFeedback.text}</LiveStatusBanner>
+      )}
+
       {/* Action Buttons */}
-      <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-center gap-3 pt-4">
         <button
           type="button"
           onClick={handleExportPdf}
           disabled={exportingPdf}
-          className="flex items-center justify-center min-w-[180px] gap-2 px-5 py-3.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold transition-all shadow-sm text-sm disabled:opacity-60"
+          className="flex items-center justify-center min-h-12 sm:min-w-[180px] gap-2 px-5 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold transition-all shadow-sm text-sm disabled:opacity-60 cursor-pointer"
         >
-          {exportingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+          {exportingPdf ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Download className="w-4 h-4" aria-hidden="true" />}
           <span>{exportingPdf ? t('app.preparing_pdf') : t('app.export_pdf')}</span>
         </button>
 
@@ -434,9 +486,9 @@ export default function ResultView({
           <button
             type="button"
             onClick={onClose}
-            className="flex items-center justify-center min-w-[180px] gap-2 px-5 py-3.5 bg-[#0F766E] hover:bg-[#115E59] text-white rounded-xl font-bold transition-all shadow-sm text-sm cursor-pointer"
+            className="flex items-center justify-center min-h-12 sm:min-w-[180px] gap-2 px-5 py-3 bg-[#0F766E] hover:bg-[#115E59] text-white rounded-xl font-bold transition-all shadow-sm text-sm cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             <span>{t('app.back_to_dashboard')}</span>
           </button>
         ) : (
@@ -444,7 +496,7 @@ export default function ResultView({
             <button
               type="button"
               onClick={onClose}
-              className="flex items-center justify-center min-w-[130px] gap-2 px-5 py-3.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold transition-all text-sm cursor-pointer"
+              className="flex items-center justify-center min-h-12 sm:min-w-[130px] gap-2 px-5 py-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-xl font-bold transition-all text-sm cursor-pointer"
             >
               {t('app.cancel')}
             </button>
@@ -456,9 +508,9 @@ export default function ResultView({
                 }
               }}
               disabled={loadingAi || !aiAnalysis}
-              className="flex items-center justify-center min-w-[200px] gap-2 px-6 py-3.5 bg-[#0F766E] hover:bg-[#115E59] text-white rounded-xl font-bold transition-all shadow-sm text-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="flex items-center justify-center min-h-12 sm:min-w-[200px] gap-2 px-6 py-3 bg-[#0F766E] hover:bg-[#115E59] text-white rounded-xl font-bold transition-all shadow-sm text-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
-              <Check className="w-4 h-4" />
+              <Check className="w-4 h-4" aria-hidden="true" />
               <span>{t('app.save_result')}</span>
             </button>
           </>
@@ -468,8 +520,8 @@ export default function ResultView({
       {/* Puskesmas Map Modal */}
       <PuskesmasMapModal isOpen={isMapOpen} onClose={() => setIsMapOpen(false)} />
 
-      {/* Hidden PDF Template */}
-      <div className="absolute top-[9999px] left-[9999px] z-[-1] pointer-events-none overflow-hidden">
+      {/* Hidden PDF Template (isolated in zero-size fixed box to prevent horizontal/vertical page overflow) */}
+      <div aria-hidden="true" className="fixed left-0 top-0 w-0 h-0 overflow-hidden pointer-events-none opacity-0">
         <div ref={pdfRef} className="p-8 w-[800px] print-container font-sans" style={{ backgroundColor: '#ffffff', color: '#0f172a', display: 'block' }}>
            <div className="flex items-center gap-4 mb-8 pb-6 border-b" style={{ borderColor: '#e2e8f0' }}>
              <div className="p-3 rounded-xl" style={{ backgroundColor: '#f0fdfa' }}>
