@@ -38,8 +38,8 @@ const markdownQa: [string, RegExp][] = [
   ['Siapa developer aplikasi ini?', /Universitas Muhammadiyah Surakarta|UMS/i],
   ['Siapa tim pengembang KINDO?', /Asrofi Noor Masithoh|Airlangga Pradana Prakusa|Shafwan Aulia Rahman/i],
   ['Apakah aplikasi KINDO berbayar?', /gratis/i],
-  ['Siapa Rusdi?', /Halo, aku Rusdi/i],
-  ['Halo', /Halo, aku Rusdi/i],
+  ['Siapa Kinar?', /Halo, aku Kinar/i],
+  ['Halo', /Halo, aku Kinar/i],
   ['Aspek perkembangan apa yang dinilai?', /Gerak Kasar.*Gerak Halus/is],
   ['Cara tambah anak?', /Tambah Anak|profil anak/i],
   ['Bisa untuk lebih dari satu anak?', /lebih dari satu|beberapa anak|banyak profil anak/i],
@@ -115,7 +115,7 @@ test('other person or patient data question is strictly refused', async () => {
     assert.ok(answer.sources[0]?.id);
   }
 });
-test('addressing Rusdi does not turn unsupported features into a greeting', async () => assert.equal((await ask('Rusdi fitur hologram di mana?')).mode, 'not_found'));
+test('addressing Kinar does not turn unsupported features into a greeting', async () => assert.equal((await ask('Kinar fitur hologram di mana?')).mode, 'not_found'));
 
 const sampleParentData: RawUserScreeningData = {
   user: { uid: 'parent-jely', name: 'Jely Hariyantika', role: 'orang_tua', assignedNakesId: 'nakes-1' },

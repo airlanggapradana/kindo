@@ -26,7 +26,7 @@ export function adminRouter(adminGuard = requireAdmin) {
       const stats = await getRusdiAdminStats();
       res.json(stats);
     } catch {
-      res.status(500).json({ error: 'Gagal mengambil statistik Rusdi.' });
+      res.status(500).json({ error: 'Gagal mengambil statistik Kinar.' });
     }
   });
 

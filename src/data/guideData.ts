@@ -38,7 +38,7 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
     title: text('Mengenal KINDO', 'Getting to know KINDO'),
     description: text('Kenali fitur, peran pengguna, dan alur pertama Anda.', 'Explore the features, user roles, and your first steps.'),
     audiences: ['all'],
-    keywords: ['tentang', 'mulai', 'gratis', 'bantuan', 'rusdi', 'getting started', 'overview'],
+    keywords: ['tentang', 'mulai', 'gratis', 'bantuan', 'kinar', 'getting started', 'overview'],
     sourceFiles: ['01_tentang_kindo.md', 'rusdi-app.json'],
     sections: [
       {
@@ -70,8 +70,8 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
         ],
       },
       {
-        title: text('Bantuan dari Rusdi', 'Help from Rusdi'),
-        paragraphs: [text('Setelah login, gunakan tombol Tanya Rusdi untuk menanyakan cara memakai fitur KINDO. Rusdi adalah asisten AI bantuan aplikasi, sedangkan Konsultasi Nakes adalah percakapan dengan tenaga kesehatan. Rusdi belum membaca rekam kesehatan pribadi melalui chat.', 'After signing in, use Ask Rusdi for help with KINDO’s features. Rusdi is an AI application assistant; Health Consultation is a conversation with a health professional. Rusdi does not currently read personal health records through chat.')],
+        title: text('Bantuan dari Kinar', 'Help from Kinar'),
+        paragraphs: [text('Setelah login, gunakan tombol Tanya Kinar untuk menanyakan cara memakai fitur KINDO. Kinar (dari kata kinar/sinar) adalah asisten AI resmi KINDO untuk membantu panduan aplikasi, sedangkan Konsultasi Nakes adalah percakapan dengan tenaga kesehatan. Kinar tidak menggantikan diagnosis atau pemeriksaan medis langsung.', 'After signing in, use Ask Kinar for help with KINDO’s features. Kinar (inspired by light) is KINDO’s official AI assistant for app guidance, while Health Consultation is a conversation with a health professional. Kinar does not replace medical diagnosis or in-person examination.')],
       },
     ],
     action: { id: 'dashboard', label: text('Buka dashboard', 'Open dashboard'), roles: ['orang_tua', 'nakes', 'admin'] },
@@ -349,7 +349,7 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
       },
       {
         title: text('Batas layanan', 'Service boundaries'),
-        paragraphs: [text('Hasil KPSP, grafik, materi edukasi, dan analisis AI membantu pemantauan dan diskusi dengan tenaga kesehatan. KINDO dan Rusdi tidak menggantikan diagnosis atau pemeriksaan langsung. Fitur konsultasi ditujukan untuk komunikasi rutin; pada kondisi gawat darurat, cari pertolongan medis langsung.', 'KPSP results, charts, educational material, and AI analysis support tracking and discussions with a health professional. KINDO and Rusdi do not replace a diagnosis or in-person examination. Consultations are intended for routine communication; seek immediate medical help in an emergency.')],
+        paragraphs: [text('Hasil KPSP, grafik, materi edukasi, dan analisis AI membantu pemantauan dan diskusi dengan tenaga kesehatan. KINDO dan Kinar tidak menggantikan diagnosis atau pemeriksaan langsung. Fitur konsultasi ditujukan untuk komunikasi rutin; pada kondisi gawat darurat, cari pertolongan medis langsung.', 'KPSP results, charts, educational material, and AI analysis support tracking and discussions with a health professional. KINDO and Kinar do not replace a diagnosis or in-person examination. Consultations are intended for routine communication; seek immediate medical help in an emergency.')],
       },
       {
         title: text('Pertanyaan yang sering muncul', 'Frequently asked questions'),

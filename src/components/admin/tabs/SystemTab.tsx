@@ -126,7 +126,7 @@ export default function SystemTab({ userProfile }: { userProfile: UserProfile })
                 {[
                   { name: 'Gemini AI', ok: health.services.geminiConfigured, label: health.services.geminiConfigured ? 'Terkonfigurasi' : 'Fallback Lokal' },
                   { name: 'Google Places', ok: health.services.mapsConfigured, label: health.services.mapsConfigured ? 'Aktif' : 'Belum Diatur' },
-                  { name: 'Rusdi AI', ok: health.services.rusdiEnabled, label: health.services.rusdiEnabled ? 'Aktif' : 'Nonaktif' },
+                  { name: 'Kinar AI', ok: health.services.rusdiEnabled, label: health.services.rusdiEnabled ? 'Aktif' : 'Nonaktif' },
                   {
                     name: 'PostgreSQL',
                     ok: health.services.postgresStatus === 'ok',

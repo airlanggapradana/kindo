@@ -166,7 +166,7 @@ export async function getRusdiAdminStats() {
     return {
       enabled,
       databaseConnected: false,
-      databaseMessage: 'Tidak dapat terhubung ke PostgreSQL Rusdi saat ini. Menampilkan metadata snapshot lokal.',
+      databaseMessage: 'Tidak dapat terhubung ke PostgreSQL Kinar saat ini. Menampilkan metadata snapshot lokal.',
       snapshot: snapshotMeta,
       feedback: null,
       releases: [],

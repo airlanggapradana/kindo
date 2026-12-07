@@ -8,6 +8,8 @@ keywords:
   [
     kindo,
     growthsync,
+    kinar,
+    asisten ai,
     apa itu kindo,
     tentang aplikasi,
     kpsp,
@@ -45,6 +47,7 @@ KINDO mendigitalisasi **Buku KIA (Kesehatan Ibu dan Anak)** serta instrumen resm
 - **Telekonsultasi Real-time dengan Tenaga Kesehatan**: Ruang komunikasi langsung antara orang tua dan tenaga kesehatan rujukan resmi (dokter spesialis anak, bidan, ahli gizi, kader) dengan indikator status online/offline dan jumlah pesan belum dibaca.
 - **Puskesmas Finder & Navigasi Rute**: Pencarian Puskesmas terdekat berdasarkan lokasi GPS, perkiraan IP, atau titik pilihan manual di peta Google Maps, lengkap dengan alamat, jarak, nomor telepon, dan rute berkendara.
 - **Laporan Medis PDF Siap Cetak**: Ringkasan hasil skrining KPSP, analisis AI, dan rekomendasi stimulasi dapat diunduh sebagai file PDF untuk dibawa saat berkonsultasi ke dokter atau Puskesmas.
+- **Asisten AI Kinar (Teks & Suara Live)**: Asisten AI resmi KINDO bernama **Kinar** (dari kata _kinar/sinar_ yang berarti cahaya, dengan awalan _Kin-_ yang terhubung ke KINDO) untuk menerangi panduan penggunaan fitur aplikasi, jadwal, serta ringkasan riwayat skrining anak milik akun yang sedang login. Kinar bukan pengganti diagnosis tenaga medis.
 
 ## Biaya Layanan KINDO
 

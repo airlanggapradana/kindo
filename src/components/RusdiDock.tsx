@@ -290,7 +290,7 @@ export default function RusdiDock({
       setLiveError(
         failure instanceof Error
           ? failure.message
-          : 'Gagal memuat layanan suara live Rusdi. Silakan coba lagi.',
+          : 'Gagal memuat layanan suara live Kinar. Silakan coba lagi.',
       );
     }
   };
@@ -354,7 +354,7 @@ export default function RusdiDock({
       });
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.error || data.answer || 'Rusdi belum bisa menjawab. Silakan coba lagi.');
+        throw new Error(data.error || data.answer || 'Kinar belum bisa menjawab. Silakan coba lagi.');
       }
       if (!abort.signal.aborted) {
         setMessages([
@@ -421,7 +421,7 @@ export default function RusdiDock({
         : liveState === 'searching'
           ? isEn ? 'Checking KINDO guides…' : 'Memeriksa panduan KINDO…'
           : liveState === 'speaking'
-            ? isEn ? 'Rusdi is speaking' : 'Rusdi sedang berbicara'
+            ? isEn ? 'Kinar is speaking' : 'Kinar sedang berbicara'
             : micMuted
               ? isEn ? 'Microphone muted' : 'Mikrofon dibisukan'
               : isEn ? 'Listening… please speak' : 'Mendengarkan… silakan bicara';
@@ -452,12 +452,12 @@ export default function RusdiDock({
           ref={triggerRef}
           type="button"
           onClick={() => setOpen(true)}
-          aria-label={isEn ? 'Ask Rusdi' : 'Tanya Rusdi'}
+          aria-label={isEn ? 'Ask Kinar' : 'Tanya Kinar'}
           aria-expanded={open}
-          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] right-4 z-40 flex min-h-12 items-center gap-2 rounded-full bg-teal-700 px-4 py-3 text-sm font-bold text-white shadow-lg ring-1 ring-white/30 hover:bg-teal-800 lg:bottom-6 lg:right-6 cursor-pointer"
+          className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-4 z-40 flex min-h-12 items-center gap-2 rounded-full bg-teal-700 px-4 py-3 text-sm font-bold text-white shadow-lg ring-1 ring-white/30 hover:bg-teal-800 lg:bottom-6 lg:right-6 cursor-pointer"
         >
           <Bot className="h-5 w-5" aria-hidden="true" />
-          <span>{isEn ? 'Ask Rusdi' : 'Tanya Rusdi'}</span>
+          <span>{isEn ? 'Ask Kinar' : 'Tanya Kinar'}</span>
         </button>
       )}
 
@@ -494,7 +494,7 @@ export default function RusdiDock({
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h2 id="rusdi-title" className="font-bold truncate">
-                    Rusdi
+                    Kinar
                   </h2>
                   {isLiveActive && (
                     <span className="rounded-full bg-emerald-400/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-100 ring-1 ring-emerald-300/40 shrink-0">
@@ -526,7 +526,7 @@ export default function RusdiDock({
               </button>
               <button
                 type="button"
-                aria-label={isEn ? 'Close Rusdi' : 'Tutup Rusdi'}
+                aria-label={isEn ? 'Close Kinar' : 'Tutup Kinar'}
                 onClick={close}
                 className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10 cursor-pointer"
               >
@@ -539,17 +539,17 @@ export default function RusdiDock({
             ref={log}
             role="log"
             aria-live="polite"
-            aria-label={isEn ? 'Rusdi conversation' : 'Percakapan Rusdi'}
+            aria-label={isEn ? 'Kinar conversation' : 'Percakapan Kinar'}
             className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4"
           >
             <p className="rounded-2xl rounded-tl-sm bg-slate-100 p-3 text-sm sm:text-base leading-relaxed dark:bg-slate-800">
               {liveVoiceReady
                 ? isEn
-                  ? 'Hi, I am Rusdi. Ask via text or live voice about your child’s screening history, schedule, KPSP results, or how to use KINDO. Please do not share passwords here.'
-                  : 'Halo, aku Rusdi. Mau tanya lewat teks atau suara live tentang riwayat dan jadwal skrining anakmu, hasil KPSP, atau cara memakai KINDO? Jangan kirim kata sandi di sini ya.'
+                  ? 'Hi, I am Kinar, KINDO’s AI assistant. Ask via text or live voice about your child’s screening history, schedule, KPSP results, or how to use KINDO. Please do not share passwords here.'
+                  : 'Halo, aku Kinar, asisten AI KINDO. Mau tanya lewat teks atau suara live tentang riwayat dan jadwal skrining anakmu, hasil KPSP, atau cara memakai KINDO? Jangan kirim kata sandi di sini ya.'
                 : isEn
-                  ? 'Hi, I am Rusdi. Ask about your child’s screening history, schedule, KPSP results, or how to use KINDO. Please do not share passwords here.'
-                  : 'Halo, aku Rusdi. Mau tanya tentang riwayat dan jadwal skrining anakmu, hasil KPSP, atau cara memakai KINDO? Jangan kirim kata sandi di sini ya.'}
+                  ? 'Hi, I am Kinar, KINDO’s AI assistant. Ask about your child’s screening history, schedule, KPSP results, or how to use KINDO. Please do not share passwords here.'
+                  : 'Halo, aku Kinar, asisten AI KINDO. Mau tanya tentang riwayat dan jadwal skrining anakmu, hasil KPSP, atau cara memakai KINDO? Jangan kirim kata sandi di sini ya.'}
             </p>
 
             {!messages.length && !isLiveActive && (
@@ -561,7 +561,7 @@ export default function RusdiDock({
                     className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-teal-800 cursor-pointer"
                   >
                     <AudioLines className="h-4 w-4" aria-hidden="true" />
-                    <span>{isEn ? 'Start Live Voice with Rusdi' : 'Mulai Bicara Live dengan Rusdi'}</span>
+                    <span>{isEn ? 'Start Live Voice with Kinar' : 'Mulai Bicara Live dengan Kinar'}</span>
                   </button>
                 )}
                 <div className="flex flex-wrap gap-2">
@@ -676,7 +676,7 @@ export default function RusdiDock({
               <article className="mr-2 rounded-2xl rounded-tl-sm border border-teal-300/70 bg-teal-50/70 p-3 dark:border-teal-800 dark:bg-teal-950/40">
                 <div className="mb-1 inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 dark:text-teal-300">
                   <AudioLines className="h-3 w-3 animate-pulse" />
-                  Rusdi (Live)…
+                  Kinar (Live)…
                 </div>
                 <p className="whitespace-pre-wrap break-words text-base leading-relaxed">
                   {liveAssistantTranscript}
@@ -690,7 +690,7 @@ export default function RusdiDock({
                 className="flex items-center gap-2 text-sm text-teal-700 dark:text-teal-300"
               >
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Rusdi sedang mencari panduan…
+                Kinar sedang mencari panduan…
               </p>
             )}
 
@@ -763,7 +763,7 @@ export default function RusdiDock({
           {isLiveActive && (
             <div
               role="region"
-              aria-label="Kontrol suara live Rusdi"
+              aria-label="Kontrol suara live Kinar"
               className="border-t border-teal-200/80 bg-gradient-to-b from-teal-50/90 to-white px-3.5 py-3 dark:border-teal-900/60 dark:from-teal-950/60 dark:to-slate-900"
             >
               <div className="flex items-center justify-between gap-3">
@@ -832,9 +832,9 @@ export default function RusdiDock({
                   <button
                     type="button"
                     onClick={toggleSpeakerMute}
-                    aria-label={speakerMuted ? 'Aktifkan suara Rusdi' : 'Bisukan suara Rusdi'}
+                    aria-label={speakerMuted ? 'Aktifkan suara Kinar' : 'Bisukan suara Kinar'}
                     aria-pressed={speakerMuted}
-                    title={speakerMuted ? 'Aktifkan suara Rusdi' : 'Bisukan suara Rusdi'}
+                    title={speakerMuted ? 'Aktifkan suara Kinar' : 'Bisukan suara Kinar'}
                     className={`flex h-11 w-11 items-center justify-center rounded-xl transition-colors ${
                       speakerMuted
                         ? 'bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-900/50 dark:text-amber-200'
@@ -876,7 +876,7 @@ export default function RusdiDock({
                 onChange={(event) => setInput(event.target.value)}
                 maxLength={2000}
                 rows={2}
-                aria-label={isEn ? 'Question for Rusdi' : 'Pertanyaan untuk Rusdi'}
+                aria-label={isEn ? 'Question for Kinar' : 'Pertanyaan untuk Kinar'}
                 placeholder={
                   isLiveActive
                     ? isEn ? 'Speak directly or type to live session…' : 'Bicara langsung atau ketik pesan ke sesi live…'
@@ -895,8 +895,8 @@ export default function RusdiDock({
                   type="button"
                   onClick={() => void startLiveSession()}
                   disabled={waiting}
-                  aria-label={isEn ? 'Start live voice with Rusdi' : 'Mulai percakapan suara live dengan Rusdi'}
-                  title={isEn ? 'Live Voice with Rusdi' : 'Bicara Live dengan Rusdi'}
+                  aria-label={isEn ? 'Start live voice with Kinar' : 'Mulai percakapan suara live dengan Kinar'}
+                  title={isEn ? 'Live Voice with Kinar' : 'Bicara Live dengan Kinar'}
                   className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-teal-700 text-teal-700 hover:bg-teal-50 disabled:opacity-40 dark:border-teal-500 dark:text-teal-300 dark:hover:bg-teal-950 cursor-pointer"
                 >
                   <AudioLines className="h-5 w-5" aria-hidden="true" />

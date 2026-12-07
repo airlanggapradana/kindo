@@ -1,7 +1,7 @@
 {
-  "version": "6c4ad734d9c789c9abc653c54627e2ec0f7a6db793e30498bdaa72b9a172afb5",
+  "version": "587968cde9c7633832c0ed0f12f5e77ff8718baef467c254ed28fa914f415f07",
   "bankHash": "e6b319c389c29ab96a3fcd8a9a03c0f4fc2082d90288f5d81c0da89106fff8b6",
-  "sourceHash": "98eecf356c5c5b61cb23708291dbfe1a61a50f25d850b5c6e256997bdf21976e",
+  "sourceHash": "ac3a6bc0d4733fa7828eec7599b93edb28918be9169385bc525d1fdd267a5124",
   "documents": [
     {
       "id": "01-apa-itu-kindo",
@@ -10,6 +10,8 @@
         "apa itu kindo?",
         "kindo",
         "growthsync",
+        "kinar",
+        "asisten ai",
         "apa itu kindo",
         "tentang aplikasi",
         "kpsp",
@@ -70,6 +72,8 @@
       "keywords": [
         "fitur utama kindo",
         "kindo",
+        "kinar",
+        "asisten ai",
         "kpsp",
         "who",
         "bahasa",
@@ -77,6 +81,10 @@
         "fitur utama",
         "fitur aplikasi",
         "keunggulan",
+        "login",
+        "masuk",
+        "masuk akun",
+        "sign in",
         "grafik pertumbuhan",
         "kurva pertumbuhan",
         "berat badan",
@@ -94,6 +102,11 @@
         "download pdf",
         "cetak pdf",
         "laporan pdf",
+        "simpan hasil",
+        "riwayat",
+        "riwayat skrining",
+        "hasil sebelumnya",
+        "hasil tersimpan",
         "aspek",
         "kategori",
         "domain perkembangan",
@@ -121,7 +134,7 @@
         "primaku",
         "unicef"
       ],
-      "answer": "- Skrining KPSP Terstandar Kemenkes RI: Mencakup 16 kelompok usia (3, 6, 9, 12, 15, 18, 21, 24, 30, 36, 42, 48, 54, 60, 66, dan 72 bulan) dengan 10 pertanyaan per usia di 4 domain perkembangan (Gerak Kasar, Gerak Halus, Bicara & Bahasa, Sosialisasi & Kemandirian).\n- Analisis Cerdas Google Gemini AI + Local Fallback Engine: Menghasilkan ringkasan hasil skrining yang suportif beserta saran stimulasi berbasis pedoman Kemenkes RI. Jika layanan AI eksternal sedang tidak tersedia, sistem otomatis beralih ke mesin analisis klinis lokal (Local Engine) sehingga layanan tetap berjalan tanpa gangguan.\n- Kurva Pertumbuhan Antropometri WHO: Grafik interaktif Berat Badan (kg), Tinggi Badan (cm), dan Lingkar Kepala (cm) dibandingkan dengan garis putus-putus Median WHO, dilengkapi pencatatan manual berkala dan ekspor data ke format CSV.\n- Edukasi Tumbuh Kembang & Rekomendasi Aktivitas: Panduan pola asuh, aktivitas stimulasi harian di rumah sesuai kategori hasil skrining (Sesuai, Meragukan, Penyimpangan), serta tautan referensi resmi dari Kemenkes RI, IDAI, PrimaKu, WHO, dan UNICEF.\n- Telekonsultasi Real-time dengan Tenaga Kesehatan: Ruang komunikasi langsung antara orang tua dan tenaga kesehatan rujukan resmi (dokter spesialis anak, bidan, ahli gizi, kader) dengan indikator status online/offline dan jumlah pesan belum dibaca.\n- Puskesmas Finder & Navigasi Rute: Pencarian Puskesmas terdekat berdasarkan lokasi GPS, perkiraan IP, atau titik pilihan manual di peta Google Maps, lengkap dengan alamat, jarak, nomor telepon, dan rute berkendara.\n- Laporan Medis PDF Siap Cetak: Ringkasan hasil skrining KPSP, analisis AI, dan rekomendasi stimulasi dapat diunduh sebagai file PDF untuk dibawa saat berkonsultasi ke dokter atau Puskesmas.",
+      "answer": "- Skrining KPSP Terstandar Kemenkes RI: Mencakup 16 kelompok usia (3, 6, 9, 12, 15, 18, 21, 24, 30, 36, 42, 48, 54, 60, 66, dan 72 bulan) dengan 10 pertanyaan per usia di 4 domain perkembangan (Gerak Kasar, Gerak Halus, Bicara & Bahasa, Sosialisasi & Kemandirian).\n- Analisis Cerdas Google Gemini AI + Local Fallback Engine: Menghasilkan ringkasan hasil skrining yang suportif beserta saran stimulasi berbasis pedoman Kemenkes RI. Jika layanan AI eksternal sedang tidak tersedia, sistem otomatis beralih ke mesin analisis klinis lokal (Local Engine) sehingga layanan tetap berjalan tanpa gangguan.\n- Kurva Pertumbuhan Antropometri WHO: Grafik interaktif Berat Badan (kg), Tinggi Badan (cm), dan Lingkar Kepala (cm) dibandingkan dengan garis putus-putus Median WHO, dilengkapi pencatatan manual berkala dan ekspor data ke format CSV.\n- Edukasi Tumbuh Kembang & Rekomendasi Aktivitas: Panduan pola asuh, aktivitas stimulasi harian di rumah sesuai kategori hasil skrining (Sesuai, Meragukan, Penyimpangan), serta tautan referensi resmi dari Kemenkes RI, IDAI, PrimaKu, WHO, dan UNICEF.\n- Telekonsultasi Real-time dengan Tenaga Kesehatan: Ruang komunikasi langsung antara orang tua dan tenaga kesehatan rujukan resmi (dokter spesialis anak, bidan, ahli gizi, kader) dengan indikator status online/offline dan jumlah pesan belum dibaca.\n- Puskesmas Finder & Navigasi Rute: Pencarian Puskesmas terdekat berdasarkan lokasi GPS, perkiraan IP, atau titik pilihan manual di peta Google Maps, lengkap dengan alamat, jarak, nomor telepon, dan rute berkendara.\n- Laporan Medis PDF Siap Cetak: Ringkasan hasil skrining KPSP, analisis AI, dan rekomendasi stimulasi dapat diunduh sebagai file PDF untuk dibawa saat berkonsultasi ke dokter atau Puskesmas.\n- Asisten AI Kinar (Teks & Suara Live): Asisten AI resmi KINDO bernama Kinar (dari kata kinar/sinar yang berarti cahaya, dengan awalan Kin- yang terhubung ke KINDO) untuk menerangi panduan penggunaan fitur aplikasi, jadwal, serta ringkasan riwayat skrining anak milik akun yang sedang login. Kinar bukan pengganti diagnosis tenaga medis.",
       "action": null,
       "sourceFile": "01_tentang_kindo.md",
       "category": "general"

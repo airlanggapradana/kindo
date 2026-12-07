@@ -163,7 +163,7 @@ function appendTranscriptChunk(current: string, incoming: string): string {
 function describeMicError(error: unknown): string {
   const name = (error as { name?: string })?.name || '';
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-    return 'Izin mikrofon ditolak. Aktifkan izin mikrofon di browser untuk berbicara langsung dengan Rusdi.';
+    return 'Izin mikrofon ditolak. Aktifkan izin mikrofon di browser untuk berbicara langsung dengan Kinar.';
   }
   if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
     return 'Mikrofon tidak ditemukan di perangkat ini. Pastikan mikrofon terhubung lalu coba lagi.';
@@ -291,7 +291,7 @@ export class RusdiLiveSession {
         this.fail(
           error instanceof Error
             ? error.message
-            : 'Gagal memulai sesi suara live Rusdi. Silakan coba lagi.',
+            : 'Gagal memulai sesi suara live Kinar. Silakan coba lagi.',
         );
       }
     }
@@ -415,7 +415,7 @@ export class RusdiLiveSession {
         );
       }
       throw new Error(
-        payload.error || 'Sesi suara live Rusdi belum dapat dimulai. Silakan coba lagi.',
+        payload.error || 'Sesi suara live Kinar belum dapat dimulai. Silakan coba lagi.',
       );
     }
     return payload as LiveTokenResponse;

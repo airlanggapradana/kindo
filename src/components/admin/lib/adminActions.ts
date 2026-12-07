@@ -132,7 +132,7 @@ export const ACTION_META: Record<
   DELETE_USER_DATA: { labelId: 'Menghapus Data Pengguna (UU PDP)', labelEn: 'Deleted User Data (PDP)', tone: 'rose' },
   UPDATE_DATA_REQUEST: { labelId: 'Memperbarui Permintaan Data', labelEn: 'Updated Data Request', tone: 'blue' },
   UPDATE_CONTENT: { labelId: 'Memperbarui Konten Edukasi', labelEn: 'Updated Education Content', tone: 'emerald' },
-  TOGGLE_RUSDI: { labelId: 'Mengubah Status Rusdi AI', labelEn: 'Toggled Rusdi AI Status', tone: 'amber' },
+  TOGGLE_RUSDI: { labelId: 'Mengubah Status Kinar AI', labelEn: 'Toggled Kinar AI Status', tone: 'amber' },
   UPDATE_TICKET: { labelId: 'Membalas / Memperbarui Tiket', labelEn: 'Updated Support Ticket', tone: 'blue' },
   LOG_INCIDENT: { labelId: 'Mencatat Insiden Keamanan Data', labelEn: 'Logged Security Incident', tone: 'rose' },
 };

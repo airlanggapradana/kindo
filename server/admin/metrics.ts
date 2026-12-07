@@ -185,7 +185,7 @@ export async function getSystemHealthSnapshot() {
     warnings.push('GEMINI_API_KEY atau model generasi belum dikonfigurasi — analisis menggunakan fallback lokal.');
   }
   if (postgresStatus === 'unreachable') {
-    warnings.push('Database PostgreSQL Rusdi tidak terjangkau saat ini.');
+    warnings.push('Database PostgreSQL Kinar tidak terjangkau saat ini.');
   }
   if (!adminSdkConfigured) {
     warnings.push('Kredensial akun layanan Firebase Admin SDK belum aktif (suspend Auth & pembuatan Nakes atomik memakai fallback klien).');

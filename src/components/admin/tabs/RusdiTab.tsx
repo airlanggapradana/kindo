@@ -60,7 +60,7 @@ export default function RusdiTab({ userProfile, pushToast }: RusdiTabProps) {
     if (res.ok && res.data) {
       setStats(res.data);
     } else {
-      setError(res.error || 'Gagal memuat statistik Rusdi.');
+      setError(res.error || 'Gagal memuat statistik Kinar.');
     }
     setLoading(false);
   }, []);
@@ -84,11 +84,11 @@ export default function RusdiTab({ userProfile, pushToast }: RusdiTabProps) {
         targetType: 'system',
         details: { enabled: nextEnabled, reason },
       }).catch(() => {});
-      pushToast(`Rusdi AI ${nextEnabled ? 'diaktifkan' : 'dinonaktifkan'}`, nextEnabled ? 'success' : 'warning');
+      pushToast(`Kinar AI ${nextEnabled ? 'diaktifkan' : 'dinonaktifkan'}`, nextEnabled ? 'success' : 'warning');
       setToggleConfirmOpen(false);
       await loadStats();
     } else {
-      pushToast('Gagal mengubah status Rusdi', 'error', res.error);
+      pushToast('Gagal mengubah status Kinar', 'error', res.error);
     }
     setToggling(false);
   };
@@ -130,13 +130,13 @@ export default function RusdiTab({ userProfile, pushToast }: RusdiTabProps) {
               }`}
             >
               <Power className="w-4 h-4" aria-hidden="true" />
-              Rusdi: {stats.enabled ? 'AKTIF' : 'NONAKTIF'}
+              Kinar: {stats.enabled ? 'AKTIF' : 'NONAKTIF'}
             </button>
           )}
           <button
             type="button"
             onClick={loadStats}
-            aria-label={isEn ? 'Refresh Rusdi stats' : 'Muat ulang statistik Rusdi'}
+            aria-label={isEn ? 'Refresh Kinar stats' : 'Muat ulang statistik Kinar'}
             className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center cursor-pointer"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
@@ -222,10 +222,10 @@ export default function RusdiTab({ userProfile, pushToast }: RusdiTabProps) {
                 <ChartA11yWrapper
                   summaryLabel={
                     isEn
-                      ? `Rusdi AI feedback trend over the last 8 weeks: ${stats.feedback.total} total feedback, ${stats.feedback.helpfulRatePct}% helpful.`
-                      : `Tren umpan balik Rusdi AI 8 minggu terakhir: ${stats.feedback.total} total umpan balik, ${stats.feedback.helpfulRatePct}% membantu.`
+                      ? `Kinar AI feedback trend over the last 8 weeks: ${stats.feedback.total} total feedback, ${stats.feedback.helpfulRatePct}% helpful.`
+                      : `Tren umpan balik Kinar AI 8 minggu terakhir: ${stats.feedback.total} total umpan balik, ${stats.feedback.helpfulRatePct}% membantu.`
                   }
-                  tableCaption={isEn ? 'Rusdi AI Weekly Feedback Trend' : 'Data Tren Mingguan Umpan Balik Rusdi AI'}
+                  tableCaption={isEn ? 'Kinar AI Weekly Feedback Trend' : 'Data Tren Mingguan Umpan Balik Kinar AI'}
                   columns={[
                     { key: 'week', header: isEn ? 'Week' : 'Minggu', render: (row) => row.week },
                     { key: 'total', header: 'Total', render: (row) => row.total, align: 'right' },
@@ -255,7 +255,7 @@ export default function RusdiTab({ userProfile, pushToast }: RusdiTabProps) {
           <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[28px] p-5 sm:p-6 shadow-sm">
             <h3 className="font-bold text-slate-900 dark:text-white text-base mb-4">Riwayat Rilis Pengetahuan (PostgreSQL)</h3>
             {stats.releases.length === 0 ? (
-              <p className="text-xs text-slate-500">Belum ada rilis PostgreSQL yang terbaca. Rusdi menggunakan snapshot lokal ({stats.snapshot.version}).</p>
+              <p className="text-xs text-slate-500">Belum ada rilis PostgreSQL yang terbaca. Kinar menggunakan snapshot lokal ({stats.snapshot.version}).</p>
             ) : (
               <ResponsiveTable ariaLabel={isEn ? 'Knowledge base releases history' : 'Tabel riwayat rilis pengetahuan PostgreSQL'}>
                 <table className="w-full min-w-[560px] text-left border-collapse text-xs">
@@ -296,11 +296,11 @@ export default function RusdiTab({ userProfile, pushToast }: RusdiTabProps) {
 
       <ConfirmModal
         open={toggleConfirmOpen}
-        title={stats?.enabled ? 'Nonaktifkan Rusdi AI?' : 'Aktifkan Rusdi AI?'}
+        title={stats?.enabled ? 'Nonaktifkan Kinar AI?' : 'Aktifkan Kinar AI?'}
         description={
           stats?.enabled
-            ? 'Chatbot Rusdi akan sementara mengembalikan status tidak tersedia bagi pengguna hingga diaktifkan kembali.'
-            : 'Chatbot Rusdi akan kembali melayani pertanyaan pengguna.'
+            ? 'Chatbot Kinar akan sementara mengembalikan status tidak tersedia bagi pengguna hingga diaktifkan kembali.'
+            : 'Chatbot Kinar akan kembali melayani pertanyaan pengguna.'
         }
         confirmLabel={stats?.enabled ? 'Nonaktifkan' : 'Aktifkan'}
         tone={stats?.enabled ? 'warning' : 'primary'}

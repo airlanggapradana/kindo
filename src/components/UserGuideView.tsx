@@ -272,7 +272,7 @@ export default function UserGuideView({ userRole, isSignedIn, theme, onToggleThe
                 <p className="mb-3 flex items-center gap-2 px-3 text-sm font-bold"><List className="h-4 w-4" aria-hidden="true" />{en ? 'Contents' : 'Daftar isi'}</p>
                 {renderContents()}
               </div>
-              <p className="mt-4 px-3 text-sm leading-6 text-slate-500 dark:text-slate-400">{en ? 'Prefer a conversation? After signing in, ask Rusdi about KINDO’s features.' : 'Lebih nyaman bertanya? Setelah login, tanyakan cara menggunakan fitur KINDO melalui Rusdi.'}</p>
+              <p className="mt-4 px-3 text-sm leading-6 text-slate-500 dark:text-slate-400">{en ? 'Prefer a conversation? After signing in, ask Kinar about KINDO’s features.' : 'Lebih nyaman bertanya? Setelah login, tanyakan cara menggunakan fitur KINDO melalui Kinar.'}</p>
             </aside>
 
             <div className="min-w-0 space-y-4">

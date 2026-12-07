@@ -64,7 +64,7 @@ export function rusdiRouter(deps: RusdiRouterDeps = {}) {
       version: snapshot.version,
     });
   });
-  router.use((_req, res, next) => { if (!enabled()) { res.status(503).json({ error: 'Rusdi sementara tidak tersedia.' }); return; } next(); });
+  router.use((_req, res, next) => { if (!enabled()) { res.status(503).json({ error: 'Kinar sementara tidak tersedia.' }); return; } next(); });
   router.post('/chat', rateLimit(), async (req, res) => {
     const input = parseChatInput(req.body);
     if (!input) { res.status(400).json({ error: 'Pesan atau konteks percakapan tidak valid.' }); return; }
@@ -75,13 +75,13 @@ export function rusdiRouter(deps: RusdiRouterDeps = {}) {
       rememberIssued(answer.requestId, res.locals.uid, answer.knowledgeVersion);
       console.info(JSON.stringify({ tag: 'RUSDI', requestId: answer.requestId, mode: answer.mode, version: answer.knowledgeVersion, durationMs: Math.round(performance.now() - start) }));
       res.status(answer.mode === 'unavailable' ? 503 : 200).json(answer);
-    } catch { res.status(503).json({ error: 'Rusdi belum dapat menjawab. Silakan coba lagi.' }); }
+    } catch { res.status(503).json({ error: 'Kinar belum dapat menjawab. Silakan coba lagi.' }); }
   });
   router.post('/live/token', rateLimit(6, 60), async (req, res) => {
     const input = parseLiveTokenInput(req.body);
     if (!input) { res.status(400).json({ error: 'Parameter sesi suara live tidak valid.' }); return; }
     if (!isLiveVoiceConfigured() && !deps.createLiveToken) {
-      res.status(503).json({ error: 'Fitur suara live Rusdi belum tersedia saat ini.' });
+      res.status(503).json({ error: 'Fitur suara live Kinar belum tersedia saat ini.' });
       return;
     }
     const start = performance.now();
@@ -91,7 +91,7 @@ export function rusdiRouter(deps: RusdiRouterDeps = {}) {
       console.info(JSON.stringify({ tag: 'RUSDI_LIVE', action: 'token', model: payload.model, apiVersion: payload.apiVersion, version: payload.knowledgeVersion, durationMs: Math.round(performance.now() - start) }));
       res.json(payload);
     } catch {
-      res.status(503).json({ error: 'Sesi suara live Rusdi belum dapat dimulai. Silakan coba lagi atau gunakan chat teks.' });
+      res.status(503).json({ error: 'Sesi suara live Kinar belum dapat dimulai. Silakan coba lagi atau gunakan chat teks.' });
     }
   });
   router.post('/live/tool', rateLimit(30, 300), async (req, res) => {
@@ -104,7 +104,7 @@ export function rusdiRouter(deps: RusdiRouterDeps = {}) {
       if (result.requestId && result.requestId !== 'invalid-query') {
         rememberIssued(result.requestId, res.locals.uid, result.knowledgeVersion);
       }
-      res.locals.logSource = 'Rusdi Live Knowledge';
+      res.locals.logSource = 'Kinar Live Knowledge';
       console.info(JSON.stringify({ tag: 'RUSDI_LIVE', action: 'tool', tool: input.name, requestId: result.requestId, mode: result.mode, version: result.knowledgeVersion, durationMs: Math.round(performance.now() - start) }));
       res.status(result.mode === 'unavailable' ? 503 : 200).json(result);
     } catch {

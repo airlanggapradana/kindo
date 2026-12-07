@@ -18,10 +18,15 @@ import { isRusdiRuntimeEnabled, setRusdiRuntimeEnabled } from '../server/admin/m
 
 after(closeKnowledgePool);
 
-test('live system instruction enforces all Rusdi rules, includes verified stats/catalog, and excludes secrets', () => {
+test('live system instruction enforces all Kinar rules, includes verified stats/catalog, and excludes secrets', () => {
   const instruction = buildLiveSystemInstruction('DASHBOARD');
-  assert.match(instruction, /Rusdi/);
+  assert.match(instruction, /Kinar/);
   assert.match(instruction, /KINDO/);
+  assert.match(instruction, /kader Posyandu/);
+  assert.match(instruction, /1 sampai 3 kalimat/);
+  assert.match(instruction, /Kuesioner Pra Skrining Perkembangan/);
+  assert.match(instruction, /lebih dari satu profil anak/);
+  assert.match(instruction, /saya kurang yakin/);
   assert.match(instruction, /KHUSUS TOPIK KINDO/);
   assert.match(instruction, /BATASAN MEDIS/);
   assert.match(instruction, /119/);

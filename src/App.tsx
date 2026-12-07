@@ -1408,10 +1408,10 @@ export default function App() {
         <div className={cn(
           "flex-1 overflow-y-auto overflow-x-clip",
           (view === 'PARENT_CHAT_LIST' || view === 'PARENT_CHAT' || view === 'NAKES_CHAT')
-            ? "p-3 sm:p-5 lg:p-6 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-8 bg-slate-50 dark:bg-slate-950 flex flex-col h-full"
+            ? "p-3 sm:p-5 lg:p-6 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-8 bg-slate-50 dark:bg-slate-950 flex flex-col h-full"
             : view === 'QUESTIONNAIRE'
               ? "p-4 sm:p-6 lg:p-8 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] lg:pb-24 bg-slate-50 dark:bg-slate-950 w-full"
-              : "px-4 sm:px-6 py-6 sm:py-8 lg:px-10 lg:py-10 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] lg:pb-12 bg-white dark:bg-slate-900"
+              : "px-4 sm:px-6 py-6 sm:py-8 lg:px-10 lg:py-10 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] lg:pb-12 bg-white dark:bg-slate-900"
         )}>
           {userProfile && userProfile.role !== 'admin' && (view === 'DASHBOARD' || view === 'NAKES_DASHBOARD') && (
             <AnnouncementBanner userProfile={userProfile} />
