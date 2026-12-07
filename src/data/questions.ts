@@ -50,19 +50,19 @@ export const QUESTIONS_DATA: Record<AgeCategory, Question[]> = {
       id: "q_3_6",
       kategori: "Gerak Halus",
       pertanyaan: "Apakah kepala bayi dapat mengikuti gerakan benang ke kanan dan ke kiri?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1znojDLZnTUQiNe-B9XY0OPRbXHZB_hKS"
+      imageUrl: "/illustrations/kpsp/q_3_6.png"
     },
     {
       id: "q_3_7",
       kategori: "Gerak Halus",
       pertanyaan: "Apakah bayi dapat mengikuti arah benagn digerakkan ke samping sekitar 180 derajat?",
-      imageUrl: "https://lh3.googleusercontent.com/d/18wqpTasy-l_o2vQdqPT2wds9TOEv-VMl"
+      imageUrl: "/illustrations/kpsp/q_3_7.png"
     },
     {
       id: "q_3_8",
       kategori: "Gerak Kasar",
       pertanyaan: "Apakah bayi dapat mengangkat kepalanya seperti pada gambar?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1W102GfrmLSs6rkakYlYgNw7KMpikNaj4"
+      imageUrl: "/illustrations/kpsp/q_3_8.png"
     },
     {
       id: "q_3_9",
@@ -74,7 +74,7 @@ export const QUESTIONS_DATA: Record<AgeCategory, Question[]> = {
       id: "q_3_10",
       kategori: "Gerak Kasar",
       pertanyaan: "Apakah bayi dapat mengangkat kepalanya dengan tegak seperti pada gambar?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1Ze36ylaoucRZAkD_TSSawugDn4eKs50f"
+      imageUrl: "/illustrations/kpsp/q_3_10.png"
     }
   ],
   "6_bulan": [
@@ -82,31 +82,31 @@ export const QUESTIONS_DATA: Record<AgeCategory, Question[]> = {
       id: "q_6_1",
       kategori: "Gerak Halus",
       pertanyaan: "Apakah bayi dapat mengikuti arah benang digerakkan ke samping sekitar 180 derajat?",
-      imageUrl: "https://lh3.googleusercontent.com/d/12LgXs1gREQwOUpIkEHY4FrYyqEnAJeJ0"
+      imageUrl: "/illustrations/kpsp/q_6_1.png"
     },
     {
       id: "q_6_2",
       kategori: "Gerak Kasar",
       pertanyaan: "Apakah bayi dapat mempertahankan lehernya saat kedua tangan diangkat/ditarik ke posisi duduk?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1arU4hWiAaqn68YqtPlSy8Z7EoW4TLU8r"
+      imageUrl: "/illustrations/kpsp/q_6_2.jpg"
     },
     {
       id: "q_6_3",
       kategori: "Gerak Kasar",
       pertanyaan: "Apakah bayi dapat mengangkat dada saat tengkurap dengan lengan sebagai penyangga?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1NnmUMNRrdeEnfDbvhzEsu4ugVos6-l8U"
+      imageUrl: "/illustrations/kpsp/q_6_3.jpg"
     },
     {
       id: "q_6_4",
       kategori: "Gerak Kasar",
       pertanyaan: "Apakah kepala bayi tetap tegak saat dipangku?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1UpPgTgJITxgtMgQHpW5c8yWBqp7sn6I9"
+      imageUrl: "/illustrations/kpsp/q_6_4.png"
     },
     {
       id: "q_6_5",
       kategori: "Gerak Halus",
       pertanyaan: "Apakah bayi dapat menggenggam mainan atau pensil saat diletakkan ditelapak tangannya?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1mYmkHwSErTDuXdZOUYPb_2tBC08mwxVL"
+      imageUrl: "/illustrations/kpsp/q_6_5.png"
     },
     {
       id: "q_6_6",
@@ -139,7 +139,7 @@ export const QUESTIONS_DATA: Record<AgeCategory, Question[]> = {
       id: "q_9_1",
       kategori: "Gerak Halus",
       pertanyaan: "Apakah bayi dapat mengambil manik-manik/benda kecil dengan ibu jari dan jari telunjuk?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1q12Q2lcx42R1_lGh2UA8TFTyXLljKeg7"
+      imageUrl: "/illustrations/kpsp/q_9_1.png"
     },
     {
       id: "q_9_2",
@@ -198,7 +198,7 @@ export const QUESTIONS_DATA: Record<AgeCategory, Question[]> = {
       id: "q_12_2",
       kategori: "Gerak Halus",
       pertanyaan: "Apakah anak dapat mengambil manik-manik/benda kecil dengan ibu jari dan jari telunjuk?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1TLp6aQmRuZx2QMDOdDZEB4phkFC51Agf"
+      imageUrl: "/illustrations/kpsp/q_12_2.png"
     },
     {
       id: "q_12_3",
@@ -214,7 +214,7 @@ export const QUESTIONS_DATA: Record<AgeCategory, Question[]> = {
       id: "q_12_5",
       kategori: "Gerak Kasar",
       pertanyaan: "Apakah anak dapat mengangkat \nbadannya ke posisi berdiri tanpa bantuan?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1Y4RkUJeS3UofhTDppCzneqLNoxxzh1Bx"
+      imageUrl: "/illustrations/kpsp/q_12_5.jpg"
     },
     {
       id: "q_12_6",
@@ -247,7 +247,7 @@ export const QUESTIONS_DATA: Record<AgeCategory, Question[]> = {
       id: "q_15_1",
       kategori: "Gerak Halus",
       pertanyaan: "Apakah anak dapat membenturkan 2 kubus dengan kedua tangan?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1PBc1bacREjollIdbf6rmad6k6okt0p94"
+      imageUrl: "/illustrations/kpsp/q_15_1.jpg"
     },
     {
       id: "q_15_2",
@@ -293,7 +293,7 @@ export const QUESTIONS_DATA: Record<AgeCategory, Question[]> = {
       id: "q_15_10",
       kategori: "Gerak Kasar",
       pertanyaan: "Apakah anak dapat berjalan dengan baik tanpa terhuyung?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1ElOxaBY4fqF-K8j-vnHs4rPDdawqvaGo"
+      imageUrl: "/illustrations/kpsp/q_15_10.jpg"
     }
   ],
   "18_bulan": [
@@ -331,7 +331,7 @@ export const QUESTIONS_DATA: Record<AgeCategory, Question[]> = {
       id: "q_18_7",
       kategori: "Gerak Kasar",
       pertanyaan: "Apakah anak dapat mengambil benda dilantai dengan cara membungkuk kemudian berdiri?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1Wb_Q2Trh2sPTNXo-tGnNODFEKGSjlsUB"
+      imageUrl: "/illustrations/kpsp/q_18_7.jpg"
     },
     {
       id: "q_18_8",
@@ -364,7 +364,7 @@ export const QUESTIONS_DATA: Record<AgeCategory, Question[]> = {
       id: "q_21_3",
       kategori: "Bicara dan Bahasa",
       pertanyaan: "Sebutkan gambar dibawah ini, Apakah anak dapat menunjukkan minimal 1 gambar?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1xKtdjKhDcBdmWWyiG3z6Iae8izp_leng"
+      imageUrl: "/illustrations/kpsp/q_21_3.jpg"
     },
     {
       id: "q_21_4",
@@ -395,7 +395,7 @@ export const QUESTIONS_DATA: Record<AgeCategory, Question[]> = {
       id: "q_21_9",
       kategori: "Gerak Kasar",
       pertanyaan: "Apakah anak dapat mengambil benda dilantai dengan cara membungkuk kemudian berdiri?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1up9UKPUU20a2rYl1KM22M-wUVgjMQ4SI"
+      imageUrl: "/illustrations/kpsp/q_21_9.jpg"
     },
     {
       id: "q_21_10",
@@ -460,19 +460,19 @@ export const QUESTIONS_DATA: Record<AgeCategory, Question[]> = {
       id: "q_30_1",
       kategori: "Gerak Halus",
       pertanyaan: "Apakah anak dapat menyusun 4 kubus keatas membentuk kereta api?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1CY0fonFTVPEGOTRJVKDouS7b10MNbvxs"
+      imageUrl: "/illustrations/kpsp/q_30_1.jpg"
     },
     {
       id: "q_30_2",
       kategori: "Gerak Halus",
       pertanyaan: "Apakah anak bisa menirukan membuat garis lurus seperti gambar dibawah ini?\nContoh: minta anak menirukan garis yang anda buat kira-kira 2 cm",
-      imageUrl: "https://lh3.googleusercontent.com/d/1-ydvjY4NZ-XHa4B0Jp21zku-lUJPvCq8"
+      imageUrl: "/illustrations/kpsp/q_30_2.png"
     },
     {
       id: "q_30_3",
       kategori: "Bicara dan Bahasa",
       pertanyaan: "Apakah anak dapat menyebutkan nama 2 gambar dibawah? \njika anak menyebutkan suara hewannya maka tidak terhitung",
-      imageUrl: "https://lh3.googleusercontent.com/d/1q1hrp3oQjHRr9V4By69g2QY7qULoVRDJ"
+      imageUrl: "/illustrations/kpsp/q_30_3.jpg"
     },
     {
       id: "q_30_4",
@@ -520,13 +520,13 @@ export const QUESTIONS_DATA: Record<AgeCategory, Question[]> = {
       id: "q_36_2",
       kategori: "Gerak Halus",
       pertanyaan: "Apakah anak bisa menirukan membuat garis lurus kebawah?\nContoh: minta anak menirukan garis yang anda buat",
-      imageUrl: "https://lh3.googleusercontent.com/d/1iyvPbjqKshjsiQ5-JsDrdwLMeS8H6wnR"
+      imageUrl: "/illustrations/kpsp/q_36_2.png"
     },
     {
       id: "q_36_3",
       kategori: "Bicara dan Bahasa",
       pertanyaan: "Apakah anak dapat menyebutkan nama 4 gambar dibawah (bukan suara)?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1Z5xJBQtUJQo2GlofU4P38gS0SFbe-Dhu"
+      imageUrl: "/illustrations/kpsp/q_36_3.jpg"
     },
     {
       id: "q_36_4",
@@ -569,7 +569,7 @@ export const QUESTIONS_DATA: Record<AgeCategory, Question[]> = {
       id: "q_42_1",
       kategori: "Gerak Halus",
       pertanyaan: "Apakah anak bisa menirukan membuat garis lurus kebawah?\nContoh: minta anak menirukan garis yang anda buat",
-      imageUrl: "https://lh3.googleusercontent.com/d/1bWoMqhy_kZ_rALyC9w-3DeOolbbOMC_3"
+      imageUrl: "/illustrations/kpsp/q_42_1.png"
     },
     {
       id: "q_42_2",
@@ -580,7 +580,7 @@ export const QUESTIONS_DATA: Record<AgeCategory, Question[]> = {
       id: "q_42_3",
       kategori: "Bicara dan Bahasa",
       pertanyaan: "Apakah anak dapat menunjukkan 2 kegiatan dari gambar yang ada?\nContoh: Mana yang terbang?, mana yang berbicara? manan yang menggonggong, mana yang mengeong?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1hDJbNLVyCWB7KKc0RJpkoEjlOod8hPMI"
+      imageUrl: "/illustrations/kpsp/q_42_3.jpg"
     },
     {
       id: "q_42_4",
@@ -591,7 +591,7 @@ export const QUESTIONS_DATA: Record<AgeCategory, Question[]> = {
       id: "q_42_5",
       kategori: "Bicara dan Bahasa",
       pertanyaan: "Apakah anak dapat menyebutkan 1 warna?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1n8ULOJPotNxvsqm51zVcvbYYps8Bh78N"
+      imageUrl: "/illustrations/kpsp/q_42_5.jpg"
     },
     {
       id: "q_42_6",
@@ -617,7 +617,7 @@ export const QUESTIONS_DATA: Record<AgeCategory, Question[]> = {
       id: "q_42_10",
       kategori: "Gerak Kasar",
       pertanyaan: "Apakah anak dapat berdiri dengan 1 kaki selama 1 detik atau lebih?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1K9U3dHtZX-b9wfd9bzhYvD77ywpGdbdf"
+      imageUrl: "/illustrations/kpsp/q_42_10.jpg"
     }
   ],
   "48_bulan": [
@@ -637,7 +637,7 @@ export const QUESTIONS_DATA: Record<AgeCategory, Question[]> = {
       id: "q_48_3",
       kategori: "Bicara dan Bahasa",
       pertanyaan: "Apakah anak dapat menunjukkan 2 kegiatan dari gambar yang ada?\nContoh: Mana yang terbang?, mana yang berbicara? manan yang menggonggong, mana yang mengeong?",
-      imageUrl: "https://lh3.googleusercontent.com/d/1hDJbNLVyCWB7KKc0RJpkoEjlOod8hPMI"
+      imageUrl: "/illustrations/kpsp/q_42_3.jpg"
     },
     {
       id: "q_48_4",

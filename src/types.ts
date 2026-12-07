@@ -43,6 +43,50 @@ export interface UserProfile {
   consents?: UserConsentRecord[];
 }
 
+export interface NakesDirectoryEntry {
+  uid: string;
+  name: string;
+  specialty?: string;
+  province?: string;
+  regency?: string;
+  district?: string;
+  village?: string;
+  isVerified: boolean;
+  isOnline?: boolean;
+  lastActive?: any;
+  photoURL?: string;
+  avatar?: string;
+  updatedAt?: any;
+}
+
+export type ChildTaskCategory =
+  | 'gerak_kasar'
+  | 'gerak_halus'
+  | 'bicara_bahasa'
+  | 'kemandirian'
+  | 'skrining'
+  | 'antropometri';
+
+export type ChildTaskFrequency = 'harian' | 'mingguan' | 'sekali';
+
+export interface ChildTask {
+  id: string;
+  userId: string;
+  profileId: string;
+  title: string;
+  titleEn?: string;
+  description: string;
+  descriptionEn?: string;
+  category: ChildTaskCategory;
+  frequency: ChildTaskFrequency;
+  source: 'auto_kpsp' | 'auto_schedule' | 'custom';
+  completed: boolean;
+  completedDates?: string[];
+  dueDate?: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
 export type AdminAction =
   | 'VERIFY_NAKES'
   | 'REJECT_NAKES'

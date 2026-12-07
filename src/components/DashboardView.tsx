@@ -13,6 +13,7 @@ import {
 import { format, differenceInMonths } from 'date-fns';
 import { id as idLocale, enUS } from 'date-fns/locale';
 import { cn, formatIndonesianName, formatAgeCategory } from '../lib/utils';
+import { clearScreeningDraft, findLatestChildDraft, type ScreeningDraft } from '../lib/screeningDraft';
 import PuskesmasMapModal from './DeferredPuskesmasMapModal';
 import StatusBadge from './domain/StatusBadge';
 import ScreeningTimeline from './ScreeningTimeline';
@@ -443,6 +444,16 @@ export default function DashboardView({
   };
 
   const latestScreening = history.length > 0 ? history[0] : null;
+  const [pendingDraft, setPendingDraft] = useState<ScreeningDraft | null>(null);
+
+  useEffect(() => {
+    const uid = auth.currentUser?.uid;
+    if (!uid || !activeProfileId) {
+      setPendingDraft(null);
+      return;
+    }
+    setPendingDraft(findLatestChildDraft(uid, activeProfileId));
+  }, [activeProfileId, history.length]);
 
   if (!profile) return null;
 
@@ -553,6 +564,51 @@ export default function DashboardView({
       transition={{ duration: 0.3 }}
       className="w-full mx-auto space-y-6 pb-8 font-sans"
     >
+      {/* Pending Auto-Saved Screening Draft Banner */}
+      {pendingDraft && (
+        <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+              <FileText className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="font-bold text-amber-900 dark:text-amber-200 text-base">
+                {isEn
+                  ? `Unfinished KPSP ${formatAgeCategory(pendingDraft.ageCategory)} Draft`
+                  : `Draf Skrining KPSP ${formatAgeCategory(pendingDraft.ageCategory)} Belum Selesai`}
+              </h2>
+              <p className="text-sm text-amber-800/90 dark:text-amber-300/90 mt-0.5 leading-relaxed">
+                {isEn
+                  ? `${Object.keys(pendingDraft.answers).length} of 10 questions were auto-saved. Continue where you left off.`
+                  : `${Object.keys(pendingDraft.answers).length} dari 10 pertanyaan tersimpan otomatis. Lanjutkan dari pertanyaan terakhir.`}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                if (auth.currentUser?.uid && activeProfileId) {
+                  clearScreeningDraft(auth.currentUser.uid, activeProfileId, pendingDraft.ageCategory);
+                }
+                setPendingDraft(null);
+              }}
+              className="min-h-11 px-4 rounded-xl border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 text-xs sm:text-sm font-bold cursor-pointer"
+            >
+              {isEn ? 'Discard' : 'Hapus Draf'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onStartQuestionnaire(pendingDraft.ageCategory)}
+              className="min-h-11 px-5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-sm cursor-pointer"
+            >
+              <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+              <span>{isEn ? 'Resume Draft' : 'Lanjutkan Draf'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Alert Jadwal Skrining Berikutnya per Section 4.3 */}
       {isTimeForScreening && !loadingHistory && (
         <div className="bg-[#F0FDFA] dark:bg-teal-950/30 border border-[#99F6E4] dark:border-teal-800/60 rounded-3xl p-4 sm:p-5 flex items-start gap-3.5 sm:gap-4 shadow-xs">

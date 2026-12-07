@@ -22,3 +22,5 @@ tmp_*.txt
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+future_updates.md

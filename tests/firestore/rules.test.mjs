@@ -134,3 +134,87 @@ test('content overrides are readable by signed-in users and writable only by adm
   await assertFails(setDoc(doc(db('parent1'),'content/sesuai'), { title:'Hack', status:'published', version:2 }));
   await assertSucceeds(getDoc(doc(db('parent1'),'content/sesuai')));
 });
+
+test('parents cannot read private nakes user documents (email/SIP), only sanitized nakesDirectory', async () => {
+  await assertFails(getDoc(doc(db('parent1'), 'users/nakes1')));
+  await assertSucceeds(setDoc(doc(db('admin'), 'nakesDirectory/nakes1'), {
+    uid: 'nakes1',
+    name: 'Dr. Nakes Satu',
+    regency: 'Surakarta',
+    isVerified: true,
+    isOnline: true,
+  }));
+  await assertSucceeds(getDoc(doc(db('parent1'), 'nakesDirectory/nakes1')));
+  await assertFails(setDoc(doc(db('admin'), 'nakesDirectory/nakes2'), {
+    uid: 'nakes2',
+    name: 'Dr. Leak',
+    email: 'leak@test.invalid',
+    sip: 'SIP-SECRET',
+    isVerified: true,
+  }));
+  await assertSucceeds(setDoc(doc(db('nakes1'), 'nakesDirectory/nakes1'), {
+    uid: 'nakes1',
+    name: 'Dr. Nakes Satu',
+    isVerified: true,
+    isOnline: false,
+  }));
+  await assertFails(setDoc(doc(db('parent1'), 'nakesDirectory/nakes1'), {
+    uid: 'nakes1',
+    name: 'Spoofed',
+    isVerified: true,
+  }));
+});
+
+test('childTasks restrict writes to parent owner and allow read by approved nakes', async () => {
+  const taskPayload = {
+    userId: 'parent1',
+    profileId: 'child1',
+    title: 'Latih duduk mandiri',
+    description: 'Lakukan 10 menit per hari',
+    category: 'gerak_kasar',
+    frequency: 'harian',
+    source: 'auto_kpsp',
+    completed: false,
+    updatedAt: serverTimestamp(),
+  };
+  await assertSucceeds(setDoc(doc(db('parent1'), 'childTasks/task1'), taskPayload));
+  await assertFails(setDoc(doc(db('parent1'), 'childTasks/task_foreign'), { ...taskPayload, profileId: 'child2' }));
+  await assertSucceeds(getDoc(doc(db('nakes1'), 'childTasks/task1')));
+  await assertFails(getDoc(doc(db('nakes2'), 'childTasks/task1')));
+  await assertFails(getDoc(doc(db('parent2'), 'childTasks/task1')));
+});
+
+test('parent can enqueue followUps only for own high-risk (<7) screening result', async () => {
+  await environment.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'questionnaireResults/risk1'), {
+      userId: 'parent1',
+      profileId: 'child1',
+      ageCategory: '12_bulan',
+      answers: {},
+      totalScore: 5,
+      createdAt: new Date(),
+    });
+  });
+  await assertSucceeds(setDoc(doc(db('parent1'), 'followUps/risk1'), {
+    resultId: 'risk1',
+    userId: 'parent1',
+    profileId: 'child1',
+    assignedNakesId: 'nakes1',
+    status: 'assigned_pending',
+    lastActionAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(db('parent1'), 'followUps/result1'), {
+    resultId: 'result1',
+    userId: 'parent1',
+    profileId: 'child1',
+    status: 'unassigned',
+    lastActionAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(db('parent2'), 'followUps/risk1'), {
+    resultId: 'risk1',
+    userId: 'parent2',
+    profileId: 'child2',
+    status: 'unassigned',
+    lastActionAt: serverTimestamp(),
+  }));
+});

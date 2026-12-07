@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { getRateLimitStoreMode } from '../http.ts';
 import { getPool } from '../rusdi/database.ts';
 import { hasAdminSdkCredentials } from './auth.ts';
 
@@ -201,6 +202,7 @@ export async function getSystemHealthSnapshot() {
       rusdiEnabled: isRusdiRuntimeEnabled(),
       postgresStatus,
       adminSdkConfigured,
+      rateLimitStore: getRateLimitStoreMode(),
     },
     summary: {
       totalAiCalls,

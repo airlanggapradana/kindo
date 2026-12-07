@@ -2,6 +2,73 @@ import { Router } from 'express';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminAuth, getAdminDb, hasAdminSdkCredentials } from './auth.ts';
 
+function buildServerNakesDirectoryDoc(uid: string, data: Record<string, any>) {
+  const doc: Record<string, unknown> = {
+    uid,
+    name: typeof data.name === 'string' && data.name.trim() ? data.name.trim() : 'Tenaga Kesehatan',
+    isVerified: Boolean(data.isVerified),
+    updatedAt: FieldValue.serverTimestamp(),
+  };
+  for (const field of ['specialty', 'province', 'regency', 'district', 'village', 'photoURL', 'avatar'] as const) {
+    if (typeof data[field] === 'string' && data[field].trim()) {
+      doc[field] = data[field].trim();
+    }
+  }
+  return doc;
+}
+
+export interface UserDeletionSummary {
+  children: number;
+  results: number;
+  messages: number;
+  followUps: number;
+  supportTickets: number;
+  childTasks: number;
+}
+
+export async function deleteAllUserDerivedData(
+  db: ReturnType<typeof getAdminDb>,
+  targetUid: string,
+): Promise<UserDeletionSummary> {
+  const [childrenSnap, resultsSnap, sentSnap, recvSnap, followUpsSnap, ticketsSnap, tasksSnap] = await Promise.all([
+    db.collection('childProfiles').where('userId', '==', targetUid).get(),
+    db.collection('questionnaireResults').where('userId', '==', targetUid).get(),
+    db.collection('messages').where('senderId', '==', targetUid).get(),
+    db.collection('messages').where('receiverId', '==', targetUid).get(),
+    db.collection('followUps').where('userId', '==', targetUid).get(),
+    db.collection('supportTickets').where('userId', '==', targetUid).get(),
+    db.collection('childTasks').where('userId', '==', targetUid).get(),
+  ]);
+
+  const seenPaths = new Set<string>();
+  const refsToDelete: FirebaseFirestore.DocumentReference[] = [];
+  for (const snap of [childrenSnap, resultsSnap, sentSnap, recvSnap, followUpsSnap, ticketsSnap, tasksSnap]) {
+    for (const d of snap.docs) {
+      if (!seenPaths.has(d.ref.path)) {
+        seenPaths.add(d.ref.path);
+        refsToDelete.push(d.ref);
+      }
+    }
+  }
+
+  for (let i = 0; i < refsToDelete.length; i += 400) {
+    const batch = db.batch();
+    refsToDelete.slice(i, i + 400).forEach((ref) => batch.delete(ref));
+    await batch.commit();
+  }
+
+  await db.collection('nakesDirectory').doc(targetUid).delete().catch(() => {});
+
+  return {
+    children: childrenSnap.size,
+    results: resultsSnap.size,
+    messages: sentSnap.size + recvSnap.size,
+    followUps: followUpsSnap.size,
+    supportTickets: ticketsSnap.size,
+    childTasks: tasksSnap.size,
+  };
+}
+
 export function mountAdminUserRoutes(router: Router) {
   // Atomic Nakes registration (fixes B-5, B-6, B-7, B-12)
   router.post('/nakes', async (req, res) => {
@@ -72,6 +139,17 @@ export function mountAdminUserRoutes(router: Router) {
         villageCode: villageCode || '',
         createdAt: new Date().toISOString(),
       });
+
+      await db.collection('nakesDirectory').doc(createdUid).set(
+        buildServerNakesDirectoryDoc(createdUid, {
+          name: name.trim(),
+          province: province || '',
+          regency: regency || '',
+          district: district || '',
+          village: village || '',
+          isVerified: true,
+        }),
+      );
 
       await db.collection('adminLogs').add({
         action: 'ADD_NAKES',
@@ -148,6 +226,9 @@ export function mountAdminUserRoutes(router: Router) {
       });
       await auth.updateUser(targetUid, { disabled: true });
       await auth.revokeRefreshTokens(targetUid);
+      if (targetDoc.data()?.role === 'nakes') {
+        await db.collection('nakesDirectory').doc(targetUid).delete().catch(() => {});
+      }
       await db.collection('adminLogs').add({
         action: 'SUSPEND_USER',
         adminId: res.locals.uid,
@@ -196,6 +277,12 @@ export function mountAdminUserRoutes(router: Router) {
         suspendedAt: FieldValue.delete(),
         sessionsRevokedAt: Math.floor(Date.now() / 1000),
       });
+      if (targetDoc.data()?.role === 'nakes' && targetDoc.data()?.isVerified === true) {
+        await db.collection('nakesDirectory').doc(targetUid).set(
+          buildServerNakesDirectoryDoc(targetUid, targetDoc.data()!),
+          { merge: true },
+        );
+      }
       await db.collection('adminLogs').add({
         action: 'REACTIVATE_USER',
         adminId: res.locals.uid,
@@ -283,32 +370,13 @@ export function mountAdminUserRoutes(router: Router) {
           if (error?.code !== 'auth/user-not-found') throw error;
         }
 
-        const [childrenSnap, resultsSnap, sentSnap, recvSnap] = await Promise.all([
-          db.collection('childProfiles').where('userId', '==', targetUid).get(),
-          db.collection('questionnaireResults').where('userId', '==', targetUid).get(),
-          db.collection('messages').where('senderId', '==', targetUid).get(),
-          db.collection('messages').where('receiverId', '==', targetUid).get(),
-        ]);
-
-        const docsToDelete = [
-          ...childrenSnap.docs,
-          ...resultsSnap.docs,
-          ...sentSnap.docs,
-          ...recvSnap.docs,
-        ];
-
-        // Delete in batches of 400
-        for (let i = 0; i < docsToDelete.length; i += 400) {
-          const batch = db.batch();
-          docsToDelete.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
-          await batch.commit();
-        }
+        const deleted = await deleteAllUserDerivedData(db, targetUid);
         await profileRef.delete();
 
         await reqRef.update({
           status: 'completed',
           completedAt: FieldValue.serverTimestamp(),
-          adminNote: `Dihapus otomatis: ${childrenSnap.size} profil anak, ${resultsSnap.size} hasil skrining, ${sentSnap.size + recvSnap.size} pesan.`,
+          adminNote: `Dihapus otomatis: ${deleted.children} profil anak, ${deleted.results} hasil skrining, ${deleted.messages} pesan, ${deleted.followUps} tindak lanjut, ${deleted.supportTickets} tiket bantuan, ${deleted.childTasks} tugas anak.`,
         });
 
         await db.collection('adminLogs').add({
@@ -319,20 +387,19 @@ export function mountAdminUserRoutes(router: Router) {
           targetType: 'data_request',
           details: {
             requestId,
-            deletedChildren: childrenSnap.size,
-            deletedResults: resultsSnap.size,
-            deletedMessages: sentSnap.size + recvSnap.size,
+            deletedChildren: deleted.children,
+            deletedResults: deleted.results,
+            deletedMessages: deleted.messages,
+            deletedFollowUps: deleted.followUps,
+            deletedSupportTickets: deleted.supportTickets,
+            deletedChildTasks: deleted.childTasks,
           },
           timestamp: FieldValue.serverTimestamp(),
         });
 
         res.json({
           ok: true,
-          deleted: {
-            children: childrenSnap.size,
-            results: resultsSnap.size,
-            messages: sentSnap.size + recvSnap.size,
-          },
+          deleted,
         });
         return;
       }

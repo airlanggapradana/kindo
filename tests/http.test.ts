@@ -2,7 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { once } from 'node:events';
-import { createRequireUser, requireUser, rateLimit } from '../server/http.ts';
+import {
+  createMemoryRateLimitStore,
+  createPostgresRateLimitStore,
+  createRequireUser,
+  requireUser,
+  rateLimit,
+  type RateLimitStore,
+} from '../server/http.ts';
 
 test('authentication rejects missing and malformed tokens before invoking endpoint', async () => {
   let reached = false;
@@ -46,10 +53,57 @@ test('only a valid Firebase session with an active profile reaches protected rou
 });
 test('quota returns 429 with retry information and ignores spoofed UID body', async () => {
   const app = express(); app.use(express.json()); app.use((_req,res,next)=>{res.locals.uid='verified-user';next();});
-  app.post('/chat',rateLimit(2,2),(_req,res)=>{res.json({ok:true});});
+  app.post('/chat',rateLimit(2,2,{ store: createMemoryRateLimitStore(), scope: 'test_chat' }),(_req,res)=>{res.json({ok:true});});
   const server = app.listen(0,'127.0.0.1'); await once(server,'listening');
   try {
     const url = `http://127.0.0.1:${(server.address() as any).port}/chat`;
     for (let i=0;i<3;i++) { const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:`forged-${i}`})}); assert.equal(response.status,i<2?200:429); if(i===2) assert.equal(response.headers.get('Retry-After'),'60'); await response.arrayBuffer(); }
   } finally { await new Promise<void>(resolve=>server.close(()=>resolve())); }
+});
+
+test('shared PostgreSQL rate limit store enforces combined quota across multiple server instances and falls back on error', async () => {
+  const table = new Map<string, number>();
+  const fakePool = {
+    async query(_sql: string, params?: unknown[]) {
+      if (!params) return { rows: [] };
+      const [keys, kinds, windows] = params as [string[], string[], number[]];
+      const rows = keys.map((k, idx) => {
+        const pk = `${k}|${kinds[idx]}|${windows[idx]}`;
+        const next = (table.get(pk) ?? 0) + 1;
+        table.set(pk, next);
+        return { bucket_key: k, window_kind: kinds[idx], hit_count: next };
+      });
+      return { rows };
+    },
+  };
+
+  const sharedStoreA = createPostgresRateLimitStore(() => fakePool);
+  const sharedStoreB = createPostgresRateLimitStore(() => fakePool);
+
+  const app = express();
+  app.use((_req, res, next) => { res.locals.uid = 'multi-instance-user'; next(); });
+  app.get('/instance-a', rateLimit(2, 10, { scope: 'shared_ai', store: sharedStoreA }), (_req, res) => res.json({ ok: 'a' }));
+  app.get('/instance-b', rateLimit(2, 10, { scope: 'shared_ai', store: sharedStoreB }), (_req, res) => res.json({ ok: 'b' }));
+
+  const failingStore: RateLimitStore = {
+    mode: 'postgres',
+    async consume() { throw new Error('DB down'); },
+  };
+  app.get('/fallback', rateLimit(1, 5, { scope: 'fallback_test', store: failingStore, fallbackStore: createMemoryRateLimitStore() }), (_req, res) => res.json({ ok: 'fallback' }));
+
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const base = `http://127.0.0.1:${(server.address() as any).port}`;
+    assert.equal((await fetch(`${base}/instance-a`)).status, 200);
+    assert.equal((await fetch(`${base}/instance-b`)).status, 200);
+    // 3rd request hits combined quota across both instances
+    assert.equal((await fetch(`${base}/instance-a`)).status, 429);
+
+    // Fallback store kicks in cleanly when primary throws
+    assert.equal((await fetch(`${base}/fallback`)).status, 200);
+    assert.equal((await fetch(`${base}/fallback`)).status, 429);
+  } finally {
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
 });

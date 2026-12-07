@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   collection,
+  deleteDoc,
   doc,
   DocumentSnapshot,
   getCountFromServer,
@@ -9,6 +10,7 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   startAfter,
   updateDoc,
   where,
@@ -31,6 +33,7 @@ import { AdminLog, UserProfile, UserRole } from '../../../types';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { cn } from '../../../lib/utils';
 import ConfirmModal from '../components/ConfirmModal';
+import { buildNakesDirectoryPayload } from '../../../lib/nakesDirectory';
 import { ToastTone } from '../components/AdminToast';
 import {
   ACTION_META,
@@ -195,6 +198,9 @@ export default function UsersTab({ userProfile, pushToast, onStatsChanged }: Use
           suspendedAt: serverTimestamp(),
           sessionsRevokedAt: Math.floor(Date.now() / 1000),
         });
+        if (suspendTarget.role === 'nakes') {
+          await deleteDoc(doc(db, 'nakesDirectory', suspendTarget.uid)).catch(() => {});
+        }
         await writeAdminLog({
           action: 'SUSPEND_USER',
           adminProfile: userProfile,
@@ -235,6 +241,13 @@ export default function UsersTab({ userProfile, pushToast, onStatsChanged }: Use
           suspendedReason: '',
           sessionsRevokedAt: Math.floor(Date.now() / 1000),
         });
+        if (u.role === 'nakes' && u.isVerified) {
+          await setDoc(
+            doc(db, 'nakesDirectory', u.uid),
+            buildNakesDirectoryPayload(u, { isVerified: true }),
+            { merge: true },
+          ).catch(() => {});
+        }
         await writeAdminLog({
           action: 'REACTIVATE_USER',
           adminProfile: userProfile,

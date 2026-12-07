@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect, useRef } from 'react';
+import { lazy, Suspense, useCallback, useLayoutEffect, useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import type { AgeCategory, ChildProfile, UserProfile } from './types';
@@ -8,6 +8,9 @@ import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { doc, setDoc, updateDoc, serverTimestamp, collection, query, where, getDocs, onSnapshot, runTransaction } from 'firebase/firestore';
 import { auth, db } from './lib/firebase';
 import { consumeGoogleRedirectResult, getGoogleAuthErrorMessage, isGoogleLinked, linkGoogleAccount } from './lib/googleAuth';
+import { buildNakesDirectoryPayload } from './lib/nakesDirectory';
+import { authorizedFetch } from './lib/api';
+import { clearScreeningDraft, loadScreeningDraft, saveScreeningDraft } from './lib/screeningDraft';
 import BottomNav from './components/domain/BottomNav';
 import { KindoTransitionCurtain, PageMotionWrapper, KINDO_LOGO_URL } from './components/PageTransition';
 import { useLanguage } from './contexts/LanguageContext';
@@ -28,12 +31,13 @@ const KonsultasiNakesView = lazy(() => import('./components/KonsultasiNakesView'
 const QuestionnaireView = lazy(() => import('./components/QuestionnaireView'));
 const ResultView = lazy(() => import('./components/ResultView'));
 const EdukasiTumbuhKembang = lazy(() => import('./components/EdukasiTumbuhKembang'));
+const TasksView = lazy(() => import('./components/TasksView'));
 const PrivacyPolicyView = lazy(() => import('./components/PrivacyPolicyView'));
 const TermsOfServiceView = lazy(() => import('./components/TermsOfServiceView'));
 const RusdiDock = lazy(() => import('./components/RusdiDock'));
 const UserGuideView = lazy(() => import('./components/UserGuideView'));
 
-type ViewState = 'HOME' | 'ONBOARDING' | 'DASHBOARD' | 'QUESTIONNAIRE' | 'RESULT' | 'HISTORY_DETAIL' | 'EDUKASI' | 'NAKES_DASHBOARD' | 'NAKES_CHAT' | 'PARENT_CHAT_LIST' | 'PARENT_CHAT' | 'ADMIN_DASHBOARD';
+type ViewState = 'HOME' | 'ONBOARDING' | 'DASHBOARD' | 'TASKS' | 'QUESTIONNAIRE' | 'RESULT' | 'HISTORY_DETAIL' | 'EDUKASI' | 'NAKES_DASHBOARD' | 'NAKES_CHAT' | 'PARENT_CHAT_LIST' | 'PARENT_CHAT' | 'ADMIN_DASHBOARD';
 
 export default function App() {
   const navigate = useNavigate();
@@ -71,6 +75,11 @@ export default function App() {
   const [view, setView] = useState<ViewState>('HOME');
   const [age, setAge] = useState<AgeCategory | null>(null);
   const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [draftMeta, setDraftMeta] = useState<{ currentIndex: number; isPrepared: boolean; restoredCount: number }>({
+    currentIndex: 0,
+    isPrepared: false,
+    restoredCount: 0,
+  });
   const [selectedHistory, setSelectedHistory] = useState<any>(null);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [unreadCountsBySender, setUnreadCountsBySender] = useState<Record<string, number>>({});
@@ -153,6 +162,17 @@ export default function App() {
   useEffect(() => {
     if (!accountActive || !effectiveUid) return;
     const userRef = doc(db, 'users', effectiveUid);
+    const syncNakesDirectoryPresence = (online: boolean) => {
+      if (userProfile?.role !== 'nakes' || !userProfile.isVerified) return;
+      setDoc(
+        doc(db, 'nakesDirectory', effectiveUid),
+        buildNakesDirectoryPayload(
+          { ...userProfile, uid: effectiveUid },
+          { isVerified: true, isOnline: online, lastActive: serverTimestamp() },
+        ),
+        { merge: true },
+      ).catch(() => {});
+    };
 
     const markOnline = () => {
       if (!auth.currentUser) return;
@@ -160,6 +180,7 @@ export default function App() {
         isOnline: true,
         lastActive: serverTimestamp()
       }).catch(() => {});
+      syncNakesDirectoryPresence(true);
     };
 
     const markOffline = () => {
@@ -168,6 +189,7 @@ export default function App() {
         isOnline: false,
         lastActive: serverTimestamp()
       }).catch(() => {});
+      syncNakesDirectoryPresence(false);
     };
 
     if (document.visibilityState !== 'hidden') {
@@ -332,22 +354,80 @@ export default function App() {
   const activeProfile = childProfiles.find(p => p.id === activeProfileId);
 
   const handleStartQuestionnaire = (selectedAge: AgeCategory) => {
+    const saved = effectiveUid && activeProfileId
+      ? loadScreeningDraft(effectiveUid, activeProfileId, selectedAge)
+      : null;
     setAge(selectedAge);
-    setAnswers({});
+    if (saved) {
+      setAnswers(saved.answers);
+      setDraftMeta({
+        currentIndex: saved.currentIndex,
+        isPrepared: saved.isPrepared,
+        restoredCount: Object.keys(saved.answers).length,
+      });
+    } else {
+      setAnswers({});
+      setDraftMeta({ currentIndex: 0, isPrepared: false, restoredCount: 0 });
+    }
     setView('QUESTIONNAIRE');
   };
 
   const handleAnswer = (questionId: string, score: number) => {
-    setAnswers((prev) => ({ ...prev, [questionId]: score }));
+    setAnswers((prev) => {
+      const next = { ...prev, [questionId]: score };
+      if (effectiveUid && activeProfileId && age) {
+        saveScreeningDraft({
+          uid: effectiveUid,
+          profileId: activeProfileId,
+          ageCategory: age,
+          answers: next,
+          currentIndex: draftMeta.currentIndex,
+          isPrepared: true,
+        });
+      }
+      return next;
+    });
   };
+
+  const handleDraftMetaChange = useCallback(
+    (meta: { currentIndex: number; isPrepared: boolean }) => {
+      setDraftMeta((prev) => {
+        if (prev.currentIndex === meta.currentIndex && prev.isPrepared === meta.isPrepared) return prev;
+        return { ...prev, currentIndex: meta.currentIndex, isPrepared: meta.isPrepared };
+      });
+      if (effectiveUid && activeProfileId && age && Object.keys(answers).length > 0) {
+        saveScreeningDraft({
+          uid: effectiveUid,
+          profileId: activeProfileId,
+          ageCategory: age,
+          answers,
+          currentIndex: meta.currentIndex,
+          isPrepared: meta.isPrepared,
+        });
+      }
+    },
+    [effectiveUid, activeProfileId, age, answers],
+  );
+
+  const handleDiscardCurrentDraft = useCallback(() => {
+    if (effectiveUid && activeProfileId && age) {
+      clearScreeningDraft(effectiveUid, activeProfileId, age);
+    }
+    setAnswers({});
+    setDraftMeta({ currentIndex: 0, isPrepared: true, restoredCount: 0 });
+  }, [effectiveUid, activeProfileId, age]);
 
   const handleSubmit = () => {
     setView('RESULT');
   };
 
-  const handleResetToDashboard = () => {
+  const handleResetToDashboard = (clearDraft = false) => {
+    if (clearDraft && effectiveUid && activeProfileId && age) {
+      clearScreeningDraft(effectiveUid, activeProfileId, age);
+    }
     setAge(null);
     setAnswers({});
+    setDraftMeta({ currentIndex: 0, isPrepared: false, restoredCount: 0 });
     setView('DASHBOARD');
   };
 
@@ -418,7 +498,7 @@ export default function App() {
   const prevPageKeyRef = useRef<string | null>(null);
   const curtainTimerRef = useRef<number | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (curtainTimerRef.current) {
       window.clearTimeout(curtainTimerRef.current);
       curtainTimerRef.current = null;
@@ -440,9 +520,12 @@ export default function App() {
       curtainTimerRef.current = window.setTimeout(() => {
         setCurtainActive(false);
       }, 1150);
-    } else {
-      // KD-8: Keep navigation instantaneous after initial boot; PageMotionWrapper handles gentle fade.
-      setCurtainActive(false);
+    } else if (prev !== currentPageKey) {
+      setCurtainVariant('navigate');
+      setCurtainActive(true);
+      curtainTimerRef.current = window.setTimeout(() => {
+        setCurtainActive(false);
+      }, 1250);
     }
 
     return () => {
@@ -507,12 +590,16 @@ export default function App() {
     return true;
   };
 
+  const renderWithCurtain = (content: React.ReactNode) => (
+    <MotionConfig reducedMotion="user">
+      <KindoTransitionCurtain active={curtainActive} variant={curtainVariant} />
+      {content}
+    </MotionConfig>
+  );
+
   if (isLoadingState) {
-    return (
-      <MotionConfig reducedMotion="user">
-        <KindoTransitionCurtain active={curtainActive} variant={curtainVariant} />
-        <div className="min-h-screen min-h-dvh bg-[#064E3B]" />
-      </MotionConfig>
+    return renderWithCurtain(
+      <div className="min-h-screen min-h-dvh bg-[#064E3B]" />,
     );
   }
 
@@ -535,67 +622,55 @@ export default function App() {
       }
       navigate('/');
     };
-    return (
-      <MotionConfig reducedMotion="user">
-        <KindoTransitionCurtain active={curtainActive} variant={curtainVariant} />
-        <PageMotionWrapper pageKey="guide:/panduan" disableTransform>
-          <UserGuideView
-            userRole={userProfile?.role}
-            isSignedIn={Boolean(user)}
-            theme={theme}
-            onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            onAction={handleGuideAction}
-          />
-        </PageMotionWrapper>
-      </MotionConfig>
+    return renderWithCurtain(
+      <PageMotionWrapper pageKey="guide:/panduan" disableTransform>
+        <UserGuideView
+          userRole={userProfile?.role}
+          isSignedIn={Boolean(user)}
+          theme={theme}
+          onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          onAction={handleGuideAction}
+        />
+      </PageMotionWrapper>,
     );
   }
 
   if (location.pathname === '/privacy-policy') {
-    return (
-      <MotionConfig reducedMotion="user">
-        <KindoTransitionCurtain active={curtainActive} variant={curtainVariant} />
-        <AnimatePresence mode="wait">
-          <PageMotionWrapper pageKey="legal:/privacy-policy" disableTransform>
-            <PrivacyPolicyView />
-          </PageMotionWrapper>
-        </AnimatePresence>
-      </MotionConfig>
+    return renderWithCurtain(
+      <AnimatePresence mode="wait">
+        <PageMotionWrapper pageKey="legal:/privacy-policy" disableTransform>
+          <PrivacyPolicyView />
+        </PageMotionWrapper>
+      </AnimatePresence>,
     );
   }
   if (location.pathname === '/terms-of-service') {
-    return (
-      <MotionConfig reducedMotion="user">
-        <KindoTransitionCurtain active={curtainActive} variant={curtainVariant} />
-        <AnimatePresence mode="wait">
-          <PageMotionWrapper pageKey="legal:/terms-of-service" disableTransform>
-            <TermsOfServiceView />
-          </PageMotionWrapper>
-        </AnimatePresence>
-      </MotionConfig>
+    return renderWithCurtain(
+      <AnimatePresence mode="wait">
+        <PageMotionWrapper pageKey="legal:/terms-of-service" disableTransform>
+          <TermsOfServiceView />
+        </PageMotionWrapper>
+      </AnimatePresence>,
     );
   }
 
   if (!user) {
-    return (
-      <MotionConfig reducedMotion="user">
-        <KindoTransitionCurtain active={curtainActive} variant={curtainVariant} />
-        <AnimatePresence mode="wait">
-          <PageMotionWrapper key={location.pathname} pageKey={location.pathname} disableTransform>
-            <Routes location={location}>
-              <Route path="/" element={<LandingView />} />
-              <Route path="/auth/login" element={<AuthView initialMode="login" initialError={redirectAuthError} onClearInitialError={() => setRedirectAuthError('')} onBack={() => navigate('/')} />} />
-              <Route path="/auth/register" element={<AuthView initialMode="register" initialError={redirectAuthError} onClearInitialError={() => setRedirectAuthError('')} onBack={() => navigate('/')} />} />
-              <Route path="*" element={<Navigate to="/" />} />
-            </Routes>
-          </PageMotionWrapper>
-        </AnimatePresence>
-      </MotionConfig>
+    return renderWithCurtain(
+      <AnimatePresence mode="wait">
+        <PageMotionWrapper key={location.pathname} pageKey={location.pathname} disableTransform>
+          <Routes location={location}>
+            <Route path="/" element={<LandingView />} />
+            <Route path="/auth/login" element={<AuthView initialMode="login" initialError={redirectAuthError} onClearInitialError={() => setRedirectAuthError('')} onBack={() => navigate('/')} />} />
+            <Route path="/auth/register" element={<AuthView initialMode="register" initialError={redirectAuthError} onClearInitialError={() => setRedirectAuthError('')} onBack={() => navigate('/')} />} />
+            <Route path="*" element={<Navigate to="/" />} />
+          </Routes>
+        </PageMotionWrapper>
+      </AnimatePresence>,
     );
   }
 
   if (!userProfile) {
-    return (
+    return renderWithCurtain(
       <div className="min-h-screen grid place-items-center bg-slate-50 dark:bg-slate-950 p-6">
         <div className="max-w-sm text-center space-y-4 text-slate-900 dark:text-slate-100">
           <p>{language === 'en' ? 'Your account profile is unavailable.' : 'Profil akun Anda belum dapat dibuka.'}</p>
@@ -603,13 +678,13 @@ export default function App() {
             {t('sidebar.logout')}
           </button>
         </div>
-      </div>
+      </div>,
     );
   }
 
   // Enforce suspended user status cleanly on client (EF-02)
   if (userProfile?.status === 'suspended') {
-    return (
+    return renderWithCurtain(
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-6">
         <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900 rounded-[28px] p-8 shadow-xl text-center space-y-4">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center">
@@ -633,7 +708,7 @@ export default function App() {
             {t('sidebar.logout')}
           </button>
         </div>
-      </div>
+      </div>,
     );
   }
 
@@ -659,6 +734,7 @@ export default function App() {
     view === 'RESULT' ||
     view === 'HISTORY_DETAIL' ||
     view === 'EDUKASI' ||
+    view === 'TASKS' ||
     (view === 'ONBOARDING' && childProfiles.length > 0);
 
   const handleMobileBack = () => {
@@ -673,12 +749,11 @@ export default function App() {
     }
   };
 
-  return (
-    <MotionConfig reducedMotion="user">
+  return renderWithCurtain(
+    <>
     <a href="#main-content" className="skip-link">
       {t('common.skip_to_content')}
     </a>
-    <KindoTransitionCurtain active={curtainActive} variant={curtainVariant} />
     <div className="flex min-h-screen h-dvh bg-[#0F766E] dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-50 overflow-hidden">
       {/* Mobile Navigation Drawer */}
       <AnimatePresence>
@@ -746,6 +821,21 @@ export default function App() {
                      <span>{t('Dashboard')}</span>
                    </div>
                  </button>
+                 {userProfile?.role === 'orang_tua' && (
+                   <button 
+                     type="button"
+                     aria-current={view === 'TASKS' ? 'page' : undefined}
+                     onClick={() => {
+                       if (!confirmLeaveScreening()) return;
+                       setView('TASKS');
+                       closeMobileMenu();
+                     }}
+                     className={cn("flex min-h-11 items-center gap-3 w-full px-4 py-3 rounded-xl text-base font-semibold transition-colors cursor-pointer", view === 'TASKS' ? "bg-white/20 text-white font-bold shadow-sm ring-1 ring-white/25" : "text-white/85 hover:bg-white/10 hover:text-white")}
+                   >
+                     <CheckCircle2 aria-hidden="true" className={cn("w-5 h-5 shrink-0", view === 'TASKS' ? "text-white" : "opacity-80")} />
+                     <span>{t('sidebar.tasks')}</span>
+                   </button>
+                 )}
                  {userProfile?.role === 'orang_tua' && (
                    <button 
                      type="button"
@@ -985,30 +1075,44 @@ export default function App() {
             </div>
           )}
 
-          {/* Tasks (Coming Soon) */}
-          {!isSidebarCollapsed ? (
-            <button 
-              disabled
-              className="flex items-center gap-3 w-full px-4 py-3 text-white/40 font-semibold rounded-xl text-sm cursor-not-allowed"
-            >
-              <CheckCircle2 className="w-5 h-5 opacity-50" />
-              <span>{t('sidebar.tasks')}</span> 
-              <span className="ml-auto text-[9px] bg-white/10 text-white/50 py-0.5 px-2 rounded-full uppercase tracking-wider">{t('sidebar.coming_soon')}</span>
-            </button>
-          ) : (
-            <div className="relative group w-full flex justify-center">
+          {/* Tasks (Daily Stimulation & Schedule Checklist) */}
+          {userProfile?.role === 'orang_tua' && (
+            !isSidebarCollapsed ? (
               <button 
-                disabled
-                className="w-11 h-11 flex items-center justify-center text-white/30 rounded-xl cursor-not-allowed"
-                title={`${t('sidebar.tasks')} (${t('sidebar.coming_soon')})`}
-                aria-label="Tasks"
+                type="button"
+                aria-current={view === 'TASKS' ? 'page' : undefined}
+                onClick={() => {
+                  if (!confirmLeaveScreening()) return;
+                  setView('TASKS');
+                }}
+                className={cn("flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-semibold transition-colors cursor-pointer", view === 'TASKS' ? "bg-white/20 text-white font-bold shadow-sm ring-1 ring-white/20" : "text-white/70 hover:bg-white/10 hover:text-white")}
               >
-                <CheckCircle2 className="w-5 h-5 opacity-40" />
+                <CheckCircle2 className={cn("w-5 h-5", view === 'TASKS' ? "text-white" : "opacity-70")} />
+                <span>{t('sidebar.tasks')}</span>
               </button>
-              <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 hidden group-hover:flex items-center px-2.5 py-1 bg-slate-900 text-white text-xs font-semibold rounded-lg shadow-xl whitespace-nowrap z-50 pointer-events-none border border-white/10">
-                {t('sidebar.tasks')} <span className="ml-1 text-[9px] text-white/50">({t('sidebar.coming_soon')})</span>
+            ) : (
+              <div className="relative group w-full flex justify-center">
+                <button 
+                  type="button"
+                  aria-current={view === 'TASKS' ? 'page' : undefined}
+                  onClick={() => {
+                    if (!confirmLeaveScreening()) return;
+                    setView('TASKS');
+                  }}
+                  className={cn(
+                    "w-11 h-11 flex items-center justify-center rounded-xl transition-all cursor-pointer",
+                    view === 'TASKS' ? "bg-white/20 text-white font-bold shadow-sm ring-1 ring-white/20" : "text-white/70 hover:bg-white/10 hover:text-white"
+                  )}
+                  title={t('sidebar.tasks')}
+                  aria-label={t('sidebar.tasks')}
+                >
+                  <CheckCircle2 className={cn("w-5 h-5", view === 'TASKS' ? "text-white" : "opacity-80")} />
+                </button>
+                <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 hidden group-hover:flex items-center px-2.5 py-1 bg-slate-900 text-white text-xs font-semibold rounded-lg shadow-xl whitespace-nowrap z-50 pointer-events-none border border-white/10">
+                  {t('sidebar.tasks')}
+                </div>
               </div>
-            </div>
+            )
           )}
 
           {/* Tambah Anak */}
@@ -1372,8 +1476,9 @@ export default function App() {
            <div className="flex items-center gap-8">
               {view === 'QUESTIONNAIRE' && (
                 <button
-                  onClick={handleResetToDashboard}
-                  className="text-sm font-semibold text-slate-500 dark:text-slate-400 hover:text-rose-600 transition-colors"
+                  type="button"
+                  onClick={() => handleResetToDashboard(false)}
+                  className="text-sm font-semibold text-slate-500 dark:text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
                 >
                   {t('app.cancel_screening')}
                 </button>
@@ -1440,11 +1545,38 @@ export default function App() {
                 />
               </PageMotionWrapper>
             )}
+            {view === 'TASKS' && userProfile?.role === 'orang_tua' && (
+              <PageMotionWrapper key="tasks" pageKey="tasks">
+                <TasksView
+                  uid={user.uid}
+                  profiles={childProfiles}
+                  activeProfileId={activeProfileId}
+                  onSelectProfile={(id) => setActiveProfileId(id)}
+                  onStartScreening={() => {
+                    if (activeProfile) {
+                      const months = activeProfile.ageInMonths;
+                      const available = [3, 6, 9, 12, 15, 18, 21, 24, 30, 36, 42, 48, 54, 60, 66, 72];
+                      const nearest = available.sort((a, b) => Math.abs(a - months) - Math.abs(b - months))[0];
+                      handleStartQuestionnaire(`${nearest}_bulan` as AgeCategory);
+                    } else {
+                      setView('ONBOARDING');
+                    }
+                  }}
+                  onGoToChat={() => setView('PARENT_CHAT_LIST')}
+                />
+              </PageMotionWrapper>
+            )}
             {view === 'QUESTIONNAIRE' && age && (
               <PageMotionWrapper key="questionnaire" pageKey="questionnaire">
                 <QuestionnaireView
+                  key={`${activeProfileId}_${age}`}
                   age={age}
                   answers={answers}
+                  initialIndex={draftMeta.currentIndex}
+                  initialPrepared={draftMeta.isPrepared || undefined}
+                  restoredDraftCount={draftMeta.restoredCount}
+                  onDraftMetaChange={handleDraftMetaChange}
+                  onDiscardDraft={handleDiscardCurrentDraft}
                   onAnswer={handleAnswer}
                   onSubmit={handleSubmit}
                 />
@@ -1456,7 +1588,7 @@ export default function App() {
                   age={age}
                   answers={answers}
                   profile={activeProfile}
-                  onClose={handleResetToDashboard}
+                  onClose={() => handleResetToDashboard(false)}
                   isHistoryMode={false}
                   onSaveResult={async (analysis, analysisEn) => {
                     if (user && activeProfileId && age) {
@@ -1473,7 +1605,40 @@ export default function App() {
                           aiAnalysisEn: analysisEn || '',
                           createdAt: serverTimestamp()
                         });
-                        handleResetToDashboard();
+
+                        // Auto-enqueue high-risk screening (<7) into followUps queue
+                        if (totalScore < 7) {
+                          let fallbackToClient = false;
+                          try {
+                            const syncRes = await authorizedFetch('/api/follow-ups/sync', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ resultId, profileId: activeProfileId, totalScore }),
+                            });
+                            if (!syncRes.ok) {
+                              fallbackToClient = true;
+                            } else {
+                              const syncBody = await syncRes.json().catch(() => ({}));
+                              fallbackToClient = Boolean(syncBody?.fallbackToClient);
+                            }
+                          } catch {
+                            fallbackToClient = true;
+                          }
+                          if (fallbackToClient) {
+                            const assignedNakesId = userProfile?.approvedNakesId ?? null;
+                            await setDoc(doc(db, 'followUps', resultId), {
+                              resultId,
+                              userId: user.uid,
+                              profileId: activeProfileId,
+                              assignedNakesId,
+                              status: assignedNakesId ? 'assigned_pending' : 'unassigned',
+                              lastActionAt: serverTimestamp(),
+                              updatedBy: 'system',
+                            }).catch(() => {});
+                          }
+                        }
+
+                        handleResetToDashboard(true);
                       } catch (e) {
                         console.error('Failed to save AI analysis', e);
                         alert(t('app.save_error'));
@@ -1646,7 +1811,7 @@ export default function App() {
         />
       )}
     </div>
-    </MotionConfig>
+    </>,
   );
 }
 

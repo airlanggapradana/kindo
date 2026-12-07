@@ -27,6 +27,7 @@ interface SystemHealthPayload {
     rusdiEnabled: boolean;
     postgresStatus: 'ok' | 'unconfigured' | 'unreachable';
     adminSdkConfigured: boolean;
+    rateLimitStore?: 'postgres' | 'memory';
   };
   summary: {
     totalAiCalls: number;
@@ -122,7 +123,7 @@ export default function SystemTab({ userProfile }: { userProfile: UserProfile })
           health && (
             <>
               {/* Service Status Pills */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
                 {[
                   { name: 'Gemini AI', ok: health.services.geminiConfigured, label: health.services.geminiConfigured ? 'Terkonfigurasi' : 'Fallback Lokal' },
                   { name: 'Google Places', ok: health.services.mapsConfigured, label: health.services.mapsConfigured ? 'Aktif' : 'Belum Diatur' },
@@ -133,6 +134,11 @@ export default function SystemTab({ userProfile }: { userProfile: UserProfile })
                     label: health.services.postgresStatus === 'ok' ? 'Terhubung' : health.services.postgresStatus === 'unconfigured' ? 'Belum Diatur' : 'Tidak Terjangkau',
                   },
                   { name: 'Admin SDK ADC', ok: health.services.adminSdkConfigured, label: health.services.adminSdkConfigured ? 'Aktif' : 'Mode Token' },
+                  {
+                    name: 'Rate Limiter',
+                    ok: health.services.rateLimitStore === 'postgres',
+                    label: health.services.rateLimitStore === 'postgres' ? 'PostgreSQL Shared' : 'In-Memory Fallback',
+                  },
                 ].map((svc) => (
                   <div
                     key={svc.name}

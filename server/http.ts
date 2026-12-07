@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import { getAdminAuth, getAdminDb } from './admin/auth.ts';
+import { getPool } from './rusdi/database.ts';
 
 export function createRequireUser(
   verifyToken: (token: string) => Promise<{ uid: string; auth_time: number; firebase: { sign_in_provider: string } }> =
@@ -51,25 +52,199 @@ export function createRequireUser(
 
 export const requireUser = createRequireUser();
 
-// In-memory quotas are bounded and deliberately reset on restart; run one API instance
-// or replace this store with a shared quota store before horizontal scaling.
-export function rateLimit(perMinute = 10, perDay = 100): RequestHandler {
+export interface RateLimitConsumeRequest {
+  scope: string;
+  keys: Array<{ key: string; maxPerMinute: number; maxPerDay: number }>;
+  nowMs: number;
+}
+
+export interface RateLimitStore {
+  readonly mode: 'postgres' | 'memory';
+  consume(input: RateLimitConsumeRequest): Promise<{ allowed: boolean }>;
+}
+
+export function createMemoryRateLimitStore(): RateLimitStore {
   const entries = new Map<string, { minute: number; day: number; minuteCount: number; dayCount: number }>();
-  return (req, res, next) => {
-    const now = Date.now(); const minute = Math.floor(now / 60000); const day = Math.floor(now / 86400000);
-    if (entries.size > 10000) for (const [key, entry] of entries) if (entry.day !== day) entries.delete(key);
-    const keys = [`uid:${res.locals.uid || req.ip}`, `ip:${req.ip}`];
-    for (const key of keys) {
-      const entry = entries.get(key) ?? { minute, day, minuteCount: 0, dayCount: 0 };
-      if (entry.minute !== minute) { entry.minute = minute; entry.minuteCount = 0; }
-      if (entry.day !== day) { entry.day = day; entry.dayCount = 0; }
-      const multiplier = key.startsWith('ip:') ? 5 : 1;
-      if (entry.minuteCount >= perMinute * multiplier || entry.dayCount >= perDay * multiplier || entries.size >= 20000 && !entries.has(key)) {
-        res.set('Retry-After', '60').status(429).json({ error: 'Batas penggunaan tercapai. Silakan coba lagi nanti.' }); return;
+
+  return {
+    mode: 'memory',
+    async consume({ scope, keys, nowMs }) {
+      const minute = Math.floor(nowMs / 60000);
+      const day = Math.floor(nowMs / 86400000);
+
+      if (entries.size > 10000) {
+        for (const [k, entry] of entries) {
+          if (entry.day !== day) entries.delete(k);
+        }
       }
-      entries.set(key, entry);
+
+      const scopedKeys = keys.map((item) => ({ ...item, fullKey: `${scope}:${item.key}` }));
+      for (const item of scopedKeys) {
+        const entry = entries.get(item.fullKey) ?? { minute, day, minuteCount: 0, dayCount: 0 };
+        if (entry.minute !== minute) {
+          entry.minute = minute;
+          entry.minuteCount = 0;
+        }
+        if (entry.day !== day) {
+          entry.day = day;
+          entry.dayCount = 0;
+        }
+        if (
+          entry.minuteCount >= item.maxPerMinute ||
+          entry.dayCount >= item.maxPerDay ||
+          (entries.size >= 20000 && !entries.has(item.fullKey))
+        ) {
+          return { allowed: false };
+        }
+        entries.set(item.fullKey, entry);
+      }
+
+      const seen = new Set<string>();
+      for (const item of scopedKeys) {
+        if (seen.has(item.fullKey)) continue;
+        seen.add(item.fullKey);
+        const entry = entries.get(item.fullKey)!;
+        entry.minuteCount += 1;
+        entry.dayCount += 1;
+      }
+
+      return { allowed: true };
+    },
+  };
+}
+
+export function createPostgresRateLimitStore(
+  poolProvider: () => { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }> } = getPool,
+): RateLimitStore {
+  let lastPruneMs = 0;
+
+  return {
+    mode: 'postgres',
+    async consume({ scope, keys, nowMs }) {
+      const minute = Math.floor(nowMs / 60000);
+      const day = Math.floor(nowMs / 86400000);
+      const pool = poolProvider();
+
+      const uniqueKeys = new Map<string, { fullKey: string; maxPerMinute: number; maxPerDay: number }>();
+      for (const item of keys) {
+        const fullKey = `${scope}:${item.key}`;
+        if (!uniqueKeys.has(fullKey)) {
+          uniqueKeys.set(fullKey, {
+            fullKey,
+            maxPerMinute: item.maxPerMinute,
+            maxPerDay: item.maxPerDay,
+          });
+        }
+      }
+
+      const bucketKeys: string[] = [];
+      const windowKinds: string[] = [];
+      const windowIds: number[] = [];
+
+      for (const item of uniqueKeys.values()) {
+        bucketKeys.push(item.fullKey, item.fullKey);
+        windowKinds.push('minute', 'day');
+        windowIds.push(minute, day);
+      }
+
+      const result = await pool.query(
+        `INSERT INTO api_rate_limits (bucket_key, window_kind, window_id, hit_count, updated_at)
+         SELECT k, w, wid, 1, now()
+         FROM UNNEST($1::text[], $2::text[], $3::bigint[]) AS t(k, w, wid)
+         ON CONFLICT (bucket_key, window_kind, window_id)
+         DO UPDATE SET hit_count = api_rate_limits.hit_count + 1, updated_at = now()
+         RETURNING bucket_key, window_kind, hit_count`,
+        [bucketKeys, windowKinds, windowIds],
+      );
+
+      if (nowMs - lastPruneMs > 3600_000) {
+        lastPruneMs = nowMs;
+        void pool
+          .query(`DELETE FROM api_rate_limits WHERE updated_at < now() - interval '2 days'`)
+          .catch(() => {});
+      }
+
+      for (const row of result.rows) {
+        const spec = uniqueKeys.get(String(row.bucket_key));
+        if (!spec) continue;
+        const count = Number(row.hit_count);
+        if (row.window_kind === 'minute' && count > spec.maxPerMinute) {
+          return { allowed: false };
+        }
+        if (row.window_kind === 'day' && count > spec.maxPerDay) {
+          return { allowed: false };
+        }
+      }
+
+      return { allowed: true };
+    },
+  };
+}
+
+let activeRateLimitMode: 'postgres' | 'memory' = 'memory';
+let pgBackoffUntilMs = 0;
+const defaultMemoryStore = createMemoryRateLimitStore();
+const defaultPostgresStore = createPostgresRateLimitStore();
+
+export function getRateLimitStoreMode(): 'postgres' | 'memory' {
+  return activeRateLimitMode;
+}
+
+export interface RateLimitOptions {
+  scope?: string;
+  store?: RateLimitStore;
+  fallbackStore?: RateLimitStore;
+}
+
+let nextScopeSeq = 0;
+
+/**
+ * Shared PostgreSQL-backed rate limiter with automatic circuit-breaker fallback
+ * to bounded in-memory storage when DATABASE_URL is absent or unreachable.
+ */
+export function rateLimit(perMinute = 10, perDay = 100, options: RateLimitOptions = {}): RequestHandler {
+  const scope = options.scope || `rl_${++nextScopeSeq}`;
+  const customStore = options.store;
+  const fallbackStore = options.fallbackStore ?? defaultMemoryStore;
+
+  return async (req, res, next) => {
+    const nowMs = Date.now();
+    const uidKey = `uid:${res.locals.uid || req.ip}`;
+    const ipKey = `ip:${req.ip}`;
+    const keys = [
+      { key: uidKey, maxPerMinute: perMinute, maxPerDay: perDay },
+      { key: ipKey, maxPerMinute: perMinute * 5, maxPerDay: perDay * 5 },
+    ];
+
+    const input: RateLimitConsumeRequest = { scope, keys, nowMs };
+
+    let outcome: { allowed: boolean };
+    if (customStore) {
+      try {
+        outcome = await customStore.consume(input);
+      } catch {
+        outcome = await fallbackStore.consume(input);
+      }
+    } else if (process.env.DATABASE_URL && nowMs >= pgBackoffUntilMs) {
+      try {
+        outcome = await defaultPostgresStore.consume(input);
+        activeRateLimitMode = 'postgres';
+      } catch {
+        // Back off PostgreSQL retries for 30s to avoid per-request latency spikes
+        pgBackoffUntilMs = nowMs + 30_000;
+        activeRateLimitMode = 'memory';
+        outcome = await fallbackStore.consume(input);
+      }
+    } else {
+      activeRateLimitMode = 'memory';
+      outcome = await fallbackStore.consume(input);
     }
-    for (const key of new Set(keys)) { const entry = entries.get(key)!; entry.minuteCount++; entry.dayCount++; }
+
+    if (!outcome.allowed) {
+      res.set('Retry-After', '60').status(429).json({ error: 'Batas penggunaan tercapai. Silakan coba lagi nanti.' });
+      return;
+    }
+
     next();
   };
 }

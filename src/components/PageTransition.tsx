@@ -37,13 +37,7 @@ export function KindoTransitionCurtain({
           role="status"
           aria-live="polite"
           aria-label={t('common.loading_page')}
-          initial={
-            prefersReducedMotion
-              ? { opacity: variant === 'boot' ? 1 : 0 }
-              : variant === 'boot'
-              ? { opacity: 1 }
-              : { opacity: 0 }
-          }
+          initial={{ opacity: 1 }}
           animate={{ opacity: 1 }}
           exit={
             prefersReducedMotion
@@ -60,7 +54,7 @@ export function KindoTransitionCurtain({
             prefersReducedMotion
               ? { duration: 0.22 }
               : {
-                  duration: 0.45,
+                  duration: 0.28,
                   ease: [0.22, 1, 0.36, 1],
                 }
           }

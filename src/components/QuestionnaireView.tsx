@@ -29,20 +29,42 @@ const ILLUSTRATION_FALLBACKS: Record<string, string> = {
 interface QuestionnaireViewProps {
   age: AgeCategory;
   answers: Record<string, number>;
+  initialIndex?: number;
+  initialPrepared?: boolean;
+  restoredDraftCount?: number;
+  onDraftMetaChange?: (meta: { currentIndex: number; isPrepared: boolean }) => void;
+  onDiscardDraft?: () => void;
   onAnswer: (id: string, score: number) => void;
   onSubmit: () => void;
 }
 
-export default function QuestionnaireView({ age, answers, onAnswer, onSubmit }: QuestionnaireViewProps) {
+export default function QuestionnaireView({
+  age,
+  answers,
+  initialIndex = 0,
+  initialPrepared,
+  restoredDraftCount = 0,
+  onDraftMetaChange,
+  onDiscardDraft,
+  onAnswer,
+  onSubmit,
+}: QuestionnaireViewProps) {
   const { language, t } = useLanguage();
   const isEn = language === 'en';
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isPrepared, setIsPrepared] = useState<boolean>(!AGE_EQUIPMENT_DATA[age]);
+  const [currentIndex, setCurrentIndex] = useState(initialIndex);
+  const [isPrepared, setIsPrepared] = useState<boolean>(
+    initialPrepared !== undefined ? initialPrepared : !AGE_EQUIPMENT_DATA[age],
+  );
+  const [draftNoticeVisible, setDraftNoticeVisible] = useState<boolean>(restoredDraftCount > 0);
   const [showReviewModal, setShowReviewModal] = useState<boolean>(false);
   const [zoomImageUrl, setZoomImageUrl] = useState<{ src: string; alt: string } | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const questionHeadingRef = useRef<HTMLHeadingElement>(null);
   const hasNavigatedRef = useRef(false);
+
+  useEffect(() => {
+    onDraftMetaChange?.({ currentIndex, isPrepared });
+  }, [currentIndex, isPrepared, onDraftMetaChange]);
 
   const questions = QUESTIONS_DATA[age] || [];
   const answeredCount = Object.keys(answers).length;
@@ -192,6 +214,45 @@ export default function QuestionnaireView({ age, answers, onAnswer, onSubmit }: 
           ? `Question ${currentIndex + 1} of ${questions.length}. Category ${categoryLabel}. ${answeredCount} answered.`
           : `Pertanyaan ${currentIndex + 1} dari ${questions.length}. Aspek ${categoryLabel}. ${answeredCount} sudah dijawab.`}
       </p>
+
+      {/* Auto-saved draft restored notice */}
+      {draftNoticeVisible && (
+        <div
+          role="status"
+          className="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-amber-900 dark:text-amber-200"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Info className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+            <span className="font-medium">
+              {isEn
+                ? `Draft restored automatically (${restoredDraftCount}/${questions.length} answers saved). Your progress is auto-saved.`
+                : `Draf skrining dipulihkan otomatis (${restoredDraftCount}/${questions.length} jawaban tersimpan). Progres Anda disimpan otomatis.`}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {onDiscardDraft && (
+              <button
+                type="button"
+                onClick={() => {
+                  onDiscardDraft();
+                  setCurrentIndex(0);
+                  setDraftNoticeVisible(false);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 font-bold text-xs hover:bg-amber-100/60 cursor-pointer"
+              >
+                {isEn ? 'Start Over' : 'Mulai Ulang'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setDraftNoticeVisible(false)}
+              className="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-bold text-xs hover:bg-amber-700 cursor-pointer"
+            >
+              {isEn ? 'Continue' : 'Lanjutkan'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Top Progress Card with Teal palette */}
       <div className="w-full bg-[#0F766E] dark:bg-slate-900 p-5 sm:p-6 lg:p-7 rounded-[24px] shadow-sm relative overflow-hidden shrink-0 border border-teal-700/40 dark:border-slate-800 text-white">

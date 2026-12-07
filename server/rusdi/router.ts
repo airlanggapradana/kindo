@@ -65,7 +65,7 @@ export function rusdiRouter(deps: RusdiRouterDeps = {}) {
     });
   });
   router.use((_req, res, next) => { if (!enabled()) { res.status(503).json({ error: 'Kinar sementara tidak tersedia.' }); return; } next(); });
-  router.post('/chat', rateLimit(), async (req, res) => {
+  router.post('/chat', rateLimit(10, 100, { scope: 'rusdi_chat' }), async (req, res) => {
     const input = parseChatInput(req.body);
     if (!input) { res.status(400).json({ error: 'Pesan atau konteks percakapan tidak valid.' }); return; }
     const start = performance.now();
@@ -77,7 +77,7 @@ export function rusdiRouter(deps: RusdiRouterDeps = {}) {
       res.status(answer.mode === 'unavailable' ? 503 : 200).json(answer);
     } catch { res.status(503).json({ error: 'Kinar belum dapat menjawab. Silakan coba lagi.' }); }
   });
-  router.post('/live/token', rateLimit(6, 60), async (req, res) => {
+  router.post('/live/token', rateLimit(6, 60, { scope: 'rusdi_live_token' }), async (req, res) => {
     const input = parseLiveTokenInput(req.body);
     if (!input) { res.status(400).json({ error: 'Parameter sesi suara live tidak valid.' }); return; }
     if (!isLiveVoiceConfigured() && !deps.createLiveToken) {
@@ -94,7 +94,7 @@ export function rusdiRouter(deps: RusdiRouterDeps = {}) {
       res.status(503).json({ error: 'Sesi suara live Kinar belum dapat dimulai. Silakan coba lagi atau gunakan chat teks.' });
     }
   });
-  router.post('/live/tool', rateLimit(30, 300), async (req, res) => {
+  router.post('/live/tool', rateLimit(30, 300, { scope: 'rusdi_live_tool' }), async (req, res) => {
     const input = parseLiveToolInput(req.body);
     if (!input) { res.status(400).json({ error: 'Permintaan pengetahuan live tidak valid.' }); return; }
     const start = performance.now();
@@ -136,7 +136,7 @@ export function rusdiRouter(deps: RusdiRouterDeps = {}) {
     if (!source) { res.status(404).json({ error: 'Sumber tidak ditemukan.' }); return; }
     res.json(source);
   });
-  router.post('/feedback', rateLimit(30, 200), async (req, res) => {
+  router.post('/feedback', rateLimit(30, 200, { scope: 'rusdi_feedback' }), async (req, res) => {
     const { requestId, helpful, reason } = req.body ?? {};
     if (typeof requestId !== 'string' || typeof helpful !== 'boolean' || reason != null && !['incorrect','unclear','missing_source','other'].includes(reason)) { res.status(400).json({ error: 'Penilaian tidak valid.' }); return; }
     const entry = issued.get(requestId);

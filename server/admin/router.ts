@@ -8,7 +8,7 @@ import { mountAdminUserRoutes } from './users.ts';
 export function adminRouter(adminGuard = requireAdmin) {
   const router = Router();
   router.use(adminGuard);
-  router.use(rateLimit(60, 1000));
+  router.use(rateLimit(60, 1000, { scope: 'admin' }));
 
   // EF-10: System health & AI usage telemetry
   router.get('/system/health', async (_req, res) => {

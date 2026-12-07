@@ -9,6 +9,7 @@ import { GoogleGenAI } from "@google/genai";
 import { requireUser, rateLimit } from "./server/http.ts";
 import { puskesmasRouter } from "./server/puskesmas.ts";
 import { rusdiRouter } from "./server/rusdi/router.ts";
+import { followUpsRouter } from "./server/followups.ts";
 import { closeKnowledgePool } from "./server/rusdi/database.ts";
 import { adminRouter } from "./server/admin/router.ts";
 import { metricsMiddleware } from "./server/admin/metrics.ts";
@@ -570,12 +571,13 @@ async function startServer() {
   app.use(express.json({ limit: "48kb" }));
   app.use(metricsMiddleware);
 
-  const aiLimiter = rateLimit();
-  const placesLimiter = rateLimit(30, 300);
+  const aiLimiter = rateLimit(10, 100, { scope: 'ai' });
+  const placesLimiter = rateLimit(30, 300, { scope: 'places' });
   app.use('/api/nearby-puskesmas', requireUser, placesLimiter);
   app.use('/api/puskesmas', requireUser, placesLimiter);
   app.use('/api', puskesmasRouter());
   app.use('/api/rusdi', requireUser, rusdiRouter());
+  app.use('/api/follow-ups', requireUser, followUpsRouter());
   app.use('/api/admin', requireUser, adminRouter());
 
   // API routes FIRST

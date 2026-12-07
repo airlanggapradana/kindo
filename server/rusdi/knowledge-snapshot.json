@@ -1,7 +1,7 @@
 {
-  "version": "587968cde9c7633832c0ed0f12f5e77ff8718baef467c254ed28fa914f415f07",
-  "bankHash": "e6b319c389c29ab96a3fcd8a9a03c0f4fc2082d90288f5d81c0da89106fff8b6",
-  "sourceHash": "ac3a6bc0d4733fa7828eec7599b93edb28918be9169385bc525d1fdd267a5124",
+  "version": "ba77b68896a314fe82b57024ea873a8b94e209134d6afac209e252c533fe91ef",
+  "bankHash": "2349c94e10e9c09539b07b528d4b114669def20f95f2a916d306949793618610",
+  "sourceHash": "b2bbfe15e1faa860a9dc7e1f64d3fa6c40fa164d7c2b6d252b588ade5dd77d78",
   "documents": [
     {
       "id": "01-apa-itu-kindo",
@@ -236,10 +236,7 @@
         "bahasa",
         "dan navigasi aplikasi",
         "navigasi desktop dan mobile",
-        "menu tugas",
-        "tugas",
-        "tasks",
-        "coming soon",
+        "kpsp",
         "edukasi",
         "panduan edukasi",
         "stimulasi",
@@ -249,7 +246,7 @@
         "primaku",
         "unicef"
       ],
-      "answer": "- Desktop: Menggunakan sidebar di sisi kiri yang dapat diperluas atau diperkecil (collapse/expand). Menu yang tampil menyesuaikan peran pengguna (Orang Tua, Nakes, atau Admin).\n- Mobile: Menggunakan bilah navigasi bawah (Bottom Navigation) untuk akses cepat ke Dashboard, Skrining, Pertumbuhan, dan Chat, serta tombol menu hamburger di pojok kiri atas untuk membuka drawer menu lengkap (termasuk Edukasi, Tambah Anak, Pengaturan Bahasa, Tema, dan Keluar).\n- Fitur Mendatang (Coming Soon): Pada sidebar desktop terdapat item menu Tugas (Tasks) berlabel Coming Soon yang saat ini belum diaktifkan dan masih dalam tahap pengembangan.",
+      "answer": "- Desktop: Menggunakan sidebar di sisi kiri yang dapat diperluas atau diperkecil (collapse/expand). Menu yang tampil menyesuaikan peran pengguna (Orang Tua, Nakes, atau Admin).\n- Mobile: Menggunakan bilah navigasi bawah (Bottom Navigation) untuk akses cepat ke Dashboard, Skrining, Pertumbuhan, dan Chat, serta tombol menu hamburger di pojok kiri atas untuk membuka drawer menu lengkap (termasuk Edukasi, Tambah Anak, Pengaturan Bahasa, Tema, dan Keluar).\n- Menu Tugas (Checklist Stimulasi & Jadwal Harian): Tersedia di sidebar desktop dan menu drawer mobile untuk akun Orang Tua. Menu ini menyusun daftar stimulasi harian otomatis dari hasil skrining KPSP terakhir, melacak progres dan runtutan harian (streak), serta mendukung penambahan tugas mandiri.",
       "action": null,
       "sourceFile": "01_tentang_kindo.md",
       "category": "general"
@@ -1698,18 +1695,23 @@
       "category": "faq_troubleshooting"
     },
     {
-      "id": "09-kenapa-menu-tugas-tasks-di-sidebar-tidak-bisa-di",
-      "title": "Kenapa menu \"Tugas\" (Tasks) di sidebar tidak bisa diklik?",
+      "id": "09-apa-fungsi-menu-tugas-tasks-di-sidebar",
+      "title": "Apa fungsi menu \"Tugas\" (Tasks) di sidebar?",
       "keywords": [
-        "kenapa menu tugas (tasks) di sidebar tidak bisa diklik?",
-        "kenapa menu tugas",
+        "apa fungsi menu tugas (tasks) di sidebar?",
+        "apa fungsi menu tugas",
         "tasks",
-        "di sidebar tidak bisa diklik?",
-        "menu tugas",
-        "tugas",
-        "coming soon"
+        "di sidebar?",
+        "edukasi",
+        "panduan edukasi",
+        "stimulasi",
+        "aktivitas harian",
+        "buku kia",
+        "idai",
+        "primaku",
+        "unicef"
       ],
-      "answer": "Menu Tugas (Tasks) saat ini memang sengaja dinonaktifkan karena masih berlabel Coming Soon (fitur dalam tahap pengembangan untuk pembaruan mendatang).",
+      "answer": "Menu Tugas (Tasks) kini sudah aktif untuk akun Orang Tua dan berfungsi sebagai Checklist Stimulasi & Jadwal Harian anak. Daftar tugas disusun otomatis dari hasil skrining KPSP terakhir (termasuk jadwal skrining ulang atau konsultasi prioritas bila diperlukan), melacak progres harian dan streak, serta memungkinkan orang tua menambahkan tugas stimulasi mandiri.",
       "action": "open_education",
       "sourceFile": "09_faq_dan_troubleshooting.md",
       "category": "faq_troubleshooting"

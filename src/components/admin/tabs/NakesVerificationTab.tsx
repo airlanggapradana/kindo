@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   collection,
+  deleteDoc,
   doc,
   getDocs,
   query,
@@ -40,6 +41,7 @@ import {
   WilayahItem,
   writeAdminLog,
 } from '../lib/adminActions';
+import { buildNakesDirectoryPayload } from '../../../lib/nakesDirectory';
 import { ToastTone } from '../components/AdminToast';
 import { invalidateAdminCountCaches } from '../hooks/useAdminCounts';
 import ModalSheet from '../../ui/ModalSheet';
@@ -174,6 +176,11 @@ export default function NakesVerificationTab({
         rejectionReason: '',
         ...(note !== undefined ? { verificationNote: note } : {}),
       });
+      await setDoc(
+        doc(db, 'nakesDirectory', nakes.uid),
+        buildNakesDirectoryPayload(nakes, { isVerified: true }),
+        { merge: true },
+      ).catch(() => {});
       await writeAdminLog({
         action: 'VERIFY_NAKES',
         adminProfile: userProfile,
@@ -208,6 +215,11 @@ export default function NakesVerificationTab({
           verifiedBy: userProfile.uid,
           rejectionReason: '',
         });
+        batch.set(
+          doc(db, 'nakesDirectory', n.uid),
+          buildNakesDirectoryPayload(n, { isVerified: true }),
+          { merge: true },
+        );
       });
       await batch.commit();
       await Promise.all(
@@ -245,6 +257,7 @@ export default function NakesVerificationTab({
         verifiedBy: userProfile.uid,
         verifiedAt: serverTimestamp(),
       });
+      await deleteDoc(doc(db, 'nakesDirectory', rejectTarget.uid)).catch(() => {});
       await writeAdminLog({
         action: 'REJECT_NAKES',
         adminProfile: userProfile,
@@ -277,6 +290,7 @@ export default function NakesVerificationTab({
         verifiedBy: userProfile.uid,
         verifiedAt: serverTimestamp(),
       });
+      await deleteDoc(doc(db, 'nakesDirectory', revokeTarget.uid)).catch(() => {});
 
       // Optional bulk patient reassignment (EF-03 + EF-06)
       let reassignedCount = 0;
@@ -404,6 +418,20 @@ export default function NakesVerificationTab({
             villageCode: selectedVillage,
             createdAt: new Date().toISOString(),
           });
+          await setDoc(
+            doc(db, 'nakesDirectory', cred.user.uid),
+            buildNakesDirectoryPayload(
+              {
+                uid: cred.user.uid,
+                name: newName.trim(),
+                province: provName,
+                regency: regName,
+                district: distName,
+                village: villName,
+              },
+              { isVerified: true },
+            ),
+          ).catch(() => {});
           await writeAdminLog({
             action: 'ADD_NAKES',
             adminProfile: userProfile,

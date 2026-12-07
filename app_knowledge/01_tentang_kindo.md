@@ -67,7 +67,7 @@ Pengguna dapat mengganti tampilan antara **Mode Terang** dan **Mode Gelap** mela
 
 - **Desktop**: Menggunakan sidebar di sisi kiri yang dapat diperluas atau diperkecil (_collapse/expand_). Menu yang tampil menyesuaikan peran pengguna (Orang Tua, Nakes, atau Admin).
 - **Mobile**: Menggunakan bilah navigasi bawah (_Bottom Navigation_) untuk akses cepat ke Dashboard, Skrining, Pertumbuhan, dan Chat, serta tombol menu hamburger di pojok kiri atas untuk membuka drawer menu lengkap (termasuk Edukasi, Tambah Anak, Pengaturan Bahasa, Tema, dan Keluar).
-- **Fitur Mendatang (_Coming Soon_)**: Pada sidebar desktop terdapat item menu **Tugas (Tasks)** berlabel _Coming Soon_ yang saat ini belum diaktifkan dan masih dalam tahap pengembangan.
+- **Menu Tugas (Checklist Stimulasi & Jadwal Harian)**: Tersedia di sidebar desktop dan menu drawer mobile untuk akun Orang Tua. Menu ini menyusun daftar stimulasi harian otomatis dari hasil skrining KPSP terakhir, melacak progres dan runtutan harian (_streak_), serta mendukung penambahan tugas mandiri.
 
 ## Tim Pengembang dan Institusi
 

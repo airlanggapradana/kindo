@@ -58,6 +58,7 @@ import {
 import { cn } from '../lib/utils';
 import dayjs from 'dayjs';
 import { getNakesPlaceholder, getParentPlaceholder } from '../utils/avatarPlaceholders';
+import { authorizedFetch } from '../lib/api';
 import { useLanguage } from '../contexts/LanguageContext';
 import ModalSheet from './ui/ModalSheet';
 
@@ -96,7 +97,7 @@ interface ChatMessage {
   createdAt?: any;
 }
 
-// Medical team and posyandu channels tailored to StuntGuard & KPSP Consultation
+// Medical team and posyandu channels tailored to KINDO & KPSP Consultation
 const DEFAULT_CONTACTS: ContactItem[] = [
   {
     id: 'c-airlangga',
@@ -200,7 +201,7 @@ const INITIAL_CONSULTATION_MESSAGES: ChatMessage[] = [
   {
     id: 'm-1',
     senderId: 'nakes_airlangga',
-    text: 'Selamat datang di layanan Konsultasi Tenaga Kesehatan StuntGuard! Saya Dr. Airlangga Pradana, Sp.A.',
+    text: 'Selamat datang di layanan Konsultasi Tenaga Kesehatan KINDO! Saya Dr. Airlangga Pradana, Sp.A.',
     timestamp: '08:30',
     isMe: false
   },
@@ -245,7 +246,7 @@ const INITIAL_CONSULTATION_MESSAGES_EN: ChatMessage[] = [
   {
     id: 'm-1',
     senderId: 'nakes_airlangga',
-    text: 'Welcome to StuntGuard Health Worker Consultation! I am Dr. Airlangga Pradana, Pediatrician (Sp.A).',
+    text: 'Welcome to KINDO Health Worker Consultation! I am Dr. Airlangga Pradana, Pediatrician (Sp.A).',
     timestamp: '08:30',
     isMe: false
   },
@@ -687,14 +688,13 @@ export default function KonsultasiNakesView({
     }
   }, [language, selectedContact]);
 
-  // 1. Live Firestore listener for target users
+  // 1. Live Firestore listener for target users (parents read sanitized `nakesDirectory`, never private `users` docs)
   useEffect(() => {
     setLoadingContacts(true);
-    const targetRole = currentUser.role === 'nakes' ? 'orang_tua' : 'nakes';
     if (currentUser.role === 'nakes' && !currentUser.isVerified) { setRawUserDocs([]); setLoadingContacts(false); return; }
     const qUsers = currentUser.role === 'nakes'
-      ? query(collection(db, 'users'), where('role', '==', targetRole), where('approvedNakesId', '==', currentUser.uid))
-      : query(collection(db, 'users'), where('role', '==', targetRole));
+      ? query(collection(db, 'users'), where('role', '==', 'orang_tua'), where('approvedNakesId', '==', currentUser.uid))
+      : query(collection(db, 'nakesDirectory'), where('isVerified', '==', true));
 
     const unsubscribeUsers = onSnapshot(qUsers, (snapshot) => {
       const docs = snapshot.docs.map(docSnap => ({
@@ -704,7 +704,7 @@ export default function KonsultasiNakesView({
       setRawUserDocs(docs);
       setLoadingContacts(false);
     }, (err) => {
-      console.error('Firestore users onSnapshot error:', err);
+      console.error('Firestore contacts onSnapshot error:', err);
       setRawUserDocs([]);
       setLoadingContacts(false);
     });
@@ -712,13 +712,13 @@ export default function KonsultasiNakesView({
     return () => unsubscribeUsers();
   }, [currentUser.role, currentUser.uid, currentUser.isVerified]);
 
-  // 1b. Live listener on assigned nakes document for parent (ensures live presence even if outside query)
+  // 1b. Live listener on assigned nakes public directory document for parent
   useEffect(() => {
     if (currentUser.role !== 'orang_tua' || !liveAssignedNakesId) {
       setExtraAssignedNakesDoc(null);
       return;
     }
-    const unsubAssigned = onSnapshot(doc(db, 'users', liveAssignedNakesId), (docSnap) => {
+    const unsubAssigned = onSnapshot(doc(db, 'nakesDirectory', liveAssignedNakesId), (docSnap) => {
       if (docSnap.exists()) {
         setExtraAssignedNakesDoc({ docId: docSnap.id, data: docSnap.data() });
       } else {
@@ -845,7 +845,9 @@ export default function KonsultasiNakesView({
         ? (childMap[uid] ? `Orang Tua • Balita: ${childMap[uid]}` : 'Orang Tua Balita')
         : (isAssigned
             ? (language === 'en' ? 'Official Referral Health Worker' : 'Nakes Rujukan Anda (Aktif)')
-            : (data.sip ? `Tenaga Medis (SIP: ${data.sip})` : (data.isVerified ? 'Tenaga Medis Terverifikasi' : 'Tenaga Kesehatan')));
+            : (data.isVerified
+                ? (language === 'en' ? 'Verified Health Worker' : 'Tenaga Medis Terverifikasi')
+                : (language === 'en' ? 'Health Worker' : 'Tenaga Kesehatan')));
 
       const isTargetNakes = currentUser.role !== 'nakes' || data.role === 'nakes';
       const avatar = isTargetNakes
@@ -909,8 +911,8 @@ export default function KonsultasiNakesView({
         online: isOnline,
         statusText: statusText,
         isAssignedNakes: isAssigned,
-        specialty: data.specialty || (data.role === 'nakes' ? 'Pemantauan Antropometri & Skrining KPSP' : 'Tumbuh Kembang Balita'),
-        sipNumber: data.sip || '-',
+        specialty: data.specialty || (currentUser.role !== 'nakes' || data.role === 'nakes' ? 'Pemantauan Antropometri & Skrining KPSP' : 'Tumbuh Kembang Balita'),
+        sipNumber: data.isVerified ? (language === 'en' ? 'Verified' : 'Terverifikasi') : '-',
         facility: [data.village, data.district, data.regency].filter(Boolean).join(', ') || defaultFacility,
         activeHours: 'Senin - Jumat, 08:00 - 15:00 WIB',
         childrenNames: childMap[uid]
@@ -1093,6 +1095,13 @@ export default function KonsultasiNakesView({
         createdAt: serverTimestamp(),
         read: false
       });
+
+      // Metadata-only notification so open high-risk followUps transition to "consulted"
+      void authorizedFetch('/api/follow-ups/mark-consulted', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ peerUid: targetUid }),
+      }).catch(() => {});
     } catch (err) {
       console.error('Failed to save message in Firestore:', err);
     }

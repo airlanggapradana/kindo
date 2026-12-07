@@ -51,10 +51,44 @@ service cloud.firestore {
         && data.level in ['info','warning','important']
         && data.createdBy == request.auth.uid;
     }
+    function validNakesDirectory(data, uid) {
+      return data.uid == uid
+        && data.keys().hasAll(['uid','name','isVerified'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.isVerified is bool
+        && data.keys().hasOnly([
+          'uid','name','specialty','province','regency','district','village',
+          'isVerified','isOnline','lastActive','photoURL','avatar','updatedAt'
+        ]);
+    }
+    function validChildTask(data) {
+      return data.keys().hasAll(['userId','profileId','title','description','category','frequency','source','completed','updatedAt'])
+        && data.userId == request.auth.uid
+        && data.profileId is string
+        && get(/databases/$(database)/documents/childProfiles/$(data.profileId)).data.userId == request.auth.uid
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.description is string && data.description.size() <= 1000
+        && data.category in ['gerak_kasar','gerak_halus','bicara_bahasa','kemandirian','skrining','antropometri']
+        && data.frequency in ['harian','mingguan','sekali']
+        && data.source in ['auto_kpsp','auto_schedule','custom']
+        && data.completed is bool
+        && data.updatedAt == request.time;
+    }
+    function validParentFollowUpCreate(data, resultId) {
+      return data.keys().hasAll(['resultId','userId','profileId','status','lastActionAt'])
+        && data.resultId == resultId
+        && data.userId == request.auth.uid
+        && data.profileId is string
+        && exists(/databases/$(database)/documents/questionnaireResults/$(resultId))
+        && get(/databases/$(database)/documents/questionnaireResults/$(resultId)).data.userId == request.auth.uid
+        && get(/databases/$(database)/documents/questionnaireResults/$(resultId)).data.totalScore < 7
+        && data.status in ['unassigned','assigned_pending']
+        && data.lastActionAt == request.time;
+    }
 
     match /users/{uid} {
       allow get: if signedIn() && request.auth.uid == uid && !hasUser(uid);
-      allow read: if activeSession() && (request.auth.uid == uid || admin() || resource.data.role == 'nakes'
+      allow read: if activeSession() && (request.auth.uid == uid || admin()
         || (nakes() && resource.data.role == 'orang_tua' && resource.data.approvedNakesId == request.auth.uid));
       allow create: if (admin() || (signedIn() && request.auth.uid == uid && request.resource.data.uid == uid
         && request.resource.data.role in ['orang_tua','nakes']
@@ -105,10 +139,23 @@ service cloud.firestore {
       allow update: if admin();
       allow delete: if admin();
     }
+    match /nakesDirectory/{uid} {
+      allow read: if activeSession();
+      allow create, update: if (admin() || (nakes() && request.auth.uid == uid))
+        && validNakesDirectory(request.resource.data, uid);
+      allow delete: if admin();
+    }
+    match /childTasks/{id} {
+      allow read: if healthAccess(resource.data.userId);
+      allow create: if activeSession() && validId(id) && validChildTask(request.resource.data);
+      allow update: if activeSession() && resource.data.userId == request.auth.uid && validChildTask(request.resource.data);
+      allow delete: if activeSession() && resource.data.userId == request.auth.uid;
+    }
     match /followUps/{id} {
       allow read: if admin() || (nakes() && resource.data.get('assignedNakesId', null) == request.auth.uid
         && hasUser(resource.data.userId) && user(resource.data.userId).get('approvedNakesId', null) == request.auth.uid);
-      allow create, update, delete: if admin();
+      allow create: if admin() || (activeSession() && validParentFollowUpCreate(request.resource.data, id));
+      allow update, delete: if admin();
     }
     match /supportTickets/{id} {
       allow read: if admin() || (activeSession() && resource.data.userId == request.auth.uid);

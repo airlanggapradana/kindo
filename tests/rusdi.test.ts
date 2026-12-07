@@ -54,7 +54,7 @@ const markdownQa: [string, RegExp][] = [
   ['Cara konsultasi nakes?', /Konsultasi Nakes|Nakes Rujukan/i],
   ['Cari puskesmas terdekat?', /Puskesmas/i],
   ['Grafik pertumbuhan di mana?', /WHO|Berat|Tinggi|pertumbuhan/i],
-  ['Menu tugas Coming Soon?', /Coming Soon/i],
+  ['Menu tugas buat apa?', /Checklist Stimulasi|Tugas.*aktif|stimulasi harian/i],
   ['Bagaimana login akun?', /\/auth\/login|Email.*Kata Sandi/is],
   ['Bagaimana kebijakan privasi KINDO?', /Firestore|privasi|tidak pernah menjual/i],
   ['Bagaimana cara nakes verifikasi SIP?', /Verifikasi|SIP/i],

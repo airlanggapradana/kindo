@@ -30,8 +30,8 @@ Buka bagian **Pengaturan** di bawah sidebar (desktop) atau di dalam menu drawer 
 ### Bagaimana cara mengaktifkan Mode Gelap (Dark Mode) atau Mode Terang (Light Mode)?
 Klik tombol **Mode Gelap / Mode Terang** di bagian Pengaturan sidebar (desktop) atau ikon bulan/matahari di pojok kanan atas header (mobile).
 
-### Kenapa menu "Tugas" (Tasks) di sidebar tidak bisa diklik?
-Menu **Tugas (Tasks)** saat ini memang sengaja dinonaktifkan karena masih berlabel **Coming Soon** (fitur dalam tahap pengembangan untuk pembaruan mendatang).
+### Apa fungsi menu "Tugas" (Tasks) di sidebar?
+Menu **Tugas (Tasks)** kini sudah aktif untuk akun Orang Tua dan berfungsi sebagai **Checklist Stimulasi & Jadwal Harian** anak. Daftar tugas disusun otomatis dari hasil skrining KPSP terakhir (termasuk jadwal skrining ulang atau konsultasi prioritas bila diperlukan), melacak progres harian dan _streak_, serta memungkinkan orang tua menambahkan tugas stimulasi mandiri.
 
 ### Bagaimana cara mengunduh laporan hasil skrining untuk dibawa ke dokter atau Posyandu?
 1. Untuk **Laporan Skrining KPSP (PDF)**: Buka halaman Hasil Skrining atau klik salah satu riwayat pada **Riwayat Skrining** di Dashboard, lalu klik tombol **Ekspor PDF / Unduh Laporan PDF**. File `Laporan_KPSP_<NamaAnak>.pdf` akan terunduh otomatis.
