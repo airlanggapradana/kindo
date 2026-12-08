@@ -1,21 +1,30 @@
 import React, { useMemo, useEffect, useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
-import { collection, query, where, orderBy, getDocs, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, where, orderBy, getDocs, doc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { db, auth } from '../lib/firebase';
 import { ChildProfile, AgeCategory, QuestionnaireResult, GrowthRecord, UserProfile } from '../types';
 import { 
   Play, ChevronRight, Ruler, Scale,
   Activity, ChevronDown, Plus,
   Bell, Map as MapIcon, Edit3, Save, X, CircleDot, 
-  Download, FileText, Sparkles, ArrowRight, BookOpen
+  Download, FileText, Sparkles, ArrowRight, BookOpen,
+  Trash2, ShieldCheck, AlertTriangle, Cloud, CloudOff, Syringe, Settings2
 } from 'lucide-react';
 import { format, differenceInMonths } from 'date-fns';
 import { id as idLocale, enUS } from 'date-fns/locale';
 import { cn, formatIndonesianName, formatAgeCategory } from '../lib/utils';
 import { clearScreeningDraft, findLatestChildDraft, type ScreeningDraft } from '../lib/screeningDraft';
+import { computeChildAgeInMonths, formatChildAgeLabel } from '../lib/childAge';
+import {
+  assessChildAnthropometry,
+  getWhoSdBands,
+  isEstimatedGrowthRecord,
+  type NutritionalTone,
+} from '../lib/whoGrowth';
 import PuskesmasMapModal from './DeferredPuskesmasMapModal';
 import StatusBadge from './domain/StatusBadge';
+import DisclaimerNote from './domain/DisclaimerNote';
 import ScreeningTimeline from './ScreeningTimeline';
 import { useLanguage } from '../contexts/LanguageContext';
 import ModalSheet from './ui/ModalSheet';
@@ -24,34 +33,12 @@ import ChartA11yWrapper, { ChartTableColumn } from './ui/ChartA11yWrapper';
 import { FormField, MOBILE_INPUT_CLASS } from './ui/FormField';
 import { LiveStatusBanner } from './ui/LiveStatus';
 
-// Standard WHO Median estimates based on month and gender
-function getWhoMedianValue(month: number, isBoy: boolean, metric: 'weight' | 'height' | 'head'): number {
-  if (metric === 'weight') {
-    // WHO Weight-for-age median approximation (0-72 months)
-    const base = isBoy ? 3.3 : 3.2;
-    if (month <= 12) {
-      return +(base + (isBoy ? 6.3 : 5.7) * Math.pow(month / 12, 0.7)).toFixed(1);
-    }
-    const weight12 = isBoy ? 9.6 : 8.9;
-    return +(weight12 + (month - 12) * 0.18).toFixed(1);
-  }
-  if (metric === 'height') {
-    // WHO Length/Height-for-age median approximation
-    const base = isBoy ? 49.9 : 49.1;
-    if (month <= 12) {
-      return +(base + (isBoy ? 25.8 : 24.9) * Math.pow(month / 12, 0.72)).toFixed(1);
-    }
-    const height12 = isBoy ? 75.7 : 74.0;
-    return +(height12 + (month - 12) * 0.7).toFixed(1);
-  }
-  // Head circumference median approximation
-  const base = isBoy ? 34.5 : 33.9;
-  if (month <= 12) {
-    return +(base + (isBoy ? 11.6 : 11.1) * Math.pow(month / 12, 0.65)).toFixed(1);
-  }
-  const head12 = isBoy ? 46.1 : 45.0;
-  return +(head12 + (month - 12) * 0.08).toFixed(1);
-}
+const NUTRITIONAL_TONE_CLASSES: Record<NutritionalTone, string> = {
+  normal: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/70',
+  info: 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/70',
+  warning: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/70',
+  danger: 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/70',
+};
 
 export default function DashboardView({ 
   profiles, 
@@ -62,7 +49,9 @@ export default function DashboardView({
   onStartQuestionnaire,
   onViewHistoryDetail,
   onUpdateProfile,
-  onOpenEdukasi
+  onDeleteProfile,
+  onOpenEdukasi,
+  onOpenImmunization
 }: { 
   key?: string;
   profiles: ChildProfile[];
@@ -73,7 +62,9 @@ export default function DashboardView({
   onStartQuestionnaire: (age: AgeCategory) => void;
   onViewHistoryDetail: (history: QuestionnaireResult) => void;
   onUpdateProfile?: (profile: ChildProfile) => void;
+  onDeleteProfile?: (profileId: string) => void;
   onOpenEdukasi?: () => void;
+  onOpenImmunization?: () => void;
 }) {
   const [history, setHistory] = useState<QuestionnaireResult[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
@@ -101,7 +92,127 @@ export default function DashboardView({
   }, [showProfileMenu]);
 
   const profile = profiles.find(p => p.id === activeProfileId);
-  const isBoy = profile?.gender === 'Laki-laki';
+  const liveAgeInMonths = profile ? computeChildAgeInMonths(profile) : 0;
+
+  // Edit / Delete Child Profile modal states (#4)
+  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editGender, setEditGender] = useState<'Laki-laki' | 'Perempuan'>('Laki-laki');
+  const [editBirthDate, setEditBirthDate] = useState('');
+  const [editBirthWeight, setEditBirthWeight] = useState('');
+  const [editBirthHeight, setEditBirthHeight] = useState('');
+  const [editBirthHead, setEditBirthHead] = useState('');
+  const [editGestation, setEditGestation] = useState('');
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [confirmDeleteChild, setConfirmDeleteChild] = useState(false);
+  const [deletingChild, setDeletingChild] = useState(false);
+
+  const openEditProfileModal = () => {
+    if (!profile) return;
+    setEditName(profile.name);
+    setEditGender(profile.gender);
+    setEditBirthDate(profile.birthDate || '');
+    setEditBirthWeight(profile.birthWeightKg ? String(profile.birthWeightKg) : '');
+    setEditBirthHeight(profile.birthHeightCm ? String(profile.birthHeightCm) : '');
+    setEditBirthHead(profile.birthHeadCircumferenceCm ? String(profile.birthHeadCircumferenceCm) : '');
+    setEditGestation(profile.gestationalAgeWeeks ? String(profile.gestationalAgeWeeks) : '');
+    setEditError(null);
+    setConfirmDeleteChild(false);
+    setShowProfileMenu(false);
+    setIsEditProfileOpen(true);
+  };
+
+  const handleSaveProfileEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile?.id || !auth.currentUser) return;
+    if (!editName.trim()) {
+      setEditError(isEn ? 'Child name is required.' : 'Nama anak wajib diisi.');
+      return;
+    }
+    const nextAge = editBirthDate
+      ? computeChildAgeInMonths({ birthDate: editBirthDate, ageInMonths: profile.ageInMonths })
+      : profile.ageInMonths;
+
+    const parsedBW = editBirthWeight ? parseFloat(editBirthWeight.replace(',', '.')) : undefined;
+    const parsedBH = editBirthHeight ? parseFloat(editBirthHeight.replace(',', '.')) : undefined;
+    const parsedBHead = editBirthHead ? parseFloat(editBirthHead.replace(',', '.')) : undefined;
+    const parsedGest = editGestation ? parseInt(editGestation, 10) : undefined;
+
+    if (parsedBW !== undefined && (Number.isNaN(parsedBW) || parsedBW < 0.5 || parsedBW > 7)) {
+      setEditError(isEn ? 'Birth weight must be between 0.5 and 7 kg.' : 'Berat lahir harus antara 0,5 – 7 kg.');
+      return;
+    }
+    if (parsedBH !== undefined && (Number.isNaN(parsedBH) || parsedBH < 25 || parsedBH > 65)) {
+      setEditError(isEn ? 'Birth length must be between 25 and 65 cm.' : 'Panjang lahir harus antara 25 – 65 cm.');
+      return;
+    }
+    if (parsedGest !== undefined && (Number.isNaN(parsedGest) || parsedGest < 22 || parsedGest > 44)) {
+      setEditError(isEn ? 'Gestational age must be between 22 and 44 weeks.' : 'Usia kehamilan harus antara 22 – 44 minggu.');
+      return;
+    }
+
+    setEditSaving(true);
+    setEditError(null);
+    try {
+      const updated: ChildProfile = {
+        ...profile,
+        name: editName.trim(),
+        gender: editGender,
+        ...(editBirthDate ? { birthDate: editBirthDate } : {}),
+        ageInMonths: nextAge,
+        ...(parsedBW !== undefined ? { birthWeightKg: parsedBW } : {}),
+        ...(parsedBH !== undefined ? { birthHeightCm: parsedBH } : {}),
+        ...(parsedBHead !== undefined ? { birthHeadCircumferenceCm: parsedBHead } : {}),
+        ...(parsedGest !== undefined ? { gestationalAgeWeeks: parsedGest } : {}),
+      };
+
+      const firestorePayload: Record<string, unknown> = {
+        userId: auth.currentUser.uid,
+        name: updated.name,
+        gender: updated.gender,
+        ageInMonths: updated.ageInMonths,
+        heightCm: updated.heightCm,
+        weightKg: updated.weightKg,
+        ...(updated.headCircumferenceCm !== undefined ? { headCircumferenceCm: updated.headCircumferenceCm } : {}),
+        ...(updated.birthDate ? { birthDate: updated.birthDate } : {}),
+        ...(parsedBW !== undefined ? { birthWeightKg: parsedBW } : {}),
+        ...(parsedBH !== undefined ? { birthHeightCm: parsedBH } : {}),
+        ...(parsedBHead !== undefined ? { birthHeadCircumferenceCm: parsedBHead } : {}),
+        ...(parsedGest !== undefined ? { gestationalAgeWeeks: parsedGest } : {}),
+        ...(updated.growthHistory ? { growthHistory: updated.growthHistory } : {}),
+        updatedAt: serverTimestamp(),
+      };
+
+      await updateDoc(doc(db, 'childProfiles', profile.id), firestorePayload);
+      onUpdateProfile?.(updated);
+      setIsEditProfileOpen(false);
+      setExportStatus(isEn ? 'Child profile updated.' : 'Profil anak berhasil diperbarui.');
+      window.setTimeout(() => setExportStatus(null), 3500);
+    } catch (err: any) {
+      setEditError(err?.message || (isEn ? 'Failed to update child profile.' : 'Gagal memperbarui profil anak.'));
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const handleConfirmDeleteProfile = async () => {
+    if (!profile?.id || !auth.currentUser) return;
+    setDeletingChild(true);
+    setEditError(null);
+    try {
+      await deleteDoc(doc(db, 'childProfiles', profile.id));
+      localStorage.removeItem(`growth_records_${profile.id}`);
+      localStorage.removeItem(`kindo_tasks_${auth.currentUser.uid}_${profile.id}`);
+      setIsEditProfileOpen(false);
+      setConfirmDeleteChild(false);
+      onDeleteProfile?.(profile.id);
+    } catch (err: any) {
+      setEditError(err?.message || (isEn ? 'Failed to delete child profile.' : 'Gagal menghapus profil anak.'));
+    } finally {
+      setDeletingChild(false);
+    }
+  };
 
   const parentName = useMemo(() => {
     return formatIndonesianName(userProfile?.name, auth.currentUser?.email);
@@ -138,9 +249,12 @@ export default function DashboardView({
     fetchHistory();
   }, [activeProfileId]);
   
-  // Growth Tracking States & Handlers
+  // Growth Tracking States & Handlers (#5 WHO LMS Z-Score + #6 Real vs Estimated separation)
   const [growthRecords, setGrowthRecords] = useState<GrowthRecord[]>([]);
   const [selectedMetric, setSelectedMetric] = useState<'weight' | 'height' | 'head' | 'all'>('weight');
+  const [showSdBands, setShowSdBands] = useState<boolean>(true);
+  const [showEstimatedPoints, setShowEstimatedPoints] = useState<boolean>(false);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<'synced' | 'local_only' | null>(null);
   const [isGrowthModalOpen, setIsGrowthModalOpen] = useState(false);
   const [editingRecordMonth, setEditingRecordMonth] = useState<number | null>(null);
 
@@ -153,121 +267,166 @@ export default function DashboardView({
   const [formNote, setFormNote] = useState<string>('');
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
 
-  // Generate realistic WHO / Kemenkes baseline trajectory
-  const getInitialBaselineRecords = (prof: ChildProfile): GrowthRecord[] => {
-    const age = prof.ageInMonths || 6;
-    const currentWeight = prof.weightKg || 7.5;
-    const currentHeight = prof.heightCm || 65;
-    const currentHead = prof.headCircumferenceCm || 42;
-    const isChildBoy = prof.gender === 'Laki-laki';
-
-    // Birth baseline estimates (WHO median)
-    const birthWeight = isChildBoy ? 3.3 : 3.2;
-    const birthHeight = isChildBoy ? 49.9 : 49.1;
-    const birthHead = isChildBoy ? 34.5 : 33.9;
-
+  // Seed ONLY genuinely recorded measurements (never fabricate interpolated WHO points as child data)
+  const getInitialRealRecords = (prof: ChildProfile): GrowthRecord[] => {
+    const age = computeChildAgeInMonths(prof);
     const records: GrowthRecord[] = [];
-    const milestoneSteps = [0, 1, 2, 3, 4, 5, 6, 9, 12, 15, 18, 24, 30, 36, 42, 48, 54, 60, 66, 72];
-    const steps = milestoneSteps.filter(m => m <= age);
-    if (!steps.includes(age)) steps.push(age);
 
-    steps.sort((a, b) => a - b).forEach(m => {
-      if (m === 0) {
-        records.push({
-          month: 0,
-          weightKg: +birthWeight.toFixed(1),
-          heightCm: +birthHeight.toFixed(1),
-          headCircumferenceCm: +birthHead.toFixed(1),
-          date: 'Saat Lahir',
-          note: 'Data Lahir (Standar WHO)'
-        });
-      } else if (m === age) {
-        records.push({
-          month: age,
-          weightKg: +currentWeight.toFixed(1),
-          heightCm: +currentHeight.toFixed(1),
-          headCircumferenceCm: +currentHead.toFixed(1),
-          date: format(new Date(), 'yyyy-MM-dd'),
-          note: 'Pengukuran Terkini'
-        });
-      } else {
-        const ratio = age > 0 ? m / age : 0;
-        const growthFactor = Math.pow(ratio, 0.7);
-        const interpolatedWeight = birthWeight + (currentWeight - birthWeight) * growthFactor;
-        const interpolatedHeight = birthHeight + (currentHeight - birthHeight) * growthFactor;
-        const interpolatedHead = birthHead + (currentHead - birthHead) * growthFactor;
+    if (age > 0 && (prof.birthWeightKg || prof.birthHeightCm)) {
+      records.push({
+        month: 0,
+        weightKg: +(prof.birthWeightKg || 3.2).toFixed(1),
+        heightCm: +(prof.birthHeightCm || 49.5).toFixed(1),
+        headCircumferenceCm: prof.birthHeadCircumferenceCm ? +prof.birthHeadCircumferenceCm.toFixed(1) : undefined,
+        date: prof.birthDate || (isEn ? 'At birth' : 'Saat Lahir'),
+        note: isEn ? 'Recorded birth measurement' : 'Data Lahir Tercatat',
+        isEstimated: false,
+      });
+    }
 
-        records.push({
-          month: m,
-          weightKg: +interpolatedWeight.toFixed(1),
-          heightCm: +interpolatedHeight.toFixed(1),
-          headCircumferenceCm: +interpolatedHead.toFixed(1),
-          date: `Bulan ke-${m}`,
-          note: 'Standar WHO'
-        });
-      }
+    records.push({
+      month: age,
+      weightKg: +(prof.weightKg || 7.5).toFixed(1),
+      heightCm: +(prof.heightCm || 65).toFixed(1),
+      headCircumferenceCm: prof.headCircumferenceCm ? +prof.headCircumferenceCm.toFixed(1) : undefined,
+      date: format(new Date(), 'yyyy-MM-dd'),
+      note: isEn ? 'Recorded measurement' : 'Pengukuran Tercatat',
+      isEstimated: false,
     });
 
     return records;
   };
 
-  // Load and cache growth records when active profile changes
+  // Load real growth records from Firestore profile first, falling back to local cache
   useEffect(() => {
     if (!profile) return;
+    setCloudSyncStatus(null);
     const cacheKey = `growth_records_${profile.id}`;
+
+    if (profile.growthHistory && profile.growthHistory.length > 0) {
+      const normalized = profile.growthHistory
+        .map((rec) => ({ ...rec, isEstimated: isEstimatedGrowthRecord(rec) }))
+        .sort((a, b) => a.month - b.month);
+      setGrowthRecords(normalized);
+      if (profile.id) {
+        localStorage.setItem(cacheKey, JSON.stringify(normalized));
+      }
+      return;
+    }
+
     const cached = localStorage.getItem(cacheKey);
     if (cached) {
       try {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          setGrowthRecords(parsed);
+          const normalized = parsed
+            .map((rec: GrowthRecord) => ({ ...rec, isEstimated: isEstimatedGrowthRecord(rec) }))
+            .sort((a: GrowthRecord, b: GrowthRecord) => a.month - b.month);
+          setGrowthRecords(normalized);
           return;
         }
       } catch (e) {
-        console.error("Error reading cached growth records", e);
+        console.error('Error reading cached growth records', e);
       }
     }
 
-    if (profile.growthHistory && profile.growthHistory.length > 0) {
-      setGrowthRecords(profile.growthHistory);
-      if (profile.id) {
-        localStorage.setItem(cacheKey, JSON.stringify(profile.growthHistory));
-      }
-    } else {
-      const initial = getInitialBaselineRecords(profile);
-      setGrowthRecords(initial);
-      if (profile.id) {
-        localStorage.setItem(cacheKey, JSON.stringify(initial));
-      }
-    }
-  }, [profile?.id]);
+    const initial = getInitialRealRecords(profile);
+    setGrowthRecords(initial);
+  }, [profile?.id, profile?.growthHistory]);
 
-  // Real data prepared for chart visualization with WHO median baseline
+  const legacyEstimatedCount = useMemo(
+    () => growthRecords.filter((rec) => isEstimatedGrowthRecord(rec)).length,
+    [growthRecords],
+  );
+
+  const visibleGrowthRecords = useMemo(() => {
+    const real = growthRecords.filter((rec) => !isEstimatedGrowthRecord(rec));
+    if (showEstimatedPoints || real.length === 0) return growthRecords;
+    return real;
+  }, [growthRecords, showEstimatedPoints]);
+
+  // Smooth WHO reference timeline merged with actual recorded months
   const chartData = useMemo(() => {
-    return growthRecords.map(rec => {
-      const metricKey = selectedMetric === 'all' || selectedMetric === 'weight' ? 'weight' : selectedMetric;
-      const whoMedian = getWhoMedianValue(rec.month, isBoy, metricKey);
-      return {
-        rawMonth: rec.month,
-        month: isEn ? `Mo ${rec.month}` : `Bln ${rec.month}`,
-        weight: rec.weightKg,
-        height: rec.heightCm,
-        head: rec.headCircumferenceCm || 0,
-        whoMedian,
-        date: rec.date || '',
-        note: rec.note || ''
-      };
-    });
-  }, [growthRecords, isBoy, selectedMetric, isEn]);
+    if (!profile) return [];
+    const gender = profile.gender;
+    const metricKey = selectedMetric === 'all' || selectedMetric === 'weight' ? 'weight' : selectedMetric;
+    const byMonth = new Map<number, GrowthRecord>();
+    visibleGrowthRecords.forEach((rec) => byMonth.set(rec.month, rec));
+
+    const maxMonth = Math.min(
+      72,
+      Math.max(
+        12,
+        liveAgeInMonths,
+        ...visibleGrowthRecords.map((r) => r.month),
+      ),
+    );
+    const axisMonths = new Set<number>([0, 3, 6, 9, 12, 15, 18, 24, 30, 36, 42, 48, 54, 60, 66, 72].filter((m) => m <= maxMonth));
+    axisMonths.add(maxMonth);
+    visibleGrowthRecords.forEach((r) => axisMonths.add(r.month));
+
+    return [...axisMonths]
+      .sort((a, b) => a - b)
+      .map((m) => {
+        const rec = byMonth.get(m);
+        const bands = getWhoSdBands(m, gender, metricKey);
+        return {
+          rawMonth: m,
+          month: isEn ? `Mo ${m}` : `Bln ${m}`,
+          weight: rec ? rec.weightKg : null,
+          height: rec ? rec.heightCm : null,
+          head: rec && rec.headCircumferenceCm ? rec.headCircumferenceCm : null,
+          whoMedian: bands.median,
+          whoSd3Neg: bands.sd3neg,
+          whoSd2Neg: bands.sd2neg,
+          whoSd2Pos: bands.sd2pos,
+          whoSd3Pos: bands.sd3pos,
+          hasMeasurement: Boolean(rec),
+          isEstimated: rec ? isEstimatedGrowthRecord(rec) : false,
+          date: rec?.date || '',
+          note: rec?.note || '',
+        };
+      });
+  }, [profile, visibleGrowthRecords, liveAgeInMonths, selectedMetric, isEn]);
+
+  const recordedTableRows = useMemo(
+    () => chartData.filter((row) => row.hasMeasurement),
+    [chartData],
+  );
 
   const selectedPointDetail = useMemo(() => {
     if (selectedChartMonth === null) return null;
     return chartData.find((item) => item.rawMonth === selectedChartMonth) || null;
   }, [chartData, selectedChartMonth]);
 
+  const latestGrowthRecord = useMemo(() => {
+    const real = growthRecords.filter((r) => !isEstimatedGrowthRecord(r));
+    const source = real.length > 0 ? real : growthRecords;
+    if (!source.length) return null;
+    return source[source.length - 1];
+  }, [growthRecords]);
+
+  // WHO LMS Z-Score & Permenkes No. 2/2020 Nutritional Assessment (#5)
+  const anthropometryAssessment = useMemo(() => {
+    if (!profile) return null;
+    const latest = latestGrowthRecord;
+    const month = latest ? latest.month : liveAgeInMonths;
+    const weightKg = latest ? latest.weightKg : profile.weightKg;
+    const heightCm = latest ? latest.heightCm : profile.heightCm;
+    const headCircumferenceCm = latest?.headCircumferenceCm ?? profile.headCircumferenceCm;
+    if (!weightKg || !heightCm) return null;
+    return assessChildAnthropometry({
+      month,
+      gender: profile.gender,
+      weightKg,
+      heightCm,
+      headCircumferenceCm,
+    });
+  }, [profile, latestGrowthRecord, liveAgeInMonths]);
+
   const chartSummaryLabel = useMemo(() => {
     const childLabel = profile?.name || (isEn ? 'child' : 'anak');
-    const latest = chartData[chartData.length - 1];
+    const latest = recordedTableRows[recordedTableRows.length - 1];
     if (!latest) {
       return isEn
         ? `Growth chart for ${childLabel}. No measurement records yet.`
@@ -275,28 +434,51 @@ export default function DashboardView({
     }
     if (selectedMetric === 'weight') {
       return isEn
-        ? `Weight growth chart for ${childLabel} across ${chartData.length} records. Latest at month ${latest.rawMonth}: ${latest.weight} kg compared to WHO median ${latest.whoMedian} kg.`
-        : `Grafik pertumbuhan berat badan ${childLabel} dari ${chartData.length} titik pengukuran. Terkini bulan ke-${latest.rawMonth}: ${latest.weight} kg dengan median acuan WHO ${latest.whoMedian} kg.`;
+        ? `Weight-for-age WHO Z-score chart for ${childLabel} (${recordedTableRows.length} recorded measurements). Latest at month ${latest.rawMonth}: ${latest.weight} kg (WHO median ${latest.whoMedian} kg, -2 SD ${latest.whoSd2Neg} kg, +2 SD ${latest.whoSd2Pos} kg).`
+        : `Grafik berat badan Z-Score WHO ${childLabel} (${recordedTableRows.length} pengukuran tercatat). Terkini bulan ke-${latest.rawMonth}: ${latest.weight} kg (Median WHO ${latest.whoMedian} kg, -2 SD ${latest.whoSd2Neg} kg, +2 SD ${latest.whoSd2Pos} kg).`;
     }
     if (selectedMetric === 'height') {
       return isEn
-        ? `Height growth chart for ${childLabel} across ${chartData.length} records. Latest at month ${latest.rawMonth}: ${latest.height} cm compared to WHO median ${latest.whoMedian} cm.`
-        : `Grafik pertumbuhan tinggi badan ${childLabel} dari ${chartData.length} titik pengukuran. Terkini bulan ke-${latest.rawMonth}: ${latest.height} cm dengan median acuan WHO ${latest.whoMedian} cm.`;
+        ? `Height-for-age WHO Z-score chart for ${childLabel} (${recordedTableRows.length} recorded measurements). Latest at month ${latest.rawMonth}: ${latest.height} cm (WHO median ${latest.whoMedian} cm, -2 SD ${latest.whoSd2Neg} cm).`
+        : `Grafik tinggi badan Z-Score WHO ${childLabel} (${recordedTableRows.length} pengukuran tercatat). Terkini bulan ke-${latest.rawMonth}: ${latest.height} cm (Median WHO ${latest.whoMedian} cm, -2 SD ${latest.whoSd2Neg} cm).`;
     }
     if (selectedMetric === 'head') {
       return isEn
-        ? `Head circumference chart for ${childLabel} across ${chartData.length} records. Latest at month ${latest.rawMonth}: ${latest.head} cm compared to WHO median ${latest.whoMedian} cm.`
-        : `Grafik lingkar kepala ${childLabel} dari ${chartData.length} titik pengukuran. Terkini bulan ke-${latest.rawMonth}: ${latest.head} cm dengan median acuan WHO ${latest.whoMedian} cm.`;
+        ? `Head circumference WHO chart for ${childLabel}. Latest at month ${latest.rawMonth}: ${latest.head || '-'} cm (WHO median ${latest.whoMedian} cm).`
+        : `Grafik lingkar kepala WHO ${childLabel}. Terkini bulan ke-${latest.rawMonth}: ${latest.head || '-'} cm (Median WHO ${latest.whoMedian} cm).`;
     }
     return isEn
-      ? `Combined growth chart for ${childLabel} across ${chartData.length} records. Latest at month ${latest.rawMonth}: weight ${latest.weight} kg, height ${latest.height} cm, head circumference ${latest.head} cm.`
-      : `Grafik semua metrik pertumbuhan ${childLabel} dari ${chartData.length} titik pengukuran. Terkini bulan ke-${latest.rawMonth}: berat ${latest.weight} kg, tinggi ${latest.height} cm, lingkar kepala ${latest.head} cm.`;
-  }, [chartData, isEn, profile?.name, selectedMetric]);
+      ? `Combined growth chart for ${childLabel} (${recordedTableRows.length} recorded measurements).`
+      : `Grafik semua metrik pertumbuhan ${childLabel} (${recordedTableRows.length} pengukuran tercatat).`;
+  }, [recordedTableRows, isEn, profile?.name, selectedMetric]);
 
-  const latestGrowthRecord = useMemo(() => {
-    if (!growthRecords || growthRecords.length === 0) return null;
-    return growthRecords[growthRecords.length - 1];
-  }, [growthRecords]);
+  const handleCleanupLegacyEstimated = async () => {
+    if (!profile?.id || !auth.currentUser) return;
+    const realOnly = growthRecords.filter((rec) => !isEstimatedGrowthRecord(rec));
+    if (realOnly.length === 0) return;
+    setGrowthRecords(realOnly);
+    localStorage.setItem(`growth_records_${profile.id}`, JSON.stringify(realOnly));
+    const latestRec = realOnly[realOnly.length - 1];
+    try {
+      await updateDoc(doc(db, 'childProfiles', profile.id), {
+        userId: auth.currentUser.uid,
+        name: profile.name,
+        gender: profile.gender,
+        ageInMonths: liveAgeInMonths,
+        weightKg: latestRec.weightKg,
+        heightCm: latestRec.heightCm,
+        ...(latestRec.headCircumferenceCm !== undefined ? { headCircumferenceCm: latestRec.headCircumferenceCm } : {}),
+        growthHistory: realOnly,
+        updatedAt: serverTimestamp(),
+      });
+      onUpdateProfile?.({ ...profile, growthHistory: realOnly });
+      setCloudSyncStatus('synced');
+      setExportStatus(isEn ? 'Legacy estimated points removed.' : 'Titik estimasi lama berhasil dibersihkan.');
+      window.setTimeout(() => setExportStatus(null), 3500);
+    } catch {
+      setCloudSyncStatus('local_only');
+    }
+  };
 
   const handleOpenGrowthModal = (rec?: GrowthRecord) => {
     if (rec) {
@@ -309,7 +491,7 @@ export default function DashboardView({
       setFormNote(rec.note || '');
     } else {
       setEditingRecordMonth(null);
-      const currentAge = profile?.ageInMonths ?? 6;
+      const currentAge = liveAgeInMonths;
       setFormMonth(currentAge);
       setFormWeight(String(profile?.weightKg ?? 7.5));
       setFormHeight(String(profile?.heightCm ?? 65));
@@ -357,10 +539,11 @@ export default function DashboardView({
       heightCm: heightNum,
       headCircumferenceCm: headNum,
       date: formDate || format(new Date(), 'yyyy-MM-dd'),
-      note: formNote.trim() || undefined
+      note: formNote.trim() || undefined,
+      isEstimated: false,
     };
 
-    let updatedRecords = [...growthRecords];
+    const updatedRecords = [...growthRecords];
     const existingIdx = updatedRecords.findIndex(r => r.month === monthNum);
     if (existingIdx >= 0) {
       updatedRecords[existingIdx] = newRecord;
@@ -369,25 +552,20 @@ export default function DashboardView({
     }
 
     updatedRecords.sort((a, b) => a.month - b.month);
-    setGrowthRecords(updatedRecords);
+    const realOnly = updatedRecords.filter((r) => !isEstimatedGrowthRecord(r));
+    const latestRec = (realOnly.length > 0 ? realOnly : updatedRecords)[(realOnly.length > 0 ? realOnly : updatedRecords).length - 1];
 
-    if (profile.id) {
-      localStorage.setItem(`growth_records_${profile.id}`, JSON.stringify(updatedRecords));
-    }
-
-    const latestRec = updatedRecords[updatedRecords.length - 1];
     const updatedProfile: ChildProfile = {
       ...profile,
+      ageInMonths: liveAgeInMonths,
       weightKg: latestRec.weightKg,
       heightCm: latestRec.heightCm,
       headCircumferenceCm: latestRec.headCircumferenceCm,
-      growthHistory: updatedRecords
+      growthHistory: updatedRecords,
     };
 
-    if (onUpdateProfile) {
-      onUpdateProfile(updatedProfile);
-    }
-
+    // Firestore-first persistence (#6) with explicit sync state feedback
+    let syncedToCloud = false;
     if (auth.currentUser && profile.id) {
       try {
         const docRef = doc(db, 'childProfiles', profile.id);
@@ -395,17 +573,25 @@ export default function DashboardView({
           userId: auth.currentUser.uid,
           name: profile.name,
           gender: profile.gender,
-          ageInMonths: profile.ageInMonths,
+          ageInMonths: liveAgeInMonths,
           weightKg: latestRec.weightKg,
           heightCm: latestRec.heightCm,
           headCircumferenceCm: latestRec.headCircumferenceCm,
           growthHistory: updatedRecords,
-          updatedAt: serverTimestamp()
+          updatedAt: serverTimestamp(),
         });
+        syncedToCloud = true;
       } catch (err) {
-        console.warn("Preserved in local storage (Firestore update deferred):", err);
+        console.warn('Firestore update failed; retained locally:', err);
       }
     }
+
+    setGrowthRecords(updatedRecords);
+    if (profile.id) {
+      localStorage.setItem(`growth_records_${profile.id}`, JSON.stringify(updatedRecords));
+    }
+    setCloudSyncStatus(syncedToCloud ? 'synced' : 'local_only');
+    onUpdateProfile?.(updatedProfile);
 
     setSaveStatus('saved');
     setTimeout(() => {
@@ -463,7 +649,7 @@ export default function DashboardView({
   
   const handleStartClicked = () => {
     if (!profile) return;
-    const months = profile.ageInMonths;
+    const months = liveAgeInMonths;
     if (months < 3) {
       onStartQuestionnaire('3_bulan');
       return;
@@ -501,13 +687,13 @@ export default function DashboardView({
         key: 'weight',
         header: isEn ? 'Weight (kg)' : 'Berat (kg)',
         align: 'right',
-        render: (row) => `${row.weight} kg`,
+        render: (row) => (row.weight !== null ? `${row.weight} kg` : '-'),
       },
       {
         key: 'height',
         header: isEn ? 'Height (cm)' : 'Tinggi (cm)',
         align: 'right',
-        render: (row) => `${row.height} cm`,
+        render: (row) => (row.height !== null ? `${row.height} cm` : '-'),
       },
       {
         key: 'head',
@@ -517,11 +703,11 @@ export default function DashboardView({
       },
       {
         key: 'who',
-        header: isEn ? 'WHO Median' : 'Median WHO',
+        header: isEn ? 'WHO Median (-2/+2 SD)' : 'Median WHO (-2/+2 SD)',
         align: 'right',
         render: (row) => {
           const unit = selectedMetric === 'weight' || selectedMetric === 'all' ? 'kg' : 'cm';
-          return `${row.whoMedian} ${unit}`;
+          return `${row.whoMedian} ${unit} (${row.whoSd2Neg}–${row.whoSd2Pos})`;
         },
       },
       {
@@ -529,7 +715,14 @@ export default function DashboardView({
         header: isEn ? 'Date / Note' : 'Tanggal / Catatan',
         render: (row) => (
           <div className="min-w-[120px]">
-            <div className="font-medium text-xs">{row.date || '-'}</div>
+            <div className="font-medium text-xs flex items-center gap-1.5">
+              <span>{row.date || '-'}</span>
+              {row.isEstimated && (
+                <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10px] font-bold">
+                  {isEn ? 'Est.' : 'Estimasi'}
+                </span>
+              )}
+            </div>
             {row.note && <div className="text-[11px] text-slate-500 dark:text-slate-400">{row.note}</div>}
           </div>
         ),
@@ -729,11 +922,19 @@ export default function DashboardView({
                                <span className="truncate">{p.name}</span>
                              </div>
                              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
-                               {p.ageInMonths} {isEn ? 'mo' : 'bln'}
+                               {formatChildAgeLabel(computeChildAgeInMonths(p), isEn)}
                              </span>
                           </button>
                         ))}
-                        <div className="p-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60">
+                        <div className="p-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 space-y-2">
+                          <button
+                            type="button"
+                            onClick={openEditProfileModal}
+                            className="w-full justify-center min-h-10 px-3 flex items-center gap-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl transition-all text-xs font-bold cursor-pointer"
+                          >
+                            <Settings2 className="w-4 h-4" aria-hidden="true" />
+                            <span>{isEn ? 'Edit / Manage Profile' : 'Edit / Kelola Profil Anak'}</span>
+                          </button>
                           <button 
                             type="button"
                             onClick={() => {
@@ -755,12 +956,20 @@ export default function DashboardView({
       </div>
 
       {/* Row 1: Stat Cards with Tabular Numerals & High Contrast */}
-      <div className="flex items-center justify-between mb-1 px-1">
+      <div className="flex items-center justify-between mb-1 px-1 gap-2">
          <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">{t('dashboard.overview')}</h2>
+         <button
+           type="button"
+           onClick={openEditProfileModal}
+           className="min-h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-[#0F766E] hover:text-[#0F766E] dark:hover:text-[#5EEAD4] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+         >
+           <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+           <span>{isEn ? 'Edit Child Profile' : 'Edit Profil Anak'}</span>
+         </button>
       </div>
 
       <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-        {/* Card 1: Usia */}
+        {/* Card 1: Usia (Dynamic from birthDate) */}
         <div className="bg-white dark:bg-[#111A2B] p-5 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between shadow-card hover:shadow-raised transition-all">
            <div className="flex justify-between items-start">
              <span className="font-semibold text-slate-500 dark:text-slate-400 text-xs sm:text-sm">{t('dashboard.child_age')}</span>
@@ -770,11 +979,16 @@ export default function DashboardView({
            </div>
            <div className="mt-4">
              <div className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-none text-slate-900 dark:text-white tabular-nums mb-1">
-               {profile.ageInMonths}
+               {liveAgeInMonths}
              </div>
-             <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+             <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center flex-wrap gap-1.5">
                 <span className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">{t('dashboard.month')}</span>
-                <span>{t('dashboard.actual')}</span>
+                <span>{profile.birthDate ? (isEn ? 'Auto-updated' : 'Otomatis') : t('dashboard.actual')}</span>
+                {profile.gestationalAgeWeeks && profile.gestationalAgeWeeks < 37 && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10px] font-bold">
+                    {isEn ? `Preterm ${profile.gestationalAgeWeeks}w` : `Prematur ${profile.gestationalAgeWeeks} mgg`}
+                  </span>
+                )}
              </div>
            </div>
         </div>
@@ -855,13 +1069,25 @@ export default function DashboardView({
                   <div className="flex items-center flex-wrap gap-2">
                      <h2 className="font-bold text-slate-900 dark:text-white text-lg sm:text-xl">{t('dashboard.periodic_growth')}</h2>
                      <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1] dark:bg-teal-950/40 dark:text-[#5EEAD4] dark:border-teal-800/60">
-                       {isEn ? 'WHO Reference' : 'Acuan WHO'}
+                       {isEn ? 'WHO LMS Z-Score' : 'Standar Z-Score WHO'}
                      </span>
+                     {cloudSyncStatus === 'synced' && (
+                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                         <Cloud className="w-3 h-3" aria-hidden="true" />
+                         <span>{isEn ? 'Cloud synced' : 'Tersimpan Cloud'}</span>
+                       </span>
+                     )}
+                     {cloudSyncStatus === 'local_only' && (
+                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                         <CloudOff className="w-3 h-3" aria-hidden="true" />
+                         <span>{isEn ? 'Saved locally' : 'Tersimpan Lokal'}</span>
+                       </span>
+                     )}
                   </div>
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
                      {isEn
-                       ? 'Dashed line represents the WHO reference median for your child’s age and sex.'
-                       : 'Garis putus-putus menunjukkan median acuan WHO sesuai usia anak.'}
+                       ? 'WHO reference curves (-3 SD, -2 SD, Median, +2 SD, +3 SD) compared against your child’s recorded measurements.'
+                       : 'Kurva acuan WHO (-3 SD, -2 SD, Median, +2 SD, +3 SD) dibandingkan dengan pengukuran nyata anak Anda.'}
                   </p>
                </div>
                
@@ -892,7 +1118,35 @@ export default function DashboardView({
               </div>
             )}
 
-            {/* Metric Selector Tabs */}
+            {legacyEstimatedCount > 0 && (
+              <div className="mb-4 p-3 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200">
+                <span>
+                  {isEn
+                    ? `${legacyEstimatedCount} legacy estimated WHO points are hidden so only real measurements appear.`
+                    : `${legacyEstimatedCount} titik estimasi WHO lama disembunyikan agar grafik hanya menampilkan pengukuran nyata.`}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowEstimatedPoints((v) => !v)}
+                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 font-bold cursor-pointer"
+                  >
+                    {showEstimatedPoints
+                      ? isEn ? 'Hide Estimated' : 'Sembunyikan Estimasi'
+                      : isEn ? 'Show Estimated' : 'Tampilkan Estimasi'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleCleanupLegacyEstimated()}
+                    className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer"
+                  >
+                    {isEn ? 'Remove Legacy Points' : 'Bersihkan Estimasi Lama'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Metric Selector Tabs + SD Bands Toggle */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-100 dark:border-slate-800">
                <SegmentedTabs
                  items={metricTabs}
@@ -901,19 +1155,35 @@ export default function DashboardView({
                  ariaLabel={isEn ? 'Select growth chart metric' : 'Pilih metrik grafik pertumbuhan'}
                />
 
-               {latestGrowthRecord && (
-                 <div className="flex items-center flex-wrap gap-2 text-xs font-semibold">
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
-                      {isEn ? `Latest (${latestGrowthRecord.month} mo):` : `Terkini (${latestGrowthRecord.month} bln):`}
-                    </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-[#F0FDFA] dark:bg-teal-950/40 text-[#0F766E] dark:text-[#5EEAD4] border border-[#CCFBF1] dark:border-teal-800/60 tabular-nums">
-                       <span aria-hidden="true">⚖️ </span>{latestGrowthRecord.weightKg} kg
-                    </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-[#F0F9FF] dark:bg-sky-950/40 text-[#0369A1] dark:text-sky-300 border border-[#BAE6FD] dark:border-sky-800/60 tabular-nums">
-                       <span aria-hidden="true">📏 </span>{latestGrowthRecord.heightCm} cm
-                    </span>
-                 </div>
-               )}
+               <div className="flex items-center flex-wrap gap-2 text-xs font-semibold">
+                 {selectedMetric !== 'all' && (
+                   <button
+                     type="button"
+                     onClick={() => setShowSdBands((v) => !v)}
+                     aria-pressed={showSdBands}
+                     className={cn(
+                       'px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer',
+                       showSdBands
+                         ? 'bg-teal-50 dark:bg-teal-950/40 border-teal-300 dark:border-teal-800 text-[#0F766E] dark:text-[#5EEAD4]'
+                         : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300',
+                     )}
+                   >
+                     {showSdBands
+                       ? isEn ? 'SD Bands: ON' : 'Pita SD: Aktif'
+                       : isEn ? 'SD Bands: OFF' : 'Pita SD: Mati'}
+                   </button>
+                 )}
+                 {latestGrowthRecord && (
+                   <>
+                     <span className="px-2.5 py-1 rounded-lg bg-[#F0FDFA] dark:bg-teal-950/40 text-[#0F766E] dark:text-[#5EEAD4] border border-[#CCFBF1] dark:border-teal-800/60 tabular-nums">
+                        <span aria-hidden="true">⚖️ </span>{latestGrowthRecord.weightKg} kg
+                     </span>
+                     <span className="px-2.5 py-1 rounded-lg bg-[#F0F9FF] dark:bg-sky-950/40 text-[#0369A1] dark:text-sky-300 border border-[#BAE6FD] dark:border-sky-800/60 tabular-nums">
+                        <span aria-hidden="true">📏 </span>{latestGrowthRecord.heightCm} cm
+                     </span>
+                   </>
+                 )}
+               </div>
             </div>
 
             {/* Interactive Chart Area conforming to KD-4 & Section 2.4 */}
@@ -925,7 +1195,7 @@ export default function DashboardView({
                   : `Tabel data pengukuran pertumbuhan berkala ${profile.name}`
               }
               columns={chartTableColumns}
-              rows={chartData}
+              rows={recordedTableRows}
               getRowKey={(row) => row.rawMonth}
             >
               <div className="h-[260px] sm:h-[290px] w-full">
@@ -986,31 +1256,49 @@ export default function DashboardView({
                                         {d.date && <span className="text-[11px] text-slate-500 dark:text-slate-400">{d.date}</span>}
                                      </div>
                                      <div className="space-y-1.5 tabular-nums">
-                                        <div className="flex items-center justify-between">
-                                           <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                                              <span className="w-2.5 h-2.5 rounded-full bg-[#0D9488]" aria-hidden="true"></span>
-                                              {isEn ? 'Weight:' : 'Berat Badan:'}
-                                           </span>
-                                           <span className="font-bold text-slate-900 dark:text-white">{d.weight} kg</span>
-                                        </div>
-                                        <div className="flex items-center justify-between">
-                                           <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                                              <span className="w-2.5 h-2.5 rounded-xs bg-[#0284C7]" aria-hidden="true"></span>
-                                              {isEn ? 'Height:' : 'Tinggi Badan:'}
-                                           </span>
-                                           <span className="font-bold text-slate-900 dark:text-white">{d.height} cm</span>
-                                        </div>
-                                        <div className="flex items-center justify-between">
-                                           <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                                              <span className="w-2.5 h-2.5 rounded-full border-2 border-[#7C3AED]" aria-hidden="true"></span>
-                                              {isEn ? 'Head Circ.:' : 'Lingkar Kepala:'}
-                                           </span>
-                                           <span className="font-bold text-slate-900 dark:text-white">{d.head ? d.head + ' cm' : '-'}</span>
-                                        </div>
+                                        {d.hasMeasurement ? (
+                                          <>
+                                            <div className="flex items-center justify-between">
+                                               <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                                                  <span className="w-2.5 h-2.5 rounded-full bg-[#0D9488]" aria-hidden="true"></span>
+                                                  {isEn ? 'Weight:' : 'Berat Badan:'}
+                                               </span>
+                                               <span className="font-bold text-slate-900 dark:text-white">{d.weight !== null ? `${d.weight} kg` : '-'}</span>
+                                            </div>
+                                            <div className="flex items-center justify-between">
+                                               <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                                                  <span className="w-2.5 h-2.5 rounded-xs bg-[#0284C7]" aria-hidden="true"></span>
+                                                  {isEn ? 'Height:' : 'Tinggi Badan:'}
+                                               </span>
+                                               <span className="font-bold text-slate-900 dark:text-white">{d.height !== null ? `${d.height} cm` : '-'}</span>
+                                            </div>
+                                            <div className="flex items-center justify-between">
+                                               <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                                                  <span className="w-2.5 h-2.5 rounded-full border-2 border-[#7C3AED]" aria-hidden="true"></span>
+                                                  {isEn ? 'Head Circ.:' : 'Lingkar Kepala:'}
+                                               </span>
+                                               <span className="font-bold text-slate-900 dark:text-white">{d.head ? `${d.head} cm` : '-'}</span>
+                                            </div>
+                                          </>
+                                        ) : (
+                                          <div className="text-[11px] italic text-slate-500 dark:text-slate-400">
+                                            {isEn ? 'No child measurement recorded at this age' : 'Belum ada pengukuran tercatat pada usia ini'}
+                                          </div>
+                                        )}
                                         {selectedMetric !== 'all' && (
-                                          <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800">
-                                             <span className="text-slate-600 dark:text-slate-300 font-medium">{isEn ? 'WHO Median:' : 'Median WHO:'}</span>
-                                             <span className="font-bold text-slate-700 dark:text-slate-200">{d.whoMedian}</span>
+                                          <div className="pt-1.5 mt-1 border-t border-slate-100 dark:border-slate-800 space-y-1 text-[11px]">
+                                            <div className="flex items-center justify-between">
+                                              <span className="text-slate-600 dark:text-slate-300 font-medium">{isEn ? 'WHO Median (0 SD):' : 'Median WHO (0 SD):'}</span>
+                                              <span className="font-bold text-slate-800 dark:text-slate-100">{d.whoMedian}</span>
+                                            </div>
+                                            <div className="flex items-center justify-between text-amber-700 dark:text-amber-300">
+                                              <span>-2 SD / +2 SD:</span>
+                                              <span className="font-semibold">{d.whoSd2Neg} – {d.whoSd2Pos}</span>
+                                            </div>
+                                            <div className="flex items-center justify-between text-rose-700 dark:text-rose-300">
+                                              <span>-3 SD / +3 SD:</span>
+                                              <span className="font-semibold">{d.whoSd3Neg} – {d.whoSd3Pos}</span>
+                                            </div>
                                           </div>
                                         )}
                                      </div>
@@ -1020,13 +1308,23 @@ export default function DashboardView({
                             return null;
                          }}
                       />
-                      
+
+                      {/* WHO Z-Score SD Reference Bands (-3, -2, Median, +2, +3 SD) */}
+                      {selectedMetric !== 'all' && showSdBands && (
+                        <>
+                          <Area type="monotone" dataKey="whoSd3Pos" name="+3 SD" stroke="#F43F5E" strokeOpacity={0.55} strokeWidth={1.25} strokeDasharray="3 3" fill="none" dot={false} />
+                          <Area type="monotone" dataKey="whoSd2Pos" name="+2 SD" stroke="#F59E0B" strokeOpacity={0.65} strokeWidth={1.25} strokeDasharray="4 4" fill="none" dot={false} />
+                          <Area type="monotone" dataKey="whoSd2Neg" name="-2 SD" stroke="#F59E0B" strokeOpacity={0.75} strokeWidth={1.4} strokeDasharray="4 4" fill="none" dot={false} />
+                          <Area type="monotone" dataKey="whoSd3Neg" name="-3 SD" stroke="#E11D48" strokeOpacity={0.75} strokeWidth={1.4} strokeDasharray="3 3" fill="none" dot={false} />
+                        </>
+                      )}
+
                       {/* Median WHO Dashed Line (#64748B) */}
                       {selectedMetric !== 'all' && (
                         <Area 
                           type="monotone" 
                           dataKey="whoMedian" 
-                          name={isEn ? 'WHO Median' : 'Median WHO'}
+                          name={isEn ? 'WHO Median (0 SD)' : 'Median WHO (0 SD)'}
                           stroke="#64748B" 
                           strokeWidth={2} 
                           strokeDasharray="4 4"
@@ -1039,12 +1337,13 @@ export default function DashboardView({
                          <Area 
                            type="monotone" 
                            dataKey="weight" 
+                           connectNulls
                            name={isEn ? 'Weight (kg)' : 'Berat (kg)'}
                            stroke="#0D9488" 
                            strokeWidth={3} 
                            fillOpacity={1} 
                            fill="url(#colorWeight)"
-                           dot={{ r: 3, fill: '#0D9488', strokeWidth: 0 }}
+                           dot={{ r: 4, fill: '#0D9488', stroke: '#fff', strokeWidth: 1.5 }}
                            activeDot={{ r: 6, fill: '#0D9488', stroke: '#fff', strokeWidth: 2 }} 
                          />
                       )}
@@ -1052,13 +1351,14 @@ export default function DashboardView({
                          <Area 
                            type="monotone" 
                            dataKey="height" 
+                           connectNulls
                            name={isEn ? 'Height (cm)' : 'Tinggi (cm)'}
                            stroke="#0284C7" 
                            strokeWidth={3}
                            strokeDasharray={selectedMetric === 'all' ? '6 3' : undefined}
                            fillOpacity={1} 
                            fill="url(#colorHeight)"
-                           dot={{ r: 3, fill: '#fff', stroke: '#0284C7', strokeWidth: 2 }}
+                           dot={{ r: 4, fill: '#fff', stroke: '#0284C7', strokeWidth: 2 }}
                            activeDot={{ r: 6, fill: '#0284C7', stroke: '#fff', strokeWidth: 2 }} 
                          />
                       )}
@@ -1066,13 +1366,14 @@ export default function DashboardView({
                          <Area 
                            type="monotone" 
                            dataKey="head" 
+                           connectNulls
                            name={isEn ? 'Head Circ. (cm)' : 'Lingkar Kepala (cm)'}
                            stroke="#7C3AED" 
                            strokeWidth={3}
                            strokeDasharray={selectedMetric === 'all' ? '2 3' : undefined}
                            fillOpacity={1} 
                            fill="url(#colorHead)"
-                           dot={{ r: 3, fill: '#7C3AED', stroke: '#fff', strokeWidth: 1.5 }}
+                           dot={{ r: 4, fill: '#7C3AED', stroke: '#fff', strokeWidth: 1.5 }}
                            activeDot={{ r: 6, fill: '#7C3AED', stroke: '#fff', strokeWidth: 2 }} 
                          />
                       )}
@@ -1094,9 +1395,15 @@ export default function DashboardView({
                     {selectedPointDetail.date ? ` · ${selectedPointDetail.date}` : ''}
                   </div>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-slate-600 dark:text-slate-300 tabular-nums">
-                    <span>{isEn ? 'Weight' : 'Berat'}: <strong>{selectedPointDetail.weight} kg</strong></span>
-                    <span>{isEn ? 'Height' : 'Tinggi'}: <strong>{selectedPointDetail.height} cm</strong></span>
-                    <span>{isEn ? 'Head' : 'LK'}: <strong>{selectedPointDetail.head || '-'} cm</strong></span>
+                    {selectedPointDetail.hasMeasurement ? (
+                      <>
+                        <span>{isEn ? 'Weight' : 'Berat'}: <strong>{selectedPointDetail.weight !== null ? `${selectedPointDetail.weight} kg` : '-'}</strong></span>
+                        <span>{isEn ? 'Height' : 'Tinggi'}: <strong>{selectedPointDetail.height !== null ? `${selectedPointDetail.height} cm` : '-'}</strong></span>
+                        <span>{isEn ? 'Head' : 'LK'}: <strong>{selectedPointDetail.head ? `${selectedPointDetail.head} cm` : '-'}</strong></span>
+                      </>
+                    ) : (
+                      <span className="italic">{isEn ? 'WHO reference point (no measurement recorded)' : 'Titik acuan WHO (belum ada pengukuran tercatat)'}</span>
+                    )}
                     {selectedMetric !== 'all' && (
                       <span>{isEn ? 'WHO Median' : 'Median WHO'}: <strong>{selectedPointDetail.whoMedian}</strong></span>
                     )}
@@ -1107,12 +1414,25 @@ export default function DashboardView({
                     type="button"
                     onClick={() => {
                       const matched = growthRecords.find((r) => r.month === selectedPointDetail.rawMonth);
-                      handleOpenGrowthModal(matched);
+                      if (matched) {
+                        handleOpenGrowthModal(matched);
+                      } else {
+                        setEditingRecordMonth(null);
+                        setFormMonth(selectedPointDetail.rawMonth);
+                        setFormWeight(String(profile.weightKg ?? 7.5));
+                        setFormHeight(String(profile.heightCm ?? 65));
+                        setFormHeadCircumference(String(profile.headCircumferenceCm ?? 42));
+                        setFormDate(format(new Date(), 'yyyy-MM-dd'));
+                        setFormNote('');
+                        setFormError(null);
+                        setSaveStatus('idle');
+                        setIsGrowthModalOpen(true);
+                      }
                     }}
                     className="min-h-11 px-3.5 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{isEn ? 'Edit' : 'Ubah'}</span>
+                    <span>{selectedPointDetail.hasMeasurement ? (isEn ? 'Edit' : 'Ubah') : (isEn ? 'Log Here' : 'Catat di Sini')}</span>
                   </button>
                   <button
                     type="button"
@@ -1126,12 +1446,57 @@ export default function DashboardView({
               </div>
             )}
             
+            {/* WHO Z-Score Nutritional Status Summary Cards (Permenkes RI No. 2/2020) */}
+            {anthropometryAssessment && (
+              <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4]" aria-hidden="true" />
+                    <span>{isEn ? 'WHO Z-Score Status (Permenkes No. 2/2020)' : 'Status Antropometri Z-Score WHO (Permenkes No. 2/2020)'}</span>
+                  </h3>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
+                  {[
+                    anthropometryAssessment.wfa,
+                    anthropometryAssessment.lhfa,
+                    anthropometryAssessment.wflh,
+                    anthropometryAssessment.hcfa,
+                  ]
+                    .filter((item): item is NonNullable<typeof item> => item !== null)
+                    .map((item) => (
+                      <div
+                        key={item.indicator}
+                        className={cn('p-3 rounded-2xl border space-y-1', NUTRITIONAL_TONE_CLASSES[item.tone])}
+                      >
+                        <div className="flex items-center justify-between gap-1 text-[11px] font-extrabold uppercase tracking-wider">
+                          <span>{item.shortCode}</span>
+                          <span className="tabular-nums">
+                            {item.zScore > 0 ? `+${item.zScore}` : item.zScore} SD
+                          </span>
+                        </div>
+                        <div className="text-xs font-bold leading-snug">
+                          {isEn ? item.labelEn : item.labelId}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+                <DisclaimerNote
+                  compact
+                  text={
+                    isEn
+                      ? 'Z-Score classifications follow WHO Child Growth Standards & Permenkes RI No. 2/2020 for early home monitoring, not a medical diagnosis. Confirm borderline or abnormal values with a pediatrician or Puskesmas.'
+                      : 'Klasifikasi Z-Score mengacu pada Standar Antropometri WHO & Permenkes RI No. 2/2020 sebagai alat pantau awal, bukan diagnosis klinis. Konfirmasikan hasil di luar rentang normal ke dokter anak atau Puskesmas.'
+                  }
+                />
+              </div>
+            )}
+
             <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                <span className="flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4] shrink-0" aria-hidden="true" />
                   {isEn
-                    ? `Total ${growthRecords.length} measurement points recorded`
-                    : `Total ${growthRecords.length} titik data pengukuran tercatat`}
+                    ? `${recordedTableRows.length} recorded measurement point(s)`
+                    : `${recordedTableRows.length} titik pengukuran nyata tercatat`}
                </span>
                <button
                  type="button"
@@ -1214,43 +1579,73 @@ export default function DashboardView({
          </div>
       </div>
 
-      {/* Fitur Edukasi & Rekomendasi Stimulasi Tumbuh Kembang Spotlight Card */}
-      <div className="bg-gradient-to-r from-teal-900/5 via-emerald-900/5 to-slate-50 dark:from-teal-950/40 dark:via-emerald-950/20 dark:to-[#111A2B] rounded-3xl p-6 sm:p-8 border border-teal-100 dark:border-teal-900/50 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-        <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#0F766E] text-white flex items-center justify-center shrink-0 shadow-md">
-            <BookOpen className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-[11px] font-bold text-[#0F766E] dark:text-teal-400 uppercase tracking-wider">
-                {language === 'en' ? 'Child Development Hub' : 'Fitur Edukasi & Stimulasi'}
-              </span>
-              <span className="text-slate-300 dark:text-slate-700">·</span>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                {language === 'en' ? 'KPSP Kemenkes RI Standard' : 'Standar Kemenkes RI'}
-              </span>
+      {/* Pelacak Imunisasi & Vitamin A + Edukasi Tumbuh Kembang Cards */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {onOpenImmunization && (
+          <div className="bg-gradient-to-r from-sky-900/5 via-teal-900/5 to-slate-50 dark:from-sky-950/35 dark:via-teal-950/20 dark:to-[#111A2B] rounded-3xl p-6 border border-sky-100 dark:border-sky-900/50 shadow-sm flex flex-col justify-between gap-5">
+            <div className="flex items-start gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-[#0284C7] text-white flex items-center justify-center shrink-0 shadow-md">
+                <Syringe className="w-6 h-6" aria-hidden="true" />
+              </div>
+              <div>
+                <span className="text-[11px] font-bold text-[#0284C7] dark:text-sky-400 uppercase tracking-wider">
+                  {isEn ? 'Digital KIA Book • Kemenkes / IDAI' : 'Buku KIA Digital • Kemenkes / IDAI'}
+                </span>
+                <h3 className="text-lg font-extrabold text-slate-900 dark:text-slate-50 tracking-tight mt-0.5">
+                  {isEn ? 'Immunization, Vitamin A & Deworming Tracker' : 'Pelacak Imunisasi Dasar, Vitamin A & Obat Cacing'}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+                  {isEn
+                    ? 'Track national immunization doses (HB0, BCG, Polio, DPT-HB-Hib, PCV, MR), February/August Vitamin A capsules, and deworming schedules.'
+                    : 'Catat jadwal imunisasi nasional (HB0, BCG, Polio, DPT-HB-Hib, PCV, MR), kapsul Vitamin A (Februari & Agustus), serta obat cacing berkala.'}
+                </p>
+              </div>
             </div>
-            <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-slate-50 tracking-tight">
-              {language === 'en' ? 'Parenting Guidance & Recommended Activities' : 'Panduan Stimulasi & Rekomendasi Aktivitas Orang Tua'}
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 max-w-2xl leading-relaxed">
-              {language === 'en'
-                ? 'Explore customized parenting tips, aspect-based home activities, and trusted medical resources from Kemenkes RI, IDAI, WHO, and UNICEF.'
-                : 'Temukan rekomendasi aktivitas fisik, bicara, kemandirian, dan panduan resmi dari Kemenkes RI, IDAI, WHO, dan UNICEF sesuai kategori hasil skrining (Sesuai, Meragukan, atau Penyimpangan).'}
-            </p>
+            <button
+              type="button"
+              onClick={onOpenImmunization}
+              className="w-full sm:w-max h-11 px-5 bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs sm:text-sm font-bold rounded-xl inline-flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer"
+            >
+              <span>{isEn ? 'Open Immunization Tracker' : 'Buka Jadwal Imunisasi'}</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
           </div>
-        </div>
-
-        {onOpenEdukasi && (
-          <button
-            type="button"
-            onClick={onOpenEdukasi}
-            className="w-full md:w-auto h-11 px-5 bg-[#0F766E] hover:bg-[#115E59] text-white text-xs sm:text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-md shrink-0 cursor-pointer active:scale-98"
-          >
-            <span>{language === 'en' ? 'Explore Education Hub' : 'Buka Panduan Edukasi'}</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
         )}
+
+        <div className={cn(
+          'bg-gradient-to-r from-teal-900/5 via-emerald-900/5 to-slate-50 dark:from-teal-950/40 dark:via-emerald-950/20 dark:to-[#111A2B] rounded-3xl p-6 border border-teal-100 dark:border-teal-900/50 shadow-sm flex flex-col justify-between gap-5',
+          !onOpenImmunization && 'lg:col-span-2',
+        )}>
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-[#0F766E] text-white flex items-center justify-center shrink-0 shadow-md">
+              <BookOpen className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold text-[#0F766E] dark:text-teal-400 uppercase tracking-wider">
+                {language === 'en' ? 'Child Development Hub • Kemenkes RI' : 'Fitur Edukasi & Stimulasi • Kemenkes RI'}
+              </span>
+              <h3 className="text-lg font-extrabold text-slate-900 dark:text-slate-50 tracking-tight mt-0.5">
+                {language === 'en' ? 'Parenting Guidance & Recommended Activities' : 'Panduan Stimulasi & Rekomendasi Aktivitas Orang Tua'}
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+                {language === 'en'
+                  ? 'Explore customized parenting tips, aspect-based home activities, and trusted medical resources from Kemenkes RI, IDAI, WHO, and UNICEF.'
+                  : 'Temukan rekomendasi aktivitas fisik, bicara, kemandirian, dan panduan resmi dari Kemenkes RI, IDAI, WHO, dan UNICEF sesuai kategori hasil skrining.'}
+              </p>
+            </div>
+          </div>
+
+          {onOpenEdukasi && (
+            <button
+              type="button"
+              onClick={onOpenEdukasi}
+              className="w-full sm:w-max h-11 px-5 bg-[#0F766E] hover:bg-[#115E59] text-white text-xs sm:text-sm font-bold rounded-xl inline-flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer"
+            >
+              <span>{language === 'en' ? 'Explore Education Hub' : 'Buka Panduan Edukasi'}</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
 
       <PuskesmasMapModal isOpen={isMapOpen} onClose={() => setIsMapOpen(false)} />
@@ -1437,7 +1832,7 @@ export default function DashboardView({
                   {isEn ? `KPSP ${opt} Months Questionnaire` : `Kuesioner ${opt} Bulan`}
                 </div>
                 <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                  {opt < profile.ageInMonths
+                  {opt < liveAgeInMonths
                     ? isEn ? 'Evaluate foundational milestones' : 'Evaluasi kemampuan dasar'
                     : isEn ? 'Evaluate advanced milestones' : 'Evaluasi kemampuan lanjutan'}
                 </div>
@@ -1446,6 +1841,194 @@ export default function DashboardView({
             </button>
           ))}
         </div>
+      </ModalSheet>
+
+      {/* Modal Edit & Hapus Profil Anak (#4) */}
+      <ModalSheet
+        open={isEditProfileOpen}
+        onClose={() => {
+          setIsEditProfileOpen(false);
+          setConfirmDeleteChild(false);
+        }}
+        mobileVariant="sheet"
+        maxWidthClass="sm:max-w-xl"
+        title={isEn ? 'Edit Child Profile' : 'Edit Profil Anak'}
+        description={
+          isEn
+            ? 'Update child identity, birth date (age recalculates automatically), and optional birth history.'
+            : 'Perbarui identitas anak, tanggal lahir (usia dihitung otomatis), dan riwayat kelahiran opsional.'
+        }
+        headerIcon={
+          <div className="w-10 h-10 rounded-xl bg-[#F0FDFA] dark:bg-teal-950/40 text-[#0F766E] dark:text-[#5EEAD4] flex items-center justify-center">
+            <Settings2 className="w-5 h-5" aria-hidden="true" />
+          </div>
+        }
+      >
+        <form onSubmit={handleSaveProfileEdit} className="space-y-4">
+          {editError && <LiveStatusBanner tone="error">{editError}</LiveStatusBanner>}
+
+          <FormField label={isEn ? 'Child Name' : 'Nama Lengkap Anak'} required>
+            {(props) => (
+              <input
+                {...props}
+                required
+                maxLength={100}
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className={MOBILE_INPUT_CLASS}
+              />
+            )}
+          </FormField>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FormField label={isEn ? 'Gender' : 'Jenis Kelamin'} required>
+              {(props) => (
+                <select
+                  {...props}
+                  value={editGender}
+                  onChange={(e) => setEditGender(e.target.value as 'Laki-laki' | 'Perempuan')}
+                  className={MOBILE_INPUT_CLASS}
+                >
+                  <option value="Laki-laki">{isEn ? 'Boy' : 'Laki-laki'}</option>
+                  <option value="Perempuan">{isEn ? 'Girl' : 'Perempuan'}</option>
+                </select>
+              )}
+            </FormField>
+
+            <FormField label={isEn ? 'Date of Birth' : 'Tanggal Lahir'}>
+              {(props) => (
+                <input
+                  {...props}
+                  type="date"
+                  max={new Date().toISOString().split('T')[0]}
+                  value={editBirthDate}
+                  onChange={(e) => setEditBirthDate(e.target.value)}
+                  className={MOBILE_INPUT_CLASS}
+                />
+              )}
+            </FormField>
+          </div>
+
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              {isEn ? 'Birth History (Optional)' : 'Riwayat Kelahiran (Opsional)'}
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <FormField label={isEn ? 'Birth Wt (kg)' : 'BB Lahir (kg)'}>
+                {(props) => (
+                  <input
+                    {...props}
+                    type="number"
+                    step="0.05"
+                    inputMode="decimal"
+                    placeholder="3.2"
+                    value={editBirthWeight}
+                    onChange={(e) => setEditBirthWeight(e.target.value)}
+                    className={MOBILE_INPUT_CLASS}
+                  />
+                )}
+              </FormField>
+              <FormField label={isEn ? 'Birth Len (cm)' : 'PB Lahir (cm)'}>
+                {(props) => (
+                  <input
+                    {...props}
+                    type="number"
+                    step="0.1"
+                    inputMode="decimal"
+                    placeholder="49.5"
+                    value={editBirthHeight}
+                    onChange={(e) => setEditBirthHeight(e.target.value)}
+                    className={MOBILE_INPUT_CLASS}
+                  />
+                )}
+              </FormField>
+              <FormField label={isEn ? 'Birth HC (cm)' : 'LK Lahir (cm)'}>
+                {(props) => (
+                  <input
+                    {...props}
+                    type="number"
+                    step="0.1"
+                    inputMode="decimal"
+                    placeholder="34.0"
+                    value={editBirthHead}
+                    onChange={(e) => setEditBirthHead(e.target.value)}
+                    className={MOBILE_INPUT_CLASS}
+                  />
+                )}
+              </FormField>
+              <FormField label={isEn ? 'Gestation (wks)' : 'Usia Hamil (mgg)'}>
+                {(props) => (
+                  <input
+                    {...props}
+                    type="number"
+                    min="22"
+                    max="44"
+                    inputMode="numeric"
+                    placeholder="39"
+                    value={editGestation}
+                    onChange={(e) => setEditGestation(e.target.value)}
+                    className={MOBILE_INPUT_CLASS}
+                  />
+                )}
+              </FormField>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+            {onDeleteProfile ? (
+              !confirmDeleteChild ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteChild(true)}
+                  className="min-h-11 px-3.5 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" aria-hidden="true" />
+                  <span>{isEn ? 'Delete Profile' : 'Hapus Profil'}</span>
+                </button>
+              ) : (
+                <div className="flex items-center gap-2 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-3 py-1.5 rounded-xl">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" aria-hidden="true" />
+                  <span className="text-xs font-bold text-rose-800 dark:text-rose-200">
+                    {isEn ? 'Delete permanently?' : 'Hapus permanen?'}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={deletingChild}
+                    onClick={() => void handleConfirmDeleteProfile()}
+                    className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    {deletingChild ? '...' : isEn ? 'Yes' : 'Ya'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteChild(false)}
+                    className="px-2 py-1 rounded-lg text-slate-600 dark:text-slate-300 text-xs font-semibold cursor-pointer"
+                  >
+                    {isEn ? 'Cancel' : 'Batal'}
+                  </button>
+                </div>
+              )
+            ) : <span />}
+
+            <div className="flex items-center gap-2 ml-auto">
+              <button
+                type="button"
+                onClick={() => setIsEditProfileOpen(false)}
+                className="min-h-11 px-4 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                {isEn ? 'Cancel' : 'Batal'}
+              </button>
+              <button
+                type="submit"
+                disabled={editSaving}
+                className="min-h-11 px-5 rounded-xl bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-60 text-white text-sm font-bold inline-flex items-center gap-2 shadow-sm cursor-pointer"
+              >
+                <Save className="w-4 h-4" aria-hidden="true" />
+                <span>{editSaving ? (isEn ? 'Saving...' : 'Menyimpan...') : (isEn ? 'Save Changes' : 'Simpan Perubahan')}</span>
+              </button>
+            </div>
+          </div>
+        </form>
       </ModalSheet>
     </motion.div>
   );

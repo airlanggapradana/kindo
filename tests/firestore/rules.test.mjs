@@ -218,3 +218,21 @@ test('parent can enqueue followUps only for own high-risk (<7) screening result'
     lastActionAt: serverTimestamp(),
   }));
 });
+
+test('childImmunizations allows owner CRUD and approved nakes read only', async () => {
+  const immPayload = {
+    userId: 'parent1',
+    profileId: 'child1',
+    vaccineCode: 'BCG',
+    vaccineName: 'BCG',
+    category: 'dasar',
+    administeredDate: '2026-02-10',
+    facility: 'Puskesmas Melati',
+    updatedAt: serverTimestamp(),
+  };
+  await assertSucceeds(setDoc(doc(db('parent1'), 'childImmunizations/child1_BCG'), immPayload));
+  await assertFails(setDoc(doc(db('parent1'), 'childImmunizations/foreign_BCG'), { ...immPayload, profileId: 'child2' }));
+  await assertSucceeds(getDoc(doc(db('nakes1'), 'childImmunizations/child1_BCG')));
+  await assertFails(getDoc(doc(db('nakes2'), 'childImmunizations/child1_BCG')));
+  await assertFails(getDoc(doc(db('parent2'), 'childImmunizations/child1_BCG')));
+});

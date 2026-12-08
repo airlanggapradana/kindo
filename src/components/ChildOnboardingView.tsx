@@ -3,10 +3,10 @@ import { motion, AnimatePresence } from 'motion/react';
 import { setDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { ChildProfile } from '../types';
-import { Baby, Loader2, ArrowRight, ArrowLeft, Check, Sparkles, Ruler, AlertCircle } from 'lucide-react';
+import { Baby, Loader2, ArrowRight, ArrowLeft, Check, Sparkles, Ruler, AlertCircle, ChevronDown, HeartPulse } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { cn } from '../lib/utils';
-import { differenceInMonths } from 'date-fns';
+import { computeChildAgeInMonths } from '../lib/childAge';
 import { useLanguage } from '../contexts/LanguageContext';
 import { FormField, MOBILE_INPUT_CLASS } from './ui/FormField';
 
@@ -28,6 +28,11 @@ export default function ChildOnboardingView({
   const [height, setHeight] = useState('');
   const [weight, setWeight] = useState('');
   const [headCirc, setHeadCirc] = useState('');
+  const [showBirthHistory, setShowBirthHistory] = useState(false);
+  const [birthWeight, setBirthWeight] = useState('');
+  const [birthHeight, setBirthHeight] = useState('');
+  const [birthHeadCirc, setBirthHeadCirc] = useState('');
+  const [gestationalAge, setGestationalAge] = useState('');
   const [gender, setGender] = useState<'Laki-laki' | 'Perempuan' | ''>('');
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -69,6 +74,10 @@ export default function ChildOnboardingView({
     const weightVal = parseFloat(weight);
     const heightVal = parseFloat(height);
     const headVal = headCirc ? parseFloat(headCirc) : undefined;
+    const birthWeightVal = birthWeight ? parseFloat(birthWeight) : undefined;
+    const birthHeightVal = birthHeight ? parseFloat(birthHeight) : undefined;
+    const birthHeadVal = birthHeadCirc ? parseFloat(birthHeadCirc) : undefined;
+    const gestVal = gestationalAge ? parseInt(gestationalAge, 10) : undefined;
 
     if (!weight || Number.isNaN(weightVal) || weightVal < 1 || weightVal > 40) {
       nextErrors.weight = isEn ? 'Enter a valid weight (1–40 kg).' : 'Masukkan berat badan yang valid (1–40 kg).';
@@ -79,6 +88,18 @@ export default function ChildOnboardingView({
     if (headCirc && (Number.isNaN(headVal!) || headVal! < 25 || headVal! > 60)) {
       nextErrors.headCirc = isEn ? 'Enter a valid head circumference (25–60 cm).' : 'Masukkan lingkar kepala yang valid (25–60 cm).';
     }
+    if (birthWeight && (Number.isNaN(birthWeightVal!) || birthWeightVal! < 0.5 || birthWeightVal! > 6.5)) {
+      nextErrors.birthWeight = isEn ? 'Enter a valid birth weight (0.5–6.5 kg).' : 'Berat lahir harus antara 0,5–6,5 kg.';
+    }
+    if (birthHeight && (Number.isNaN(birthHeightVal!) || birthHeightVal! < 30 || birthHeightVal! > 65)) {
+      nextErrors.birthHeight = isEn ? 'Enter a valid birth length (30–65 cm).' : 'Panjang lahir harus antara 30–65 cm.';
+    }
+    if (birthHeadCirc && (Number.isNaN(birthHeadVal!) || birthHeadVal! < 20 || birthHeadVal! > 45)) {
+      nextErrors.birthHeadCirc = isEn ? 'Enter a valid birth head circumference (20–45 cm).' : 'Lingkar kepala lahir harus antara 20–45 cm.';
+    }
+    if (gestationalAge && (Number.isNaN(gestVal!) || gestVal! < 24 || gestVal! > 44)) {
+      nextErrors.gestationalAge = isEn ? 'Gestational age must be 24–44 weeks.' : 'Usia kehamilan harus antara 24–44 minggu.';
+    }
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       return;
@@ -87,14 +108,42 @@ export default function ChildOnboardingView({
     setErrors({});
     setLoading(true);
     try {
+      const ageNow = computedAgeInMonths || 0;
+      const initialHistory = [];
+      if (ageNow > 0 && birthWeightVal !== undefined && birthHeightVal !== undefined) {
+        initialHistory.push({
+          date: birthDate || new Date().toISOString().split('T')[0],
+          month: 0,
+          weightKg: birthWeightVal,
+          heightCm: birthHeightVal,
+          ...(birthHeadVal !== undefined ? { headCircumferenceCm: birthHeadVal } : {}),
+          note: isEn ? 'Birth measurement' : 'Pengukuran saat lahir',
+          isEstimated: false,
+        });
+      }
+      initialHistory.push({
+        date: new Date().toISOString().split('T')[0],
+        month: ageNow,
+        weightKg: weightVal,
+        heightCm: heightVal,
+        ...(headVal !== undefined ? { headCircumferenceCm: headVal } : {}),
+        note: isEn ? 'Initial measurement' : 'Pengukuran awal',
+        isEstimated: false,
+      });
+
       const profileData: ChildProfile = {
         name: name.trim(),
         birthDate,
-        ageInMonths: computedAgeInMonths || 0,
+        ageInMonths: ageNow,
         heightCm: heightVal,
         weightKg: weightVal,
         ...(headVal !== undefined ? { headCircumferenceCm: headVal } : {}),
+        ...(birthWeightVal !== undefined ? { birthWeightKg: birthWeightVal } : {}),
+        ...(birthHeightVal !== undefined ? { birthHeightCm: birthHeightVal } : {}),
+        ...(birthHeadVal !== undefined ? { birthHeadCircumferenceCm: birthHeadVal } : {}),
+        ...(gestVal !== undefined ? { gestationalAgeWeeks: gestVal } : {}),
         gender: gender as 'Laki-laki' | 'Perempuan',
+        growthHistory: initialHistory,
       };
 
       const firestoreData = {
@@ -289,8 +338,8 @@ export default function ChildOnboardingView({
                         setBirthDate(e.target.value);
                         clearError('birthDate');
                         if (e.target.value) {
-                          const months = differenceInMonths(new Date(), new Date(e.target.value));
-                          setComputedAgeInMonths(Math.max(0, months));
+                          const months = computeChildAgeInMonths({ birthDate: e.target.value, ageInMonths: 0 });
+                          setComputedAgeInMonths(months);
                         } else {
                           setComputedAgeInMonths(null);
                         }
@@ -440,6 +489,118 @@ export default function ChildOnboardingView({
                   </div>
                 )}
               </FormField>
+
+              {/* Optional Birth History Section */}
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/30 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowBirthHistory((v) => !v)}
+                  aria-expanded={showBirthHistory}
+                  className="w-full min-h-12 px-4 py-3 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-slate-100/70 dark:hover:bg-slate-800/60 transition-colors"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <HeartPulse className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4] shrink-0" aria-hidden="true" />
+                    <div>
+                      <span className="text-sm font-bold text-slate-800 dark:text-slate-100 block">
+                        {isEn ? 'Birth History (Optional)' : 'Riwayat Kelahiran (Opsional)'}
+                      </span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                        {isEn
+                          ? 'Birth weight, length, head circumference & gestational age'
+                          : 'Berat/panjang lahir, lingkar kepala lahir & usia kehamilan'}
+                      </span>
+                    </div>
+                  </div>
+                  <ChevronDown
+                    className={cn('w-4 h-4 text-slate-500 transition-transform shrink-0', showBirthHistory && 'rotate-180')}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                {showBirthHistory && (
+                  <div className="px-4 pb-4 pt-2 border-t border-slate-200/80 dark:border-slate-700/80 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <FormField label={isEn ? 'Birth Weight (kg)' : 'Berat Lahir (kg)'} error={errors.birthWeight}>
+                      {(props) => (
+                        <input
+                          {...props}
+                          type="number"
+                          inputMode="decimal"
+                          min="0.5"
+                          max="6.5"
+                          step="0.05"
+                          value={birthWeight}
+                          onChange={(e) => {
+                            setBirthWeight(e.target.value);
+                            clearError('birthWeight');
+                          }}
+                          className={MOBILE_INPUT_CLASS}
+                          placeholder={isEn ? 'e.g. 3.2' : 'Contoh: 3.2'}
+                        />
+                      )}
+                    </FormField>
+
+                    <FormField label={isEn ? 'Birth Length (cm)' : 'Panjang Lahir (cm)'} error={errors.birthHeight}>
+                      {(props) => (
+                        <input
+                          {...props}
+                          type="number"
+                          inputMode="decimal"
+                          min="30"
+                          max="65"
+                          step="0.1"
+                          value={birthHeight}
+                          onChange={(e) => {
+                            setBirthHeight(e.target.value);
+                            clearError('birthHeight');
+                          }}
+                          className={MOBILE_INPUT_CLASS}
+                          placeholder={isEn ? 'e.g. 49.5' : 'Contoh: 49.5'}
+                        />
+                      )}
+                    </FormField>
+
+                    <FormField label={isEn ? 'Birth Head Circ. (cm)' : 'Lingkar Kepala Lahir (cm)'} error={errors.birthHeadCirc}>
+                      {(props) => (
+                        <input
+                          {...props}
+                          type="number"
+                          inputMode="decimal"
+                          min="20"
+                          max="45"
+                          step="0.1"
+                          value={birthHeadCirc}
+                          onChange={(e) => {
+                            setBirthHeadCirc(e.target.value);
+                            clearError('birthHeadCirc');
+                          }}
+                          className={MOBILE_INPUT_CLASS}
+                          placeholder={isEn ? 'e.g. 34.0' : 'Contoh: 34.0'}
+                        />
+                      )}
+                    </FormField>
+
+                    <FormField label={isEn ? 'Gestational Age (weeks)' : 'Usia Kehamilan (minggu)'} error={errors.gestationalAge}>
+                      {(props) => (
+                        <input
+                          {...props}
+                          type="number"
+                          inputMode="numeric"
+                          min="24"
+                          max="44"
+                          step="1"
+                          value={gestationalAge}
+                          onChange={(e) => {
+                            setGestationalAge(e.target.value);
+                            clearError('gestationalAge');
+                          }}
+                          className={MOBILE_INPUT_CLASS}
+                          placeholder={isEn ? 'e.g. 39 (<37 preterm)' : 'Contoh: 39 (<37 prematur)'}
+                        />
+                      )}
+                    </FormField>
+                  </div>
+                )}
+              </div>
 
               <div className="flex flex-col-reverse sm:flex-row gap-3 pt-2">
                 <button

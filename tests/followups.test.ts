@@ -167,7 +167,7 @@ test('followUpsRouter automatically enqueues high-risk (<7) screenings and marks
   }
 });
 
-test('deleteAllUserDerivedData removes children, results, messages, followUps, supportTickets, childTasks, and nakesDirectory', async () => {
+test('deleteAllUserDerivedData removes children, results, messages, followUps, supportTickets, childTasks, childImmunizations, and nakesDirectory', async () => {
   const { db, store } = createFakeAdminDb({
     'childProfiles/c1': { userId: 'u1', name: 'Anak 1' },
     'childProfiles/c2': { userId: 'u2', name: 'Anak Lain' },
@@ -177,6 +177,7 @@ test('deleteAllUserDerivedData removes children, results, messages, followUps, s
     'followUps/r1': { userId: 'u1', status: 'assigned_pending' },
     'supportTickets/t1': { userId: 'u1', subject: 'Bantuan' },
     'childTasks/task1': { userId: 'u1', profileId: 'c1', title: 'Latihan' },
+    'childImmunizations/c1_BCG': { userId: 'u1', profileId: 'c1', vaccineCode: 'BCG' },
     'nakesDirectory/u1': { uid: 'u1', name: 'Nakes U1', isVerified: true },
   });
 
@@ -188,6 +189,7 @@ test('deleteAllUserDerivedData removes children, results, messages, followUps, s
     followUps: 1,
     supportTickets: 1,
     childTasks: 1,
+    childImmunizations: 1,
   });
 
   assert.equal(store.has('childProfiles/c1'), false);
@@ -197,6 +199,7 @@ test('deleteAllUserDerivedData removes children, results, messages, followUps, s
   assert.equal(store.has('followUps/r1'), false);
   assert.equal(store.has('supportTickets/t1'), false);
   assert.equal(store.has('childTasks/task1'), false);
+  assert.equal(store.has('childImmunizations/c1_BCG'), false);
   assert.equal(store.has('nakesDirectory/u1'), false);
   // Other users' data remains intact
   assert.equal(store.has('childProfiles/c2'), true);

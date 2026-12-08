@@ -3,14 +3,15 @@ import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import type { AgeCategory, ChildProfile, UserProfile } from './types';
 import { cn, formatIndonesianName } from './lib/utils';
-import { CheckCircle2, Activity, Smile, ArrowLeft, LogOut, Moon, Sun, MessageSquare, Languages, PanelLeftClose, PanelLeftOpen, Menu, X, BookOpen, BookMarked, LifeBuoy, Ban, Link2, Loader2, Bot } from 'lucide-react';
+import { CheckCircle2, Activity, Smile, ArrowLeft, LogOut, Moon, Sun, MessageSquare, Languages, PanelLeftClose, PanelLeftOpen, Menu, X, BookOpen, BookMarked, LifeBuoy, Ban, Link2, Loader2, Bot, ShieldCheck, Search, Settings } from 'lucide-react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import { doc, setDoc, updateDoc, serverTimestamp, collection, query, where, getDocs, onSnapshot, runTransaction } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, deleteDoc, serverTimestamp, collection, query, where, getDocs, onSnapshot, runTransaction } from 'firebase/firestore';
 import { auth, db } from './lib/firebase';
 import { consumeGoogleRedirectResult, getGoogleAuthErrorMessage, isGoogleLinked, linkGoogleAccount } from './lib/googleAuth';
 import { buildNakesDirectoryPayload } from './lib/nakesDirectory';
 import { authorizedFetch } from './lib/api';
 import { clearScreeningDraft, loadScreeningDraft, saveScreeningDraft } from './lib/screeningDraft';
+import { computeChildAgeInMonths } from './lib/childAge';
 import BottomNav from './components/domain/BottomNav';
 import { KindoTransitionCurtain, PageMotionWrapper, KINDO_LOGO_URL } from './components/PageTransition';
 import { useLanguage } from './contexts/LanguageContext';
@@ -18,6 +19,8 @@ import { applySEO, PAGE_SEO } from './lib/seo';
 import DeferredPuskesmasMapModal from './components/DeferredPuskesmasMapModal';
 import AnnouncementBanner from './components/AnnouncementBanner';
 import SupportModal from './components/SupportModal';
+import AccountSettingsModal from './components/AccountSettingsModal';
+import GlobalSearchModal, { type SearchAction } from './components/GlobalSearchModal';
 import type { RusdiAction } from './components/RusdiDock';
 import type { GuideAction } from './data/guideData';
 
@@ -32,12 +35,13 @@ const QuestionnaireView = lazy(() => import('./components/QuestionnaireView'));
 const ResultView = lazy(() => import('./components/ResultView'));
 const EdukasiTumbuhKembang = lazy(() => import('./components/EdukasiTumbuhKembang'));
 const TasksView = lazy(() => import('./components/TasksView'));
+const ImmunizationView = lazy(() => import('./components/ImmunizationView'));
 const PrivacyPolicyView = lazy(() => import('./components/PrivacyPolicyView'));
 const TermsOfServiceView = lazy(() => import('./components/TermsOfServiceView'));
 const RusdiDock = lazy(() => import('./components/RusdiDock'));
 const UserGuideView = lazy(() => import('./components/UserGuideView'));
 
-type ViewState = 'HOME' | 'ONBOARDING' | 'DASHBOARD' | 'TASKS' | 'QUESTIONNAIRE' | 'RESULT' | 'HISTORY_DETAIL' | 'EDUKASI' | 'NAKES_DASHBOARD' | 'NAKES_CHAT' | 'PARENT_CHAT_LIST' | 'PARENT_CHAT' | 'ADMIN_DASHBOARD';
+type ViewState = 'HOME' | 'ONBOARDING' | 'DASHBOARD' | 'TASKS' | 'IMMUNIZATION' | 'QUESTIONNAIRE' | 'RESULT' | 'HISTORY_DETAIL' | 'EDUKASI' | 'NAKES_DASHBOARD' | 'NAKES_CHAT' | 'PARENT_CHAT_LIST' | 'PARENT_CHAT' | 'ADMIN_DASHBOARD';
 
 export default function App() {
   const navigate = useNavigate();
@@ -86,6 +90,8 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [rusdiMapOpen, setRusdiMapOpen] = useState(false);
   const [supportModalOpen, setSupportModalOpen] = useState(false);
+  const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
   const [rusdiOpenSignal, setRusdiOpenSignal] = useState(0);
   const mobileMenuBtnRef = useRef<HTMLButtonElement>(null);
   const mobileDrawerRef = useRef<HTMLDivElement>(null);
@@ -482,6 +488,59 @@ export default function App() {
     setChildProfiles(prev => prev.map(p => p.id === updatedProfile.id ? updatedProfile : p));
   };
 
+  const handleDeleteProfile = (deletedProfileId: string) => {
+    setChildProfiles((prev) => {
+      const remaining = prev.filter((p) => p.id !== deletedProfileId);
+      if (activeProfileId === deletedProfileId) {
+        const nextId = remaining[0]?.id || null;
+        setActiveProfileId(nextId);
+        if (!nextId) {
+          setView('ONBOARDING');
+        }
+      }
+      return remaining;
+    });
+
+    if (effectiveUid) {
+      // Clean up related local caches and Firestore sub-records for this child best-effort
+      try {
+        localStorage.removeItem(`kindo_growth_${deletedProfileId}`);
+        localStorage.removeItem(`kindo_tasks_${effectiveUid}_${deletedProfileId}`);
+        localStorage.removeItem(`kindo_immunizations_${effectiveUid}_${deletedProfileId}`);
+      } catch {
+        // ignore storage errors
+      }
+      const cleanup = async () => {
+        for (const colName of ['childTasks', 'childImmunizations']) {
+          const snap = await getDocs(
+            query(
+              collection(db, colName),
+              where('userId', '==', effectiveUid),
+              where('profileId', '==', deletedProfileId),
+            ),
+          ).catch(() => null);
+          if (snap && snap.docs.length > 0) {
+            await Promise.allSettled(snap.docs.map((d) => deleteDoc(doc(db, colName, d.id))));
+          }
+        }
+      };
+      void cleanup();
+    }
+  };
+
+  // Global Ctrl+K / Cmd+K shortcut for Command Palette Search
+  useEffect(() => {
+    if (!user || !accountActive) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setGlobalSearchOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [user, accountActive]);
+
   const isLoadingState = loadingUser || loadingAccount || loadingProfile;
   const currentPageKey = isLoadingState
     ? '__boot__'
@@ -723,7 +782,8 @@ export default function App() {
     </button>
   );
 
-  const isOverlayInert = mobileMenuOpen || supportModalOpen || rusdiMapOpen;
+  const isOverlayInert =
+    mobileMenuOpen || supportModalOpen || rusdiMapOpen || accountSettingsOpen || globalSearchOpen;
   const hideRusdiFab =
     view === 'QUESTIONNAIRE' ||
     view === 'PARENT_CHAT' ||
@@ -735,7 +795,46 @@ export default function App() {
     view === 'HISTORY_DETAIL' ||
     view === 'EDUKASI' ||
     view === 'TASKS' ||
+    view === 'IMMUNIZATION' ||
     (view === 'ONBOARDING' && childProfiles.length > 0);
+
+  const handleSearchExecute = (action: SearchAction) => {
+    if (action.type === 'open_puskesmas') {
+      setRusdiMapOpen(true);
+      return;
+    }
+    if (action.type === 'open_account_settings') {
+      setAccountSettingsOpen(true);
+      return;
+    }
+    if (action.type === 'open_rusdi') {
+      setRusdiOpenSignal((s) => s + 1);
+      return;
+    }
+    if (!confirmLeaveScreening()) return;
+    if (action.type === 'open_guide') {
+      navigate('/panduan');
+      return;
+    }
+    if (action.type === 'select_child') {
+      setActiveProfileId(action.profileId);
+      setView('DASHBOARD');
+      return;
+    }
+    if (action.type === 'open_history') {
+      setSelectedHistory(action.history);
+      setView('HISTORY_DETAIL');
+      return;
+    }
+    if (action.type === 'open_nakes_chat') {
+      setTargetChatUser(action.targetParent);
+      setView('NAKES_CHAT');
+      return;
+    }
+    if (action.type === 'navigate_view') {
+      setView(action.view as ViewState);
+    }
+  };
 
   const handleMobileBack = () => {
     if (!confirmLeaveScreening()) return;
@@ -834,6 +933,21 @@ export default function App() {
                    >
                      <CheckCircle2 aria-hidden="true" className={cn("w-5 h-5 shrink-0", view === 'TASKS' ? "text-white" : "opacity-80")} />
                      <span>{t('sidebar.tasks')}</span>
+                   </button>
+                 )}
+                 {userProfile?.role === 'orang_tua' && (
+                   <button 
+                     type="button"
+                     aria-current={view === 'IMMUNIZATION' ? 'page' : undefined}
+                     onClick={() => {
+                       if (!confirmLeaveScreening()) return;
+                       setView('IMMUNIZATION');
+                       closeMobileMenu();
+                     }}
+                     className={cn("flex min-h-11 items-center gap-3 w-full px-4 py-3 rounded-xl text-base font-semibold transition-colors cursor-pointer", view === 'IMMUNIZATION' ? "bg-white/20 text-white font-bold shadow-sm ring-1 ring-white/25" : "text-white/85 hover:bg-white/10 hover:text-white")}
+                   >
+                     <ShieldCheck aria-hidden="true" className={cn("w-5 h-5 shrink-0", view === 'IMMUNIZATION' ? "text-white" : "opacity-80")} />
+                     <span>{language === 'en' ? 'Immunization' : 'Imunisasi & Vit A'}</span>
                    </button>
                  )}
                  {userProfile?.role === 'orang_tua' && (
@@ -948,6 +1062,17 @@ export default function App() {
 
               <div className="mt-auto pt-4 border-t border-white/15 space-y-1.5">
                 <div className="text-xs font-bold text-emerald-100/90 uppercase tracking-widest px-2 mb-2">{t('Pengaturan')}</div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMobileMenu();
+                    setAccountSettingsOpen(true);
+                  }}
+                  className="flex min-h-11 items-center gap-3 w-full px-4 py-2.5 text-white/85 hover:bg-white/10 hover:text-white rounded-xl transition-colors text-base font-semibold cursor-pointer"
+                >
+                  <Settings className="w-5 h-5 shrink-0 opacity-85" aria-hidden="true" />
+                  <span>{language === 'en' ? 'Account Settings' : 'Pengaturan Akun'}</span>
+                </button>
                 <button 
                    type="button"
                    onClick={() => setLanguage(language === 'id' ? 'en' : 'id')}
@@ -1110,6 +1235,46 @@ export default function App() {
                 </button>
                 <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 hidden group-hover:flex items-center px-2.5 py-1 bg-slate-900 text-white text-xs font-semibold rounded-lg shadow-xl whitespace-nowrap z-50 pointer-events-none border border-white/10">
                   {t('sidebar.tasks')}
+                </div>
+              </div>
+            )
+          )}
+
+          {/* Immunization & Vitamin A Tracker */}
+          {userProfile?.role === 'orang_tua' && (
+            !isSidebarCollapsed ? (
+              <button 
+                type="button"
+                aria-current={view === 'IMMUNIZATION' ? 'page' : undefined}
+                onClick={() => {
+                  if (!confirmLeaveScreening()) return;
+                  setView('IMMUNIZATION');
+                }}
+                className={cn("flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-semibold transition-colors cursor-pointer", view === 'IMMUNIZATION' ? "bg-white/20 text-white font-bold shadow-sm ring-1 ring-white/20" : "text-white/70 hover:bg-white/10 hover:text-white")}
+              >
+                <ShieldCheck className={cn("w-5 h-5", view === 'IMMUNIZATION' ? "text-white" : "opacity-70")} />
+                <span>{language === 'en' ? 'Immunization' : 'Imunisasi & Vit A'}</span>
+              </button>
+            ) : (
+              <div className="relative group w-full flex justify-center">
+                <button 
+                  type="button"
+                  aria-current={view === 'IMMUNIZATION' ? 'page' : undefined}
+                  onClick={() => {
+                    if (!confirmLeaveScreening()) return;
+                    setView('IMMUNIZATION');
+                  }}
+                  className={cn(
+                    "w-11 h-11 flex items-center justify-center rounded-xl transition-all cursor-pointer",
+                    view === 'IMMUNIZATION' ? "bg-white/20 text-white font-bold shadow-sm ring-1 ring-white/20" : "text-white/70 hover:bg-white/10 hover:text-white"
+                  )}
+                  title={language === 'en' ? 'Immunization & Vitamin A' : 'Imunisasi & Vit A'}
+                  aria-label={language === 'en' ? 'Immunization & Vitamin A' : 'Imunisasi & Vit A'}
+                >
+                  <ShieldCheck className={cn("w-5 h-5", view === 'IMMUNIZATION' ? "text-white" : "opacity-80")} />
+                </button>
+                <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 hidden group-hover:flex items-center px-2.5 py-1 bg-slate-900 text-white text-xs font-semibold rounded-lg shadow-xl whitespace-nowrap z-50 pointer-events-none border border-white/10">
+                  {language === 'en' ? 'Immunization' : 'Imunisasi & Vit A'}
                 </div>
               </div>
             )
@@ -1290,6 +1455,33 @@ export default function App() {
             <div className="w-8 h-px bg-white/15 my-2 mx-auto shrink-0" />
           )}
 
+          {/* Account Settings */}
+          {!isSidebarCollapsed ? (
+            <button
+              type="button"
+              onClick={() => setAccountSettingsOpen(true)}
+              className="flex items-center gap-3 w-full px-4 py-2.5 text-white/70 hover:bg-white/10 hover:text-white rounded-xl transition-colors text-sm font-semibold cursor-pointer"
+            >
+              <Settings className="w-5 h-5 opacity-70" aria-hidden="true" />
+              <span>{language === 'en' ? 'Account Settings' : 'Pengaturan Akun'}</span>
+            </button>
+          ) : (
+            <div className="relative group w-full flex justify-center">
+              <button
+                type="button"
+                onClick={() => setAccountSettingsOpen(true)}
+                className="w-11 h-11 flex items-center justify-center text-white/70 hover:bg-white/10 hover:text-white rounded-xl transition-colors cursor-pointer"
+                title={language === 'en' ? 'Account Settings' : 'Pengaturan Akun'}
+                aria-label={language === 'en' ? 'Account Settings' : 'Pengaturan Akun'}
+              >
+                <Settings className="w-5 h-5 opacity-80" aria-hidden="true" />
+              </button>
+              <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 hidden group-hover:flex items-center px-2.5 py-1 bg-slate-900 text-white text-xs font-semibold rounded-lg shadow-xl whitespace-nowrap z-50 pointer-events-none border border-white/10">
+                {language === 'en' ? 'Account Settings' : 'Pengaturan Akun'}
+              </div>
+            </div>
+          )}
+
           {/* Bahasa */}
           {!isSidebarCollapsed ? (
             <button 
@@ -1423,6 +1615,15 @@ export default function App() {
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
+              onClick={() => setGlobalSearchOpen(true)}
+              aria-label={language === 'en' ? 'Search KINDO' : 'Cari di KINDO'}
+              title={language === 'en' ? 'Search (Ctrl+K)' : 'Cari cepat (Ctrl+K)'}
+              className="w-11 h-11 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors cursor-pointer"
+            >
+              <Search className="w-4 h-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
               onClick={() => setRusdiOpenSignal(s => s + 1)}
               aria-label={t('common.ask_rusdi')}
               title={t('common.ask_rusdi')}
@@ -1467,10 +1668,23 @@ export default function App() {
                )}
              </button>
 
-             {/* Search Placeholder */}
-             <div className="flex items-center bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-800 rounded-full px-5 py-3 w-[300px] xl:w-[360px] text-slate-400 text-sm font-medium hover:bg-slate-100 dark:bg-slate-800 transition-colors cursor-text">
-                <span className="opacity-70">Cari data anak...</span>
-             </div>
+             {/* Interactive Global Search Trigger (Ctrl+K) */}
+             <button
+               type="button"
+               onClick={() => setGlobalSearchOpen(true)}
+               aria-label={language === 'en' ? 'Open global search (Ctrl+K)' : 'Buka pencarian cepat (Ctrl+K)'}
+               className="flex items-center justify-between gap-3 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 rounded-full px-4 py-2.5 w-[300px] xl:w-[380px] text-slate-500 dark:text-slate-400 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-700/80 hover:border-[#0F766E]/40 transition-colors cursor-pointer"
+             >
+                <span className="flex items-center gap-2.5 truncate">
+                  <Search className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4] shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    {language === 'en' ? 'Search children, KPSP, vaccines...' : 'Cari anak, riwayat KPSP, vaksin...'}
+                  </span>
+                </span>
+                <kbd className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
+                  Ctrl K
+                </kbd>
+             </button>
            </div>
            
            <div className="flex items-center gap-8">
@@ -1492,10 +1706,15 @@ export default function App() {
                 </button>
               )}
               
-              {/* Profile Display Box */}
-              <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-800 rounded-full pl-2 pr-6 py-2 shadow-sm">
-                 <div className="w-10 h-10 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center text-sm shadow-inner uppercase font-bold">
-                    {user.email?.charAt(0) || 'U'}
+              {/* Profile Display Box (Opens Account Settings) */}
+              <button
+                type="button"
+                onClick={() => setAccountSettingsOpen(true)}
+                title={language === 'en' ? 'Open Account Settings' : 'Buka Pengaturan Akun'}
+                className="flex items-center gap-3 bg-slate-50 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 hover:border-[#0F766E]/50 rounded-full pl-2 pr-5 py-1.5 shadow-sm transition-colors cursor-pointer text-left"
+              >
+                 <div className="w-10 h-10 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center text-sm shadow-inner uppercase font-bold shrink-0">
+                    {userProfile?.name?.charAt(0) || user.email?.charAt(0) || 'U'}
                  </div>
                  <div className="flex flex-col">
                     <span className="text-sm font-bold text-slate-900 dark:text-slate-50 leading-none mb-1 flex items-center gap-2">
@@ -1506,7 +1725,7 @@ export default function App() {
                     </span>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium leading-none">{user.email}</span>
                  </div>
-              </div>
+              </button>
            </div>
         </header>
 
@@ -1541,7 +1760,9 @@ export default function App() {
                     setView('HISTORY_DETAIL');
                   }}
                   onUpdateProfile={handleUpdateProfile}
+                  onDeleteProfile={handleDeleteProfile}
                   onOpenEdukasi={() => setView('EDUKASI')}
+                  onOpenImmunization={() => setView('IMMUNIZATION')}
                 />
               </PageMotionWrapper>
             )}
@@ -1554,7 +1775,7 @@ export default function App() {
                   onSelectProfile={(id) => setActiveProfileId(id)}
                   onStartScreening={() => {
                     if (activeProfile) {
-                      const months = activeProfile.ageInMonths;
+                      const months = computeChildAgeInMonths(activeProfile);
                       const available = [3, 6, 9, 12, 15, 18, 21, 24, 30, 36, 42, 48, 54, 60, 66, 72];
                       const nearest = available.sort((a, b) => Math.abs(a - months) - Math.abs(b - months))[0];
                       handleStartQuestionnaire(`${nearest}_bulan` as AgeCategory);
@@ -1563,6 +1784,17 @@ export default function App() {
                     }
                   }}
                   onGoToChat={() => setView('PARENT_CHAT_LIST')}
+                />
+              </PageMotionWrapper>
+            )}
+            {view === 'IMMUNIZATION' && userProfile?.role === 'orang_tua' && (
+              <PageMotionWrapper key="immunization" pageKey="immunization">
+                <ImmunizationView
+                  uid={user.uid}
+                  profiles={childProfiles}
+                  activeProfileId={activeProfileId}
+                  onSelectProfile={(id) => setActiveProfileId(id)}
+                  onOpenPuskesmasMap={() => setRusdiMapOpen(true)}
                 />
               </PageMotionWrapper>
             )}
@@ -1767,6 +1999,27 @@ export default function App() {
           onClose={() => setSupportModalOpen(false)}
         />
       )}
+      {userProfile && (
+        <AccountSettingsModal
+          open={accountSettingsOpen}
+          onClose={() => setAccountSettingsOpen(false)}
+          user={user}
+          userProfile={userProfile}
+          googleLinked={googleLinked}
+          linkingGoogle={linkingGoogle}
+          googleLinkMessage={googleLinkMessage}
+          onLinkGoogle={() => void handleLinkGoogle()}
+        />
+      )}
+      {userProfile && (
+        <GlobalSearchModal
+          open={globalSearchOpen}
+          onClose={() => setGlobalSearchOpen(false)}
+          userProfile={userProfile}
+          childProfiles={childProfiles}
+          onExecute={handleSearchExecute}
+        />
+      )}
 
       {/* Mobile Bottom Navigation (< lg) — hidden during active KPSP Questionnaire per KD-1 */}
       {userProfile && view !== 'QUESTIONNAIRE' && (
@@ -1790,7 +2043,7 @@ export default function App() {
               setView(userProfile?.role === 'admin' ? 'ADMIN_DASHBOARD' : userProfile?.role === 'nakes' ? 'NAKES_DASHBOARD' : 'DASHBOARD');
             } else if (tab === 'screening') {
               if (activeProfile) {
-                const months = activeProfile.ageInMonths;
+                const months = computeChildAgeInMonths(activeProfile);
                 const available = [3, 6, 9, 12, 15, 18, 21, 24, 30, 36, 42, 48, 54, 60, 66, 72];
                 const nearest = available.sort((a, b) => Math.abs(a - months) - Math.abs(b - months))[0];
                 handleStartQuestionnaire(`${nearest}_bulan` as AgeCategory);

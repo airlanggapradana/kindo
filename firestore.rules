@@ -74,6 +74,17 @@ service cloud.firestore {
         && data.completed is bool
         && data.updatedAt == request.time;
     }
+    function validChildImmunization(data) {
+      return data.keys().hasAll(['userId','profileId','vaccineCode','vaccineName','category','administeredDate','updatedAt'])
+        && data.userId == request.auth.uid
+        && data.profileId is string
+        && get(/databases/$(database)/documents/childProfiles/$(data.profileId)).data.userId == request.auth.uid
+        && data.vaccineCode is string && data.vaccineCode.size() > 0 && data.vaccineCode.size() <= 40
+        && data.vaccineName is string && data.vaccineName.size() > 0 && data.vaccineName.size() <= 160
+        && data.category in ['dasar','lanjutan','vitamin_obat']
+        && data.administeredDate is string && data.administeredDate.size() >= 8 && data.administeredDate.size() <= 20
+        && data.updatedAt == request.time;
+    }
     function validParentFollowUpCreate(data, resultId) {
       return data.keys().hasAll(['resultId','userId','profileId','status','lastActionAt'])
         && data.resultId == resultId
@@ -149,6 +160,12 @@ service cloud.firestore {
       allow read: if healthAccess(resource.data.userId);
       allow create: if activeSession() && validId(id) && validChildTask(request.resource.data);
       allow update: if activeSession() && resource.data.userId == request.auth.uid && validChildTask(request.resource.data);
+      allow delete: if activeSession() && resource.data.userId == request.auth.uid;
+    }
+    match /childImmunizations/{id} {
+      allow read: if healthAccess(resource.data.userId);
+      allow create: if activeSession() && validId(id) && validChildImmunization(request.resource.data);
+      allow update: if activeSession() && resource.data.userId == request.auth.uid && validChildImmunization(request.resource.data);
       allow delete: if activeSession() && resource.data.userId == request.auth.uid;
     }
     match /followUps/{id} {

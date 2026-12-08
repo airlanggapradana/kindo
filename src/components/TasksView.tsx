@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { db } from '../lib/firebase';
 import { cn } from '../lib/utils';
+import { computeChildAgeInMonths } from '../lib/childAge';
 import { useLanguage } from '../contexts/LanguageContext';
 import {
   computeDailyStreak,
@@ -444,7 +445,7 @@ export default function TasksView({
                       : 'bg-white/10 text-white/85 hover:bg-white/20',
                   )}
                 >
-                  {child.name} ({child.ageInMonths} {isEn ? 'mo' : 'bln'})
+                  {child.name} ({computeChildAgeInMonths(child)} {isEn ? 'mo' : 'bln'})
                 </button>
               );
             })}

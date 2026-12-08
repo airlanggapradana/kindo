@@ -24,13 +24,14 @@ export interface UserDeletionSummary {
   followUps: number;
   supportTickets: number;
   childTasks: number;
+  childImmunizations: number;
 }
 
 export async function deleteAllUserDerivedData(
   db: ReturnType<typeof getAdminDb>,
   targetUid: string,
 ): Promise<UserDeletionSummary> {
-  const [childrenSnap, resultsSnap, sentSnap, recvSnap, followUpsSnap, ticketsSnap, tasksSnap] = await Promise.all([
+  const [childrenSnap, resultsSnap, sentSnap, recvSnap, followUpsSnap, ticketsSnap, tasksSnap, immunizationsSnap] = await Promise.all([
     db.collection('childProfiles').where('userId', '==', targetUid).get(),
     db.collection('questionnaireResults').where('userId', '==', targetUid).get(),
     db.collection('messages').where('senderId', '==', targetUid).get(),
@@ -38,11 +39,12 @@ export async function deleteAllUserDerivedData(
     db.collection('followUps').where('userId', '==', targetUid).get(),
     db.collection('supportTickets').where('userId', '==', targetUid).get(),
     db.collection('childTasks').where('userId', '==', targetUid).get(),
+    db.collection('childImmunizations').where('userId', '==', targetUid).get(),
   ]);
 
   const seenPaths = new Set<string>();
   const refsToDelete: FirebaseFirestore.DocumentReference[] = [];
-  for (const snap of [childrenSnap, resultsSnap, sentSnap, recvSnap, followUpsSnap, ticketsSnap, tasksSnap]) {
+  for (const snap of [childrenSnap, resultsSnap, sentSnap, recvSnap, followUpsSnap, ticketsSnap, tasksSnap, immunizationsSnap]) {
     for (const d of snap.docs) {
       if (!seenPaths.has(d.ref.path)) {
         seenPaths.add(d.ref.path);
@@ -66,6 +68,7 @@ export async function deleteAllUserDerivedData(
     followUps: followUpsSnap.size,
     supportTickets: ticketsSnap.size,
     childTasks: tasksSnap.size,
+    childImmunizations: immunizationsSnap.size,
   };
 }
 
@@ -376,7 +379,7 @@ export function mountAdminUserRoutes(router: Router) {
         await reqRef.update({
           status: 'completed',
           completedAt: FieldValue.serverTimestamp(),
-          adminNote: `Dihapus otomatis: ${deleted.children} profil anak, ${deleted.results} hasil skrining, ${deleted.messages} pesan, ${deleted.followUps} tindak lanjut, ${deleted.supportTickets} tiket bantuan, ${deleted.childTasks} tugas anak.`,
+          adminNote: `Dihapus otomatis: ${deleted.children} profil anak, ${deleted.results} hasil skrining, ${deleted.messages} pesan, ${deleted.followUps} tindak lanjut, ${deleted.supportTickets} tiket bantuan, ${deleted.childTasks} tugas anak, ${deleted.childImmunizations} catatan imunisasi.`,
         });
 
         await db.collection('adminLogs').add({
@@ -393,6 +396,7 @@ export function mountAdminUserRoutes(router: Router) {
             deletedFollowUps: deleted.followUps,
             deletedSupportTickets: deleted.supportTickets,
             deletedChildTasks: deleted.childTasks,
+            deletedChildImmunizations: deleted.childImmunizations,
           },
           timestamp: FieldValue.serverTimestamp(),
         });

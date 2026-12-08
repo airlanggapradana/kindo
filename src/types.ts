@@ -233,6 +233,7 @@ export interface GrowthRecord {
   headCircumferenceCm?: number;
   date?: string;
   note?: string;
+  isEstimated?: boolean;
 }
 
 export interface ChildProfile {
@@ -244,8 +245,28 @@ export interface ChildProfile {
   heightCm: number;
   weightKg: number;
   headCircumferenceCm?: number;
+  birthWeightKg?: number;
+  birthHeightCm?: number;
+  birthHeadCircumferenceCm?: number;
+  gestationalAgeWeeks?: number;
   gender: 'Laki-laki' | 'Perempuan';
   growthHistory?: GrowthRecord[];
+}
+
+export type ImmunizationCategory = 'dasar' | 'lanjutan' | 'vitamin_obat';
+
+export interface ImmunizationRecord {
+  id: string;
+  userId: string;
+  profileId: string;
+  vaccineCode: string;
+  vaccineName?: string;
+  category: ImmunizationCategory;
+  administeredDate: string; // YYYY-MM-DD
+  facility?: string;
+  batchNumber?: string;
+  note?: string;
+  updatedAt?: any;
 }
 
 export interface QuestionnaireResult {
