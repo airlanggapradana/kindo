@@ -1,0 +1,41 @@
+{
+  "name": "KINDO — Pemantauan Tumbuh Kembang Anak (KPSP)",
+  "short_name": "KINDO",
+  "description": "Platform digital pemantauan tumbuh kembang anak usia 0-72 bulan berbasis KPSP Kemenkes RI, kurva WHO Z-Score, imunisasi, dan telekonsultasi Nakes.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#0F766E",
+  "background_color": "#F8FAFC",
+  "lang": "id",
+  "categories": ["health", "medical", "education", "parenting"],
+  "icons": [
+    {
+      "src": "https://res.cloudinary.com/airlanggapradana/image/upload/w_192,h_192,c_fit/v1793887621/Smiling_Child_Growth_Healthcare_Logo_bwwi6q.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "https://res.cloudinary.com/airlanggapradana/image/upload/w_512,h_512,c_fit/v1793887621/Smiling_Child_Growth_Healthcare_Logo_bwwi6q.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Buku Panduan KINDO",
+      "short_name": "Panduan",
+      "description": "Buka panduan lengkap KPSP & tumbuh kembang anak",
+      "url": "/panduan"
+    },
+    {
+      "name": "Masuk ke KINDO",
+      "short_name": "Masuk",
+      "description": "Buka dashboard pemantauan anak",
+      "url": "/auth/login"
+    }
+  ]
+}

@@ -16,6 +16,13 @@ import { metricsMiddleware } from "./server/admin/metrics.ts";
 import { closeAdminRusdiPool } from "./server/admin/rusdi.ts";
 import { buildRobotsTxt, buildSitemapXml, injectRouteSEO } from "./server/seo.ts";
 import { INTERVENSI_KNOWLEDGE } from "./src/data/knowledge.ts";
+import {
+  buildLongitudinalTrendReport,
+  computeDomainScoresFromQna,
+  sanitizeGrowthTrend,
+  sanitizePreviousScreenings,
+  type LongitudinalTrendReport,
+} from "./src/lib/trendAnalysis.ts";
 
 // ── Terminal Styling & Logger Utilities ───────────────────────────────────────
 const c = {
@@ -366,6 +373,7 @@ function getFallbackAnalysis(
   ageCategory: string,
   totalScore: number,
   qna: any[],
+  trendReport?: LongitudinalTrendReport,
 ) {
   const ageStr = ageCategory
     .toLowerCase()
@@ -442,7 +450,7 @@ function getFallbackAnalysis(
 **Status Perkembangan**: ${statusId}
 **Total Skor**: **${totalScore} / 10**
 
-${introId}
+${introId}${trendReport?.markdownId || ""}
 
 ${qnaAnalysisId}
 
@@ -464,7 +472,7 @@ ${nextStepsId}
 **Development Status**: ${statusEn}
 **Total Score**: **${totalScore} / 10**
 
-${introEn}
+${introEn}${trendReport?.markdownEn || ""}
 
 ${qnaAnalysisEn}
 
@@ -583,10 +591,20 @@ async function startServer() {
   // API routes FIRST
   app.post("/api/analyze-questionnaire", requireUser, aiLimiter, async (req, res) => {
     try {
-      const { ageCategory, totalScore, qna } = req.body ?? {};
+      const { ageCategory, totalScore, qna, previousScreenings: rawPrev, growthTrend: rawGrowth } = req.body ?? {};
       if (typeof ageCategory !== 'string' || !/^\d+_bulan$/.test(ageCategory) || typeof totalScore !== 'number' || !Number.isInteger(totalScore) || totalScore < 0 || totalScore > 10 || !Array.isArray(qna) || qna.length !== 10 || qna.some((item: any) => !item || typeof item.kategori !== 'string' || typeof item.pertanyaan !== 'string' || item.pertanyaan.length > 2000 || !['Iya','Tidak'].includes(item.jawaban))) {
         res.status(400).json({ error: 'Data skrining tidak valid.' }); return;
       }
+
+      const previousScreenings = sanitizePreviousScreenings(rawPrev);
+      const growthTrend = sanitizeGrowthTrend(rawGrowth);
+      const currentDomains = computeDomainScoresFromQna(qna);
+      const trendReport = buildLongitudinalTrendReport({
+        currentScore: totalScore,
+        currentDomains,
+        previousScreenings,
+        growthTrend,
+      });
 
       const prompt = `Anda adalah asisten AI ahli tumbuh kembang anak.
 Berdasarkan data kuesioner berikut, berikan analisis yang mendukung dan suportif kepada orang tua dengan format Markdown.
@@ -596,11 +614,11 @@ ${INTERVENSI_KNOWLEDGE}
 
 Data anak: Usia ${ageCategory.replace("_", " ")}
 Total Skor: ${totalScore} (Sesuai jika >= 9, Meragukan jika 7-8, Penyimpangan jika < 7)
-
+${trendReport.promptBlock ? `\nKonteks tren perkembangan lintas waktu:\n${trendReport.promptBlock}\n` : ""}
 Kuesioner yang dijawab:
 ${qna.map((item: any) => `- Kategori ${item.kategori}: ${item.pertanyaan} -> Jawaban: ${item.jawaban}`).join("\n")}
 
-Berikan simpulan singkat yang menenangkan orang tua, dilanjutkan dengan poin-poin saran intervensi sesuai dokumen rujukan di atas. Usahakan ringkas namun aplikatif.
+Berikan simpulan singkat yang menenangkan orang tua${trendReport.hasTrend ? " (termasuk apresiasi/perbandingan tren perkembangan dibanding sesi skrining sebelumnya)" : ""}, dilanjutkan dengan poin-poin saran intervensi progresif sesuai dokumen rujukan di atas. Usahakan ringkas namun aplikatif.
 
 Berikan respons akhir Anda dalam format JSON (bukan markdown block) dengan properti "id" (terjemahan bahasa Indonesia) dan "en" (terjemahan bahasa Inggris dari respons "id"). Struktur:
 { "id": "Markdown text Indonesia", "en": "Markdown text English" }`;
@@ -614,7 +632,7 @@ Berikan respons akhir Anda dalam format JSON (bukan markdown block) dengan prope
           "GEMINI",
           "API Key belum diatur — menggunakan analisis klinis lokal (fallback).",
         );
-        parsedResponse = getFallbackAnalysis(ageCategory, totalScore, qna);
+        parsedResponse = getFallbackAnalysis(ageCategory, totalScore, qna, trendReport);
         isFallback = true;
         res.locals.logSource = "Local Fallback";
       } else {
@@ -641,7 +659,7 @@ Berikan respons akhir Anda dalam format JSON (bukan markdown block) dengan prope
             "GEMINI",
             `Analisis fallback aktif (${reason}).`,
           );
-          parsedResponse = getFallbackAnalysis(ageCategory, totalScore, qna);
+          parsedResponse = getFallbackAnalysis(ageCategory, totalScore, qna, trendReport);
           isFallback = true;
           res.locals.logSource = "Local Fallback";
         }

@@ -1,7 +1,27 @@
 import React, { useEffect, useState } from 'react';
 import { doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { sendPasswordResetEmail, type User } from 'firebase/auth';
-import { KeyRound, Link2, Loader2, MapPin, Save, ShieldCheck, UserCog } from 'lucide-react';
+import {
+  multiFactor,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  TotpMultiFactorGenerator,
+  type TotpSecret,
+  type User,
+} from 'firebase/auth';
+import {
+  CheckCircle2,
+  Copy,
+  KeyRound,
+  Link2,
+  Loader2,
+  MailCheck,
+  MapPin,
+  RefreshCw,
+  Save,
+  ShieldCheck,
+  Smartphone,
+  UserCog,
+} from 'lucide-react';
 import { auth, db } from '../lib/firebase';
 import { buildNakesDirectoryPayload } from '../lib/nakesDirectory';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -53,6 +73,151 @@ export default function AccountSettingsModal({
 
   const [saving, setSaving] = useState(false);
   const [sendingReset, setSendingReset] = useState(false);
+  const [sendingVerify, setSendingVerify] = useState(false);
+  const [emailVerifiedState, setEmailVerifiedState] = useState(Boolean(user.emailVerified));
+  const [enrolledMfaCount, setEnrolledMfaCount] = useState(() => {
+    try {
+      return multiFactor(user).enrolledFactors.length;
+    } catch {
+      return 0;
+    }
+  });
+  const [totpSecret, setTotpSecret] = useState<TotpSecret | null>(null);
+  const [totpUri, setTotpUri] = useState('');
+  const [totpCode, setTotpCode] = useState('');
+  const [mfaBusy, setMfaBusy] = useState(false);
+
+  const handleSendEmailVerify = async () => {
+    setSendingVerify(true);
+    setStatusMsg(null);
+    try {
+      await sendEmailVerification(user);
+      setStatusMsg({
+        tone: 'success',
+        text: isEn
+          ? `Verification email sent to ${user.email}. Check your inbox and spam folder.`
+          : `Email verifikasi dikirim ke ${user.email}. Cek kotak masuk atau folder spam Anda.`,
+      });
+    } catch {
+      setStatusMsg({
+        tone: 'error',
+        text: isEn ? 'Failed to send verification email. Try again shortly.' : 'Gagal mengirim email verifikasi. Coba beberapa saat lagi.',
+      });
+    } finally {
+      setSendingVerify(false);
+    }
+  };
+
+  const handleRefreshEmailVerify = async () => {
+    try {
+      await user.reload();
+      setEmailVerifiedState(Boolean(auth.currentUser?.emailVerified));
+      if (auth.currentUser?.emailVerified) {
+        setStatusMsg({
+          tone: 'success',
+          text: isEn ? 'Email address verified!' : 'Alamat email Anda sudah terverifikasi!',
+        });
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleStartTotpEnrollment = async () => {
+    setMfaBusy(true);
+    setStatusMsg(null);
+    try {
+      const mfaSession = await multiFactor(user).getSession();
+      const secret = await TotpMultiFactorGenerator.generateSecret(mfaSession);
+      const uri = secret.generateQrCodeUrl(user.email || user.uid, 'KINDO');
+      setTotpSecret(secret);
+      setTotpUri(uri);
+      setTotpCode('');
+    } catch (err: any) {
+      const msg =
+        err?.code === 'auth/requires-recent-login'
+          ? isEn
+            ? 'Please sign out and sign in again before activating TOTP MFA.'
+            : 'Demi keamanan, silakan keluar lalu masuk kembali sebelum mengaktifkan MFA TOTP.'
+          : err?.code === 'auth/unverified-email'
+            ? isEn
+              ? 'Verify your email address first before enrolling TOTP MFA.'
+              : 'Verifikasi alamat email Anda terlebih dahulu sebelum mengaktifkan MFA TOTP.'
+            : err?.code === 'auth/operation-not-allowed'
+              ? isEn
+                ? 'TOTP MFA is not yet enabled in Firebase Console (Identity Platform > Multi-factor authentication).'
+                : 'MFA TOTP belum diaktifkan di Firebase Console (Identity Platform > Multi-factor authentication).'
+              : isEn
+                ? 'Could not start TOTP enrollment.'
+                : 'Gagal memulai pendaftaran MFA TOTP.';
+      setStatusMsg({ tone: 'error', text: msg });
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  const handleFinishTotpEnrollment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!totpSecret || !/^\d{6}$/.test(totpCode)) return;
+    setMfaBusy(true);
+    setStatusMsg(null);
+    try {
+      const assertion = TotpMultiFactorGenerator.assertionForEnrollment(totpSecret, totpCode);
+      await multiFactor(user).enroll(assertion, 'KINDO Authenticator');
+      setTotpSecret(null);
+      setTotpUri('');
+      setTotpCode('');
+      setEnrolledMfaCount(multiFactor(user).enrolledFactors.length);
+      setStatusMsg({
+        tone: 'success',
+        text: isEn ? 'TOTP MFA enabled successfully!' : 'MFA TOTP berhasil diaktifkan pada akun Anda!',
+      });
+    } catch (err: any) {
+      setStatusMsg({
+        tone: 'error',
+        text:
+          err?.code === 'auth/invalid-verification-code'
+            ? isEn
+              ? 'Invalid 6-digit code. Check your authenticator app.'
+              : 'Kode 6 digit tidak valid. Periksa aplikasi Authenticator Anda.'
+            : isEn
+              ? 'Failed to complete TOTP enrollment.'
+              : 'Gagal menyelesaikan pendaftaran MFA TOTP.',
+      });
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  const handleDisableTotp = async () => {
+    setMfaBusy(true);
+    setStatusMsg(null);
+    try {
+      const factors = multiFactor(user).enrolledFactors;
+      if (factors[0]) {
+        await multiFactor(user).unenroll(factors[0]);
+      }
+      setEnrolledMfaCount(multiFactor(user).enrolledFactors.length);
+      setStatusMsg({
+        tone: 'info',
+        text: isEn ? 'TOTP MFA removed from this account.' : 'MFA TOTP telah dinonaktifkan dari akun ini.',
+      });
+    } catch (err: any) {
+      setStatusMsg({
+        tone: 'error',
+        text:
+          err?.code === 'auth/requires-recent-login'
+            ? isEn
+              ? 'Please re-login recently to remove MFA.'
+              : 'Silakan login ulang untuk menonaktifkan MFA.'
+            : isEn
+              ? 'Failed to remove MFA.'
+              : 'Gagal menonaktifkan MFA.',
+      });
+    } finally {
+      setMfaBusy(false);
+    }
+  };
   const [statusMsg, setStatusMsg] = useState<{ tone: 'success' | 'error' | 'info'; text: string } | null>(null);
 
   useEffect(() => {
@@ -378,6 +543,151 @@ export default function AccountSettingsModal({
           {googleLinkMessage && (
             <p role="status" className="text-xs text-slate-600 dark:text-slate-300">{googleLinkMessage}</p>
           )}
+
+          {/* Email Verification Status (#24) */}
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <MailCheck className={emailVerifiedState ? 'w-4 h-4 text-emerald-600 shrink-0' : 'w-4 h-4 text-amber-600 shrink-0'} aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="font-bold text-slate-800 dark:text-slate-100">
+                  {emailVerifiedState
+                    ? isEn
+                      ? 'Email Verified'
+                      : 'Email Terverifikasi'
+                    : isEn
+                      ? 'Email Not Verified'
+                      : 'Email Belum Diverifikasi'}
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{user.email}</p>
+              </div>
+            </div>
+            {!emailVerifiedState && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={sendingVerify}
+                  onClick={() => void handleSendEmailVerify()}
+                  className="min-h-9 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer disabled:opacity-60"
+                >
+                  {sendingVerify ? (isEn ? 'Sending...' : 'Mengirim...') : isEn ? 'Send Verification' : 'Kirim Verifikasi'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleRefreshEmailVerify()}
+                  title={isEn ? 'Refresh status' : 'Cek ulang status'}
+                  className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* MFA TOTP Enrollment (Recommended for Admin & Verified Accounts - #24) */}
+          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Smartphone className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4] shrink-0" aria-hidden="true" />
+                <div>
+                  <p className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                    <span>{isEn ? 'Two-Factor Authentication (TOTP MFA)' : 'Keamanan 2 Langkah (MFA TOTP)'}</span>
+                    {userProfile.role === 'admin' && (
+                      <span className="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-[10px] font-bold">
+                        {isEn ? 'Recommended for Admin' : 'Wajib Disarankan Admin'}
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {enrolledMfaCount > 0
+                      ? isEn
+                        ? 'Active — protected with Authenticator App'
+                        : 'Aktif — terlindungi aplikasi Authenticator'
+                      : isEn
+                        ? 'Protect sign-in with Google Authenticator / Authy'
+                        : 'Lindungi akun dengan kode 6 digit Google Authenticator / Authy'}
+                  </p>
+                </div>
+              </div>
+
+              {enrolledMfaCount > 0 ? (
+                <button
+                  type="button"
+                  disabled={mfaBusy}
+                  onClick={() => void handleDisableTotp()}
+                  className="min-h-9 px-3 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 font-bold cursor-pointer disabled:opacity-60"
+                >
+                  {isEn ? 'Disable MFA' : 'Nonaktifkan'}
+                </button>
+              ) : !totpSecret ? (
+                <button
+                  type="button"
+                  disabled={mfaBusy}
+                  onClick={() => void handleStartTotpEnrollment()}
+                  className="min-h-9 px-3 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  {mfaBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isEn ? 'Enable TOTP' : 'Aktifkan MFA'}</span>
+                </button>
+              ) : null}
+            </div>
+
+            {totpSecret && (
+              <form onSubmit={handleFinishTotpEnrollment} className="pt-2.5 border-t border-slate-200 dark:border-slate-700 space-y-2.5">
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {isEn
+                    ? 'Add this setup key manually in Google Authenticator or Authy, then enter the 6-digit code below:'
+                    : 'Tambahkan kunci rahasia berikut ke Google Authenticator / Authy (atau salin tautan otpauth), lalu masukkan kode 6 digit di bawah:'}
+                </p>
+                <div className="flex items-center gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                  <code className="flex-1 font-mono text-xs font-bold text-slate-900 dark:text-white break-all">
+                    {totpSecret.secretKey}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(totpSecret.secretKey);
+                      setStatusMsg({ tone: 'info', text: isEn ? 'Secret key copied.' : 'Kunci rahasia disalin.' });
+                    }}
+                    className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 cursor-pointer"
+                    title={isEn ? 'Copy secret key' : 'Salin kunci'}
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                {totpUri && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(totpUri);
+                      setStatusMsg({ tone: 'info', text: isEn ? 'otpauth URI copied.' : 'Tautan otpauth disalin.' });
+                    }}
+                    className="text-[11px] font-semibold text-[#0F766E] dark:text-[#5EEAD4] hover:underline cursor-pointer"
+                  >
+                    {isEn ? 'Copy full otpauth:// URI' : 'Salin tautan otpauth:// lengkap'}
+                  </button>
+                )}
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="123456"
+                    className="flex-1 min-h-10 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-sm tracking-widest text-center"
+                  />
+                  <button
+                    type="submit"
+                    disabled={mfaBusy || totpCode.length !== 6}
+                    className="min-h-10 px-4 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>{isEn ? 'Confirm' : 'Konfirmasi'}</span>
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
         </div>
       </div>
     </ModalSheet>

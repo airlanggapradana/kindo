@@ -57,7 +57,7 @@ service cloud.firestore {
         && data.name is string && data.name.size() > 0 && data.name.size() <= 120
         && data.isVerified is bool
         && data.keys().hasOnly([
-          'uid','name','specialty','province','regency','district','village',
+          'uid','name','specialty','facility','practiceSchedule','province','regency','district','village',
           'isVerified','isOnline','lastActive','photoURL','avatar','updatedAt'
         ]);
     }
@@ -114,7 +114,7 @@ service cloud.firestore {
       allow update: if (admin() && !exists(/databases/$(database)/documents/deletedAccounts/$(uid))
           && (request.auth.uid != uid || (request.resource.data.role == 'admin' && request.resource.data.get('status', 'active') == 'active')))
         || (activeSession() && request.auth.uid == uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','province','regency','district','village','provinceCode','regencyCode','districtCode','villageCode','isOnline','lastActive','consents']));
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','province','regency','district','village','provinceCode','regencyCode','districtCode','villageCode','facility','practiceSchedule','notificationPrefs','isOnline','lastActive','consents']));
     }
     match /childProfiles/{id} {
       allow read: if healthAccess(resource.data.userId);
@@ -136,7 +136,14 @@ service cloud.firestore {
         && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 5000
         && request.resource.data.createdAt == request.time && request.resource.data.read == false
         && request.resource.data.chatId in [request.resource.data.senderId + '_' + request.resource.data.receiverId, request.resource.data.receiverId + '_' + request.resource.data.senderId]
-        && (carePair(request.auth.uid, request.resource.data.receiverId) || carePair(request.resource.data.receiverId, request.auth.uid));
+        && (carePair(request.auth.uid, request.resource.data.receiverId) || carePair(request.resource.data.receiverId, request.auth.uid))
+        && (!('attachmentUrl' in request.resource.data) || (
+          request.resource.data.attachmentUrl is string
+          && request.resource.data.attachmentType in ['image','pdf','audio']
+          && request.resource.data.attachmentSizeBytes is number
+          && request.resource.data.attachmentSizeBytes > 0
+          && request.resource.data.attachmentSizeBytes <= 5242880
+        ));
       allow update: if activeSession() && resource.data.receiverId == request.auth.uid && request.resource.data.read == true
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
     }
@@ -172,7 +179,70 @@ service cloud.firestore {
       allow read: if admin() || (nakes() && resource.data.get('assignedNakesId', null) == request.auth.uid
         && hasUser(resource.data.userId) && user(resource.data.userId).get('approvedNakesId', null) == request.auth.uid);
       allow create: if admin() || (activeSession() && validParentFollowUpCreate(request.resource.data, id));
-      allow update, delete: if admin();
+      allow update: if admin() || (nakes()
+        && resource.data.get('assignedNakesId', null) == request.auth.uid
+        && hasUser(resource.data.userId) && user(resource.data.userId).get('approvedNakesId', null) == request.auth.uid
+        && request.resource.data.status in ['consulted','resolved']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','note','lastActionAt','resolvedAt','updatedBy']));
+      allow delete: if admin();
+    }
+    match /calls/{callId} {
+      allow read: if activeSession() && (resource.data.callerId == request.auth.uid || resource.data.calleeId == request.auth.uid);
+      allow create: if activeSession()
+        && request.resource.data.callerId == request.auth.uid
+        && request.resource.data.calleeId is string
+        && request.resource.data.status == 'ringing'
+        && request.resource.data.type in ['audio','video']
+        && (carePair(request.auth.uid, request.resource.data.calleeId) || carePair(request.resource.data.calleeId, request.auth.uid));
+      allow update: if activeSession()
+        && (resource.data.callerId == request.auth.uid || resource.data.calleeId == request.auth.uid)
+        && request.resource.data.status in ['ringing','active','ended','declined','missed'];
+      allow delete: if admin();
+
+      match /callerCandidates/{cid} {
+        allow read, create: if activeSession()
+          && (get(/databases/$(database)/documents/calls/$(callId)).data.callerId == request.auth.uid
+            || get(/databases/$(database)/documents/calls/$(callId)).data.calleeId == request.auth.uid);
+      }
+      match /calleeCandidates/{cid} {
+        allow read, create: if activeSession()
+          && (get(/databases/$(database)/documents/calls/$(callId)).data.callerId == request.auth.uid
+            || get(/databases/$(database)/documents/calls/$(callId)).data.calleeId == request.auth.uid);
+      }
+    }
+    match /clinicalNotes/{id} {
+      allow read: if admin()
+        || (nakes() && resource.data.nakesId == request.auth.uid && carePair(resource.data.userId, request.auth.uid))
+        || (activeSession() && resource.data.userId == request.auth.uid && resource.data.sharedWithParent == true);
+      allow create: if nakes()
+        && request.resource.data.nakesId == request.auth.uid
+        && carePair(request.resource.data.userId, request.auth.uid)
+        && request.resource.data.profileId is string
+        && get(/databases/$(database)/documents/childProfiles/$(request.resource.data.profileId)).data.userId == request.resource.data.userId
+        && request.resource.data.assessment is string && request.resource.data.assessment.size() > 0 && request.resource.data.assessment.size() <= 2000
+        && request.resource.data.plan is string && request.resource.data.plan.size() > 0 && request.resource.data.plan.size() <= 2000
+        && request.resource.data.sharedWithParent is bool;
+      allow update, delete: if admin() || (nakes() && resource.data.nakesId == request.auth.uid);
+    }
+    match /appointments/{id} {
+      allow read: if admin() || (activeSession() && (resource.data.parentId == request.auth.uid || resource.data.nakesId == request.auth.uid));
+      allow create: if activeSession()
+        && request.resource.data.parentId == request.auth.uid
+        && carePair(request.auth.uid, request.resource.data.nakesId)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.mode in ['chat','audio','video','posyandu']
+        && request.resource.data.scheduledDate is string && request.resource.data.scheduledDate.size() >= 8
+        && request.resource.data.timeSlot is string && request.resource.data.timeSlot.size() >= 4
+        && request.resource.data.topic is string && request.resource.data.topic.size() > 0 && request.resource.data.topic.size() <= 500;
+      allow update: if admin()
+        || (activeSession() && resource.data.parentId == request.auth.uid
+          && request.resource.data.status == 'cancelled'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']))
+        || (nakes() && resource.data.nakesId == request.auth.uid
+          && carePair(resource.data.parentId, request.auth.uid)
+          && request.resource.data.status in ['confirmed','completed','cancelled']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','nakesNote','updatedAt']));
+      allow delete: if admin();
     }
     match /supportTickets/{id} {
       allow read: if admin() || (activeSession() && resource.data.userId == request.auth.uid);

@@ -5,11 +5,13 @@ import type { RequestHandler } from 'express';
 import { getApps, initializeApp, applicationDefault, cert, type ServiceAccount } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 import config from '../../firebase-applet-config.json';
 
 const APP_NAME = 'kindo-server';
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID || config.projectId;
 const DATABASE_ID = (config as { firestoreDatabaseId?: string }).firestoreDatabaseId || '(default)';
+const STORAGE_BUCKET = (config as { storageBucket?: string }).storageBucket || `${PROJECT_ID}.firebasestorage.app`;
 const DEFAULT_LOCAL_SA_PATH = path.resolve(process.cwd(), '.local', 'firebase-service-account.json');
 
 function getDefaultGcloudAdcPath(): string {
@@ -102,6 +104,24 @@ export function getAdminDb() {
   return DATABASE_ID && DATABASE_ID !== '(default)'
     ? getFirestore(app, DATABASE_ID)
     : getFirestore(app);
+}
+
+export async function deleteAdminStorageFiles(paths: string[]): Promise<number> {
+  if (!paths.length || !hasAdminSdkCredentials()) return 0;
+  try {
+    const bucket = getStorage(getAdminApp()).bucket(STORAGE_BUCKET);
+    let deleted = 0;
+    await Promise.allSettled(
+      paths.map(async (p) => {
+        if (!p || !p.startsWith('consultations/')) return;
+        await bucket.file(p).delete({ ignoreNotFound: true });
+        deleted += 1;
+      }),
+    );
+    return deleted;
+  } catch {
+    return 0;
+  }
 }
 
 async function verifyAdminViaFirestoreRest(uid: string, bearerToken: string): Promise<boolean> {

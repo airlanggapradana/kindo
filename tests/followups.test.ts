@@ -167,21 +167,28 @@ test('followUpsRouter automatically enqueues high-risk (<7) screenings and marks
   }
 });
 
-test('deleteAllUserDerivedData removes children, results, messages, followUps, supportTickets, childTasks, childImmunizations, and nakesDirectory', async () => {
+test('deleteAllUserDerivedData removes children, results, messages, followUps, supportTickets, childTasks, childImmunizations, clinicalNotes, appointments, calls, storage files, and nakesDirectory', async () => {
   const { db, store } = createFakeAdminDb({
     'childProfiles/c1': { userId: 'u1', name: 'Anak 1' },
     'childProfiles/c2': { userId: 'u2', name: 'Anak Lain' },
     'questionnaireResults/r1': { userId: 'u1', totalScore: 6 },
-    'messages/m1': { senderId: 'u1', receiverId: 'nakes1', text: 'hi' },
+    'messages/m1': { senderId: 'u1', receiverId: 'nakes1', text: 'hi', attachmentPath: 'consultations/nakes1_u1/u1/123_kms.jpg' },
     'messages/m2': { senderId: 'nakes1', receiverId: 'u1', text: 'hello' },
     'followUps/r1': { userId: 'u1', status: 'assigned_pending' },
     'supportTickets/t1': { userId: 'u1', subject: 'Bantuan' },
     'childTasks/task1': { userId: 'u1', profileId: 'c1', title: 'Latihan' },
     'childImmunizations/c1_BCG': { userId: 'u1', profileId: 'c1', vaccineCode: 'BCG' },
+    'clinicalNotes/note1': { userId: 'u1', profileId: 'c1', nakesId: 'nakes1', assessment: 'Baik', plan: 'Lanjut' },
+    'appointments/appt1': { parentId: 'u1', nakesId: 'nakes1', status: 'pending' },
+    'calls/call1': { callerId: 'u1', calleeId: 'nakes1', status: 'ended' },
     'nakesDirectory/u1': { uid: 'u1', name: 'Nakes U1', isVerified: true },
   });
 
-  const summary = await deleteAllUserDerivedData(db, 'u1');
+  const deletedStoragePaths: string[] = [];
+  const summary = await deleteAllUserDerivedData(db, 'u1', async (paths) => {
+    deletedStoragePaths.push(...paths);
+    return paths.length;
+  });
   assert.deepEqual(summary, {
     children: 1,
     results: 1,
@@ -190,7 +197,12 @@ test('deleteAllUserDerivedData removes children, results, messages, followUps, s
     supportTickets: 1,
     childTasks: 1,
     childImmunizations: 1,
+    clinicalNotes: 1,
+    appointments: 1,
+    calls: 1,
+    storageFiles: 1,
   });
+  assert.deepEqual(deletedStoragePaths, ['consultations/nakes1_u1/u1/123_kms.jpg']);
 
   assert.equal(store.has('childProfiles/c1'), false);
   assert.equal(store.has('questionnaireResults/r1'), false);
@@ -200,6 +212,9 @@ test('deleteAllUserDerivedData removes children, results, messages, followUps, s
   assert.equal(store.has('supportTickets/t1'), false);
   assert.equal(store.has('childTasks/task1'), false);
   assert.equal(store.has('childImmunizations/c1_BCG'), false);
+  assert.equal(store.has('clinicalNotes/note1'), false);
+  assert.equal(store.has('appointments/appt1'), false);
+  assert.equal(store.has('calls/call1'), false);
   assert.equal(store.has('nakesDirectory/u1'), false);
   // Other users' data remains intact
   assert.equal(store.has('childProfiles/c2'), true);

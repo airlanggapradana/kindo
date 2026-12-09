@@ -17,7 +17,10 @@
     {"collectionGroup":"supportTickets","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]},
     {"collectionGroup":"dataRequests","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]},
     {"collectionGroup":"childTasks","queryScope":"COLLECTION","fields":[{"fieldPath":"userId","order":"ASCENDING"},{"fieldPath":"profileId","order":"ASCENDING"}]},
-    {"collectionGroup":"childImmunizations","queryScope":"COLLECTION","fields":[{"fieldPath":"userId","order":"ASCENDING"},{"fieldPath":"profileId","order":"ASCENDING"}]}
+    {"collectionGroup":"childImmunizations","queryScope":"COLLECTION","fields":[{"fieldPath":"userId","order":"ASCENDING"},{"fieldPath":"profileId","order":"ASCENDING"}]},
+    {"collectionGroup":"calls","queryScope":"COLLECTION","fields":[{"fieldPath":"calleeId","order":"ASCENDING"},{"fieldPath":"status","order":"ASCENDING"}]},
+    {"collectionGroup":"clinicalNotes","queryScope":"COLLECTION","fields":[{"fieldPath":"userId","order":"ASCENDING"},{"fieldPath":"profileId","order":"ASCENDING"}]},
+    {"collectionGroup":"clinicalNotes","queryScope":"COLLECTION","fields":[{"fieldPath":"userId","order":"ASCENDING"},{"fieldPath":"sharedWithParent","order":"ASCENDING"}]}
   ],
   "fieldOverrides": []
 }

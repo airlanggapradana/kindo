@@ -236,3 +236,70 @@ test('childImmunizations allows owner CRUD and approved nakes read only', async 
   await assertFails(getDoc(doc(db('nakes2'), 'childImmunizations/child1_BCG')));
   await assertFails(getDoc(doc(db('parent2'), 'childImmunizations/child1_BCG')));
 });
+
+test('Phase 3: calls, clinicalNotes, and appointments enforce strict carePair isolation', async () => {
+  // WebRTC call signaling allowed only between carePair
+  await assertSucceeds(setDoc(doc(db('parent1'), 'calls/call1'), {
+    chatId: 'nakes1_parent1',
+    callerId: 'parent1',
+    calleeId: 'nakes1',
+    type: 'video',
+    status: 'ringing',
+  }));
+  await assertFails(setDoc(doc(db('parent1'), 'calls/call_unapproved'), {
+    chatId: 'nakes2_parent1',
+    callerId: 'parent1',
+    calleeId: 'nakes2',
+    type: 'audio',
+    status: 'ringing',
+  }));
+  await assertSucceeds(getDoc(doc(db('nakes1'), 'calls/call1')));
+  await assertFails(getDoc(doc(db('nakes2'), 'calls/call1')));
+
+  // SOAP clinicalNotes: assigned nakes creates; parent reads only when sharedWithParent == true
+  await assertSucceeds(setDoc(doc(db('nakes1'), 'clinicalNotes/note_shared'), {
+    userId: 'parent1',
+    profileId: 'child1',
+    childName: 'Anak 1',
+    nakesId: 'nakes1',
+    nakesName: 'Bidan A',
+    subjective: 'Nafsu makan baik',
+    objective: 'BB 9.5 kg',
+    assessment: 'Tumbuh kembang sesuai',
+    plan: 'Lanjutkan stimulasi harian',
+    sharedWithParent: true,
+  }));
+  await assertSucceeds(setDoc(doc(db('nakes1'), 'clinicalNotes/note_private'), {
+    userId: 'parent1',
+    profileId: 'child1',
+    childName: 'Anak 1',
+    nakesId: 'nakes1',
+    nakesName: 'Bidan A',
+    assessment: 'Evaluasi internal',
+    plan: 'Pantau bulan depan',
+    sharedWithParent: false,
+  }));
+  await assertSucceeds(getDoc(doc(db('parent1'), 'clinicalNotes/note_shared')));
+  await assertFails(getDoc(doc(db('parent1'), 'clinicalNotes/note_private')));
+  await assertFails(getDoc(doc(db('nakes2'), 'clinicalNotes/note_shared')));
+
+  // Appointments: parent books with assigned nakes; assigned nakes confirms
+  await assertSucceeds(setDoc(doc(db('parent1'), 'appointments/appt1'), {
+    parentId: 'parent1',
+    nakesId: 'nakes1',
+    scheduledDate: '2026-12-15',
+    timeSlot: '09:00',
+    mode: 'video',
+    topic: 'Evaluasi KPSP',
+    status: 'pending',
+  }));
+  await assertFails(setDoc(doc(db('parent1'), 'appointments/appt_foreign'), {
+    parentId: 'parent1',
+    nakesId: 'nakes2',
+    scheduledDate: '2026-12-15',
+    timeSlot: '09:00',
+    mode: 'chat',
+    topic: 'Test',
+    status: 'pending',
+  }));
+});

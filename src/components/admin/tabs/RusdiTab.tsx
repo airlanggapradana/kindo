@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Bot, CheckCircle2, Database, Loader2, Power, RefreshCw, ThumbsDown, ThumbsUp, AlertTriangle } from 'lucide-react';
+import { Bot, CheckCircle2, Database, Loader2, Power, RefreshCw, RotateCcw, ThumbsDown, ThumbsUp, AlertTriangle, UploadCloud } from 'lucide-react';
 import { UserProfile } from '../../../types';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import ChartA11yWrapper from '../../ui/ChartA11yWrapper';
@@ -52,6 +52,8 @@ export default function RusdiTab({ userProfile, pushToast }: RusdiTabProps) {
   const [error, setError] = useState<string | null>(null);
   const [toggleConfirmOpen, setToggleConfirmOpen] = useState(false);
   const [toggling, setToggling] = useState(false);
+  const [publishingRelease, setPublishingRelease] = useState(false);
+  const [activatingReleaseId, setActivatingReleaseId] = useState<string | null>(null);
 
   const loadStats = useCallback(async () => {
     setLoading(true);
@@ -91,6 +93,74 @@ export default function RusdiTab({ userProfile, pushToast }: RusdiTabProps) {
       pushToast('Gagal mengubah status Kinar', 'error', res.error);
     }
     setToggling(false);
+  };
+
+  const handlePublishSnapshot = async () => {
+    setPublishingRelease(true);
+    const res = await adminApiFetch<{
+      ok: boolean;
+      releaseId?: string;
+      documents?: number;
+      chunks?: number;
+      embeddedNew?: number;
+    }>('/rusdi/releases/publish', { method: 'POST' });
+
+    if (res.ok && res.data) {
+      await writeAdminLog({
+        action: 'UPDATE_CONTENT',
+        adminProfile: userProfile,
+        targetType: 'system',
+        details: {
+          operation: 'PUBLISH_KNOWLEDGE_RELEASE',
+          releaseId: res.data.releaseId,
+          documents: res.data.documents,
+          chunks: res.data.chunks,
+          embeddedNew: res.data.embeddedNew,
+        },
+      }).catch(() => {});
+      pushToast(
+        isEn ? 'Knowledge release published' : 'Rilis pengetahuan berhasil diterbitkan',
+        'success',
+        `${res.data.releaseId} (${res.data.documents} dok · ${res.data.chunks} chunk)`,
+      );
+      await loadStats();
+    } else {
+      pushToast(
+        isEn ? 'Failed to publish release' : 'Gagal menerbitkan rilis',
+        'error',
+        res.error,
+      );
+    }
+    setPublishingRelease(false);
+  };
+
+  const handleActivateRelease = async (releaseId: string) => {
+    setActivatingReleaseId(releaseId);
+    const res = await adminApiFetch<{ ok: boolean; releaseId?: string }>('/rusdi/releases/activate', {
+      method: 'POST',
+      body: JSON.stringify({ releaseId }),
+    });
+    if (res.ok) {
+      await writeAdminLog({
+        action: 'UPDATE_CONTENT',
+        adminProfile: userProfile,
+        targetType: 'system',
+        details: { operation: 'ROLLBACK_KNOWLEDGE_RELEASE', releaseId },
+      }).catch(() => {});
+      pushToast(
+        isEn ? 'Knowledge release activated' : 'Rilis pengetahuan diaktifkan',
+        'success',
+        releaseId,
+      );
+      await loadStats();
+    } else {
+      pushToast(
+        isEn ? 'Failed to switch release' : 'Gagal mengaktifkan rilis',
+        'error',
+        res.error,
+      );
+    }
+    setActivatingReleaseId(null);
   };
 
   if (loading && !stats) {
@@ -252,13 +322,45 @@ export default function RusdiTab({ userProfile, pushToast }: RusdiTabProps) {
           )}
 
           {/* Knowledge Releases Table */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[28px] p-5 sm:p-6 shadow-sm">
-            <h3 className="font-bold text-slate-900 dark:text-white text-base mb-4">Riwayat Rilis Pengetahuan (PostgreSQL)</h3>
+          <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[28px] p-5 sm:p-6 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-slate-900 dark:text-white text-base">
+                  {isEn ? 'Knowledge Release Management (PostgreSQL)' : 'Manajemen Rilis Pengetahuan (PostgreSQL)'}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {isEn
+                    ? `Compiled local snapshot: ${stats.snapshot.version} (${stats.snapshot.documentCount} docs). Publish to PostgreSQL or rollback to any prior release.`
+                    : `Snapshot lokal terkompilasi: ${stats.snapshot.version} (${stats.snapshot.documentCount} dokumen). Terbitkan ke PostgreSQL atau rollback ke rilis sebelumnya.`}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={publishingRelease || !stats.databaseConnected}
+                onClick={() => void handlePublishSnapshot()}
+                className="min-h-10 px-4 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-xs font-bold inline-flex items-center gap-2 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {publishingRelease ? (
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <UploadCloud className="w-4 h-4" aria-hidden="true" />
+                )}
+                <span>
+                  {publishingRelease
+                    ? isEn
+                      ? 'Publishing...'
+                      : 'Menerbitkan...'
+                    : isEn
+                      ? 'Ingest & Publish Snapshot'
+                      : 'Ingest & Terbitkan Snapshot'}
+                </span>
+              </button>
+            </div>
             {stats.releases.length === 0 ? (
               <p className="text-xs text-slate-500">Belum ada rilis PostgreSQL yang terbaca. Kinar menggunakan snapshot lokal ({stats.snapshot.version}).</p>
             ) : (
               <ResponsiveTable ariaLabel={isEn ? 'Knowledge base releases history' : 'Tabel riwayat rilis pengetahuan PostgreSQL'}>
-                <table className="w-full min-w-[560px] text-left border-collapse text-xs">
+                <table className="w-full min-w-[620px] text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase">
                       <th className="py-2 px-3">Release ID</th>
@@ -266,6 +368,7 @@ export default function RusdiTab({ userProfile, pushToast }: RusdiTabProps) {
                       <th className="py-2 px-3">Dokumen / Chunk</th>
                       <th className="py-2 px-3">Diterbitkan</th>
                       <th className="py-2 px-3">Status</th>
+                      <th className="py-2 px-3 text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -282,6 +385,23 @@ export default function RusdiTab({ userProfile, pushToast }: RusdiTabProps) {
                             </span>
                           ) : (
                             <span className="text-slate-400">Arsip</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          {!rel.active && (
+                            <button
+                              type="button"
+                              disabled={activatingReleaseId === rel.id}
+                              onClick={() => void handleActivateRelease(rel.id)}
+                              className="min-h-8 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950/60 text-slate-700 dark:text-slate-200 hover:text-[#0F766E] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                            >
+                              {activatingReleaseId === rel.id ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                              )}
+                              <span>{isEn ? 'Activate' : 'Rollback'}</span>
+                            </button>
                           )}
                         </td>
                       </tr>

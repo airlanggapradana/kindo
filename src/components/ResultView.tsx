@@ -1,6 +1,10 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { AgeCategory, ChildProfile } from '../types';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { isEstimatedGrowthRecord } from '../lib/whoGrowth';
+import type { GrowthTrendSummary, PreviousScreeningTrendItem } from '../lib/trendAnalysis';
+import { AgeCategory, ChildProfile, QuestionnaireResult } from '../types';
 import { QUESTIONS_DATA } from '../data/questions';
 import { cn, formatAgeCategory } from '../lib/utils';
 import { Sparkles, Loader2, Download, ArrowLeft, Check, RefreshCcw, ChevronDown, ChevronUp, MapPin, MessageSquare, Activity } from 'lucide-react';
@@ -175,11 +179,83 @@ export default function ResultView({
         pertanyaan: q.pertanyaan,
         jawaban: answers[q.id] === 1 ? 'Iya' : 'Tidak'
       }));
-      
+
+      // Gather up to 3 previous screenings & real growth trend for longitudinal AI analysis (#17)
+      let previousScreenings: PreviousScreeningTrendItem[] = [];
+      let growthTrend: GrowthTrendSummary | undefined;
+
+      if (!isHistoryMode && profile?.id && profile?.userId) {
+        try {
+          const prevSnap = await getDocs(
+            query(
+              collection(db, 'questionnaireResults'),
+              where('userId', '==', profile.userId),
+              where('profileId', '==', profile.id),
+            ),
+          );
+          const sorted = prevSnap.docs
+            .map((d) => {
+              const data = d.data();
+              return {
+                id: d.id,
+                ...data,
+                createdAt: data.createdAt?.toDate
+                  ? data.createdAt.toDate().toISOString()
+                  : typeof data.createdAt === 'string'
+                    ? data.createdAt
+                    : '',
+              } as QuestionnaireResult;
+            })
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+            .slice(0, 3);
+
+          previousScreenings = sorted.map((item) => {
+            const qs = QUESTIONS_DATA[item.ageCategory] || [];
+            const domainScores: Record<string, { passed: number; total: number }> = {};
+            for (const qItem of qs) {
+              if (!domainScores[qItem.kategori]) domainScores[qItem.kategori] = { passed: 0, total: 0 };
+              domainScores[qItem.kategori].total += 1;
+              if (item.answers?.[qItem.id] === 1) domainScores[qItem.kategori].passed += 1;
+            }
+            return {
+              ageCategory: item.ageCategory,
+              date: item.createdAt ? item.createdAt.slice(0, 10) : '',
+              totalScore: item.totalScore,
+              domainScores,
+            };
+          });
+        } catch {
+          // Proceed cleanly without prior screenings if offline
+        }
+      }
+
+      if (profile?.growthHistory?.length) {
+        const realPts = profile.growthHistory
+          .filter((r) => !isEstimatedGrowthRecord(r))
+          .sort((a, b) => a.month - b.month);
+        if (realPts.length >= 2) {
+          const first = realPts[0];
+          const last = realPts[realPts.length - 1];
+          growthTrend = {
+            latestWeightKg: last.weightKg,
+            latestHeightCm: last.heightCm,
+            deltaWeightKg: +(last.weightKg - first.weightKg).toFixed(2),
+            deltaHeightCm: +(last.heightCm - first.heightCm).toFixed(2),
+            pointsCount: realPts.length,
+          };
+        }
+      }
+
       const res = await authorizedFetch('/api/analyze-questionnaire', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ageCategory: age, totalScore, qna })
+        body: JSON.stringify({
+          ageCategory: age,
+          totalScore,
+          qna,
+          ...(previousScreenings.length ? { previousScreenings } : {}),
+          ...(growthTrend ? { growthTrend } : {}),
+        })
       });
       const data = await res.json();
       setAiAnalysis(data.analysisId);

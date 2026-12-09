@@ -5,6 +5,9 @@ import App from './App.tsx';
 import './index.css';
 import './i18n';
 import { LanguageProvider } from './contexts/LanguageContext.tsx';
+import { registerKindoServiceWorker } from './lib/pwa';
+
+void registerKindoServiceWorker();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

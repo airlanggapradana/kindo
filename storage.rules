@@ -1,0 +1,33 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isChatParticipant(chatId) {
+      return request.auth != null
+        && (chatId.matches('^' + request.auth.uid + '_.*') || chatId.matches('.*_' + request.auth.uid + '$'));
+    }
+
+    function validConsultationUpload() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && (
+          request.resource.contentType.matches('image/(jpeg|png|webp)')
+          || request.resource.contentType == 'application/pdf'
+          || (request.resource.contentType.matches('audio/(webm|ogg|mp4|mpeg|wav|x-m4a)')
+              && request.resource.size <= 3 * 1024 * 1024)
+        );
+    }
+
+    match /consultations/{chatId}/{senderUid}/{fileName} {
+      allow read: if isChatParticipant(chatId);
+      allow write: if isChatParticipant(chatId)
+        && request.auth.uid == senderUid
+        && validConsultationUpload();
+      allow delete: if request.auth != null && request.auth.uid == senderUid;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

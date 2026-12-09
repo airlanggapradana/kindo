@@ -1,6 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  getMultiFactorResolver,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut,
+  TotpMultiFactorGenerator,
+  type MultiFactorResolver,
+} from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { Loader2, Users, Stethoscope, ArrowLeft, AlertCircle, ShieldCheck, Zap, Check, Languages } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -148,7 +157,10 @@ export default function AuthView({
   const [error, setError] = useState(initialError);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState('');
-  const isBusy = loading || googleLoading;
+  const [mfaResolver, setMfaResolver] = useState<MultiFactorResolver | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
+  const [verifyingMfa, setVerifyingMfa] = useState(false);
+  const isBusy = loading || googleLoading || verifyingMfa;
 
   useEffect(() => {
     if (initialError) {
@@ -313,11 +325,62 @@ export default function AuthView({
           await signOut(auth);
           throw error;
         }
+        // Phase 4 (#24): Send email verification automatically upon Email/Password signup
+        void sendEmailVerification(user).catch(() => {});
       }
     } catch (err: any) {
+      if (err?.code === 'auth/multi-factor-auth-required') {
+        try {
+          const resolver = getMultiFactorResolver(auth, err);
+          setMfaResolver(resolver);
+          setMfaCode('');
+          setNotice(
+            isEn
+              ? 'Two-factor authentication (TOTP) is enabled on this account. Enter the 6-digit code from your authenticator app.'
+              : 'Autentikasi dua faktor (TOTP) aktif pada akun ini. Masukkan kode 6 digit dari aplikasi Authenticator Anda.',
+          );
+          return;
+        } catch {
+          // fall through to generic message
+        }
+      }
       setError(getAuthErrorMessage(err, lang));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleVerifyMfa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mfaResolver) return;
+    const cleaned = mfaCode.replace(/\s+/g, '');
+    if (!/^\d{6}$/.test(cleaned)) {
+      setError(isEn ? 'Enter a valid 6-digit TOTP code.' : 'Masukkan 6 digit kode TOTP yang valid.');
+      return;
+    }
+    setError('');
+    setVerifyingMfa(true);
+    try {
+      const totpHint = mfaResolver.hints.find(
+        (h) => h.factorId === TotpMultiFactorGenerator.FACTOR_ID,
+      ) || mfaResolver.hints[0];
+      if (!totpHint) {
+        throw new Error('No TOTP hint found');
+      }
+      const assertion = TotpMultiFactorGenerator.assertionForSignIn(totpHint.uid, cleaned);
+      await mfaResolver.resolveSignIn(assertion);
+      setMfaResolver(null);
+      setMfaCode('');
+    } catch (err: any) {
+      setError(
+        err?.code === 'auth/invalid-verification-code'
+          ? isEn
+            ? 'Invalid or expired TOTP code. Check your authenticator app and try again.'
+            : 'Kode TOTP tidak cocok atau kedaluwarsa. Periksa aplikasi Authenticator lalu coba lagi.'
+          : getAuthErrorMessage(err, lang),
+      );
+    } finally {
+      setVerifyingMfa(false);
     }
   };
 
@@ -522,6 +585,60 @@ export default function AuthView({
           </p>
         )}
 
+        {mfaResolver ? (
+          <form onSubmit={handleVerifyMfa} noValidate className="space-y-4">
+            <div className="p-4 rounded-2xl bg-teal-50/70 dark:bg-teal-950/35 border border-teal-200 dark:border-teal-800 space-y-1">
+              <p className="text-sm font-bold text-[#0F766E] dark:text-[#5EEAD4] flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{isEn ? 'Authenticator Verification (MFA TOTP)' : 'Verifikasi Authenticator (MFA TOTP)'}</span>
+              </p>
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                {isEn
+                  ? 'Enter the 6-digit one-time code from Google Authenticator, Authy, or 1Password.'
+                  : 'Masukkan kode 6 digit dari Google Authenticator, Authy, atau aplikasi TOTP Anda.'}
+              </p>
+            </div>
+
+            <FormField label={isEn ? '6-Digit TOTP Code' : 'Kode TOTP 6 Digit'} required>
+              {(props) => (
+                <input
+                  {...props}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="000000"
+                  className={cn(MOBILE_INPUT_CLASS, 'text-center font-mono text-xl tracking-[0.4em]')}
+                />
+              )}
+            </FormField>
+
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMfaResolver(null);
+                  setMfaCode('');
+                  setError('');
+                  setNotice('');
+                }}
+                className="min-h-12 px-4 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                {isEn ? 'Cancel' : 'Batal'}
+              </button>
+              <button
+                type="submit"
+                disabled={verifyingMfa || mfaCode.length !== 6}
+                className="flex-1 min-h-12 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                {verifyingMfa && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+                <span>{isEn ? 'Verify & Sign In' : 'Verifikasi & Masuk'}</span>
+              </button>
+            </div>
+          </form>
+        ) : (
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {!isLogin && (
             <fieldset className="space-y-3">
@@ -849,6 +966,7 @@ export default function AuthView({
             )}
           </button>
         </form>
+        )}
 
         {(isLogin || role === 'orang_tua') && (
           <div className="mt-5 space-y-3">

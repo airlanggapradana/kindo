@@ -18,6 +18,8 @@ export function buildNakesDirectoryPayload(
   };
 
   if (profile.specialty) payload.specialty = profile.specialty;
+  if (profile.facility) payload.facility = profile.facility;
+  if (profile.practiceSchedule) payload.practiceSchedule = profile.practiceSchedule;
   if (profile.province) payload.province = profile.province;
   if (profile.regency) payload.regency = profile.regency;
   if (profile.district) payload.district = profile.district;

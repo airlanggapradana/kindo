@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { FieldValue } from 'firebase-admin/firestore';
-import { getAdminAuth, getAdminDb, hasAdminSdkCredentials } from './auth.ts';
+import { deleteAdminStorageFiles, getAdminAuth, getAdminDb, hasAdminSdkCredentials } from './auth.ts';
 
 function buildServerNakesDirectoryDoc(uid: string, data: Record<string, any>) {
   const doc: Record<string, unknown> = {
@@ -9,10 +9,13 @@ function buildServerNakesDirectoryDoc(uid: string, data: Record<string, any>) {
     isVerified: Boolean(data.isVerified),
     updatedAt: FieldValue.serverTimestamp(),
   };
-  for (const field of ['specialty', 'province', 'regency', 'district', 'village', 'photoURL', 'avatar'] as const) {
+  for (const field of ['specialty', 'facility', 'province', 'regency', 'district', 'village', 'photoURL', 'avatar'] as const) {
     if (typeof data[field] === 'string' && data[field].trim()) {
       doc[field] = data[field].trim();
     }
+  }
+  if (data.practiceSchedule && typeof data.practiceSchedule === 'object') {
+    doc.practiceSchedule = data.practiceSchedule;
   }
   return doc;
 }
@@ -25,13 +28,32 @@ export interface UserDeletionSummary {
   supportTickets: number;
   childTasks: number;
   childImmunizations: number;
+  clinicalNotes: number;
+  appointments: number;
+  calls: number;
+  storageFiles: number;
 }
 
 export async function deleteAllUserDerivedData(
   db: ReturnType<typeof getAdminDb>,
   targetUid: string,
+  deleteFiles: (paths: string[]) => Promise<number> = deleteAdminStorageFiles,
 ): Promise<UserDeletionSummary> {
-  const [childrenSnap, resultsSnap, sentSnap, recvSnap, followUpsSnap, ticketsSnap, tasksSnap, immunizationsSnap] = await Promise.all([
+  const [
+    childrenSnap,
+    resultsSnap,
+    sentSnap,
+    recvSnap,
+    followUpsSnap,
+    ticketsSnap,
+    tasksSnap,
+    immunizationsSnap,
+    clinicalNotesSnap,
+    parentApptsSnap,
+    nakesApptsSnap,
+    callerCallsSnap,
+    calleeCallsSnap,
+  ] = await Promise.all([
     db.collection('childProfiles').where('userId', '==', targetUid).get(),
     db.collection('questionnaireResults').where('userId', '==', targetUid).get(),
     db.collection('messages').where('senderId', '==', targetUid).get(),
@@ -40,11 +62,40 @@ export async function deleteAllUserDerivedData(
     db.collection('supportTickets').where('userId', '==', targetUid).get(),
     db.collection('childTasks').where('userId', '==', targetUid).get(),
     db.collection('childImmunizations').where('userId', '==', targetUid).get(),
+    db.collection('clinicalNotes').where('userId', '==', targetUid).get(),
+    db.collection('appointments').where('parentId', '==', targetUid).get(),
+    db.collection('appointments').where('nakesId', '==', targetUid).get(),
+    db.collection('calls').where('callerId', '==', targetUid).get(),
+    db.collection('calls').where('calleeId', '==', targetUid).get(),
   ]);
+
+  const storagePaths = new Set<string>();
+  for (const snap of [sentSnap, recvSnap]) {
+    for (const d of snap.docs) {
+      const p = d.data()?.attachmentPath;
+      if (typeof p === 'string' && p.startsWith('consultations/')) {
+        storagePaths.add(p);
+      }
+    }
+  }
 
   const seenPaths = new Set<string>();
   const refsToDelete: FirebaseFirestore.DocumentReference[] = [];
-  for (const snap of [childrenSnap, resultsSnap, sentSnap, recvSnap, followUpsSnap, ticketsSnap, tasksSnap, immunizationsSnap]) {
+  for (const snap of [
+    childrenSnap,
+    resultsSnap,
+    sentSnap,
+    recvSnap,
+    followUpsSnap,
+    ticketsSnap,
+    tasksSnap,
+    immunizationsSnap,
+    clinicalNotesSnap,
+    parentApptsSnap,
+    nakesApptsSnap,
+    callerCallsSnap,
+    calleeCallsSnap,
+  ]) {
     for (const d of snap.docs) {
       if (!seenPaths.has(d.ref.path)) {
         seenPaths.add(d.ref.path);
@@ -59,6 +110,7 @@ export async function deleteAllUserDerivedData(
     await batch.commit();
   }
 
+  const storageFiles = await deleteFiles(Array.from(storagePaths)).catch(() => 0);
   await db.collection('nakesDirectory').doc(targetUid).delete().catch(() => {});
 
   return {
@@ -69,6 +121,10 @@ export async function deleteAllUserDerivedData(
     supportTickets: ticketsSnap.size,
     childTasks: tasksSnap.size,
     childImmunizations: immunizationsSnap.size,
+    clinicalNotes: clinicalNotesSnap.size,
+    appointments: parentApptsSnap.size + nakesApptsSnap.size,
+    calls: callerCallsSnap.size + calleeCallsSnap.size,
+    storageFiles,
   };
 }
 
@@ -379,7 +435,7 @@ export function mountAdminUserRoutes(router: Router) {
         await reqRef.update({
           status: 'completed',
           completedAt: FieldValue.serverTimestamp(),
-          adminNote: `Dihapus otomatis: ${deleted.children} profil anak, ${deleted.results} hasil skrining, ${deleted.messages} pesan, ${deleted.followUps} tindak lanjut, ${deleted.supportTickets} tiket bantuan, ${deleted.childTasks} tugas anak, ${deleted.childImmunizations} catatan imunisasi.`,
+          adminNote: `Dihapus otomatis: ${deleted.children} profil anak, ${deleted.results} hasil skrining, ${deleted.messages} pesan, ${deleted.followUps} tindak lanjut, ${deleted.supportTickets} tiket bantuan, ${deleted.childTasks} tugas anak, ${deleted.childImmunizations} catatan imunisasi, ${deleted.clinicalNotes} catatan SOAP, ${deleted.appointments} janji temu, ${deleted.calls} sesi panggilan, ${deleted.storageFiles} berkas lampiran.`,
         });
 
         await db.collection('adminLogs').add({
@@ -397,6 +453,10 @@ export function mountAdminUserRoutes(router: Router) {
             deletedSupportTickets: deleted.supportTickets,
             deletedChildTasks: deleted.childTasks,
             deletedChildImmunizations: deleted.childImmunizations,
+            deletedClinicalNotes: deleted.clinicalNotes,
+            deletedAppointments: deleted.appointments,
+            deletedCalls: deleted.calls,
+            deletedStorageFiles: deleted.storageFiles,
           },
           timestamp: FieldValue.serverTimestamp(),
         });

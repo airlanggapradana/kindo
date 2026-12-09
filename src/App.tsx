@@ -3,7 +3,7 @@ import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import type { AgeCategory, ChildProfile, UserProfile } from './types';
 import { cn, formatIndonesianName } from './lib/utils';
-import { CheckCircle2, Activity, Smile, ArrowLeft, LogOut, Moon, Sun, MessageSquare, Languages, PanelLeftClose, PanelLeftOpen, Menu, X, BookOpen, BookMarked, LifeBuoy, Ban, Link2, Loader2, Bot, ShieldCheck, Search, Settings } from 'lucide-react';
+import { CheckCircle2, Activity, Smile, ArrowLeft, LogOut, Moon, Sun, MessageSquare, Languages, PanelLeftClose, PanelLeftOpen, Menu, X, BookOpen, BookMarked, LifeBuoy, Ban, Link2, Loader2, Bot, ShieldCheck, Search, Settings, Bell, Download, WifiOff } from 'lucide-react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { doc, setDoc, updateDoc, deleteDoc, serverTimestamp, collection, query, where, getDocs, onSnapshot, runTransaction } from 'firebase/firestore';
 import { auth, db } from './lib/firebase';
@@ -12,6 +12,7 @@ import { buildNakesDirectoryPayload } from './lib/nakesDirectory';
 import { authorizedFetch } from './lib/api';
 import { clearScreeningDraft, loadScreeningDraft, saveScreeningDraft } from './lib/screeningDraft';
 import { computeChildAgeInMonths } from './lib/childAge';
+import type { BeforeInstallPromptEvent } from './lib/pwa';
 import BottomNav from './components/domain/BottomNav';
 import { KindoTransitionCurtain, PageMotionWrapper, KINDO_LOGO_URL } from './components/PageTransition';
 import { useLanguage } from './contexts/LanguageContext';
@@ -21,6 +22,7 @@ import AnnouncementBanner from './components/AnnouncementBanner';
 import SupportModal from './components/SupportModal';
 import AccountSettingsModal from './components/AccountSettingsModal';
 import GlobalSearchModal, { type SearchAction } from './components/GlobalSearchModal';
+import NotificationCenterModal from './components/NotificationCenterModal';
 import type { RusdiAction } from './components/RusdiDock';
 import type { GuideAction } from './data/guideData';
 
@@ -92,6 +94,12 @@ export default function App() {
   const [supportModalOpen, setSupportModalOpen] = useState(false);
   const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [isOffline, setIsOffline] = useState(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false,
+  );
+  const [pwaInstallPrompt, setPwaInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [verifyBannerDismissed, setVerifyBannerDismissed] = useState(false);
   const [rusdiOpenSignal, setRusdiOpenSignal] = useState(0);
   const mobileMenuBtnRef = useRef<HTMLButtonElement>(null);
   const mobileDrawerRef = useRef<HTMLDivElement>(null);
@@ -541,6 +549,31 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [user, accountActive]);
 
+  // Offline/Online & PWA Install Prompt listeners (#18)
+  useEffect(() => {
+    const goOffline = () => setIsOffline(true);
+    const goOnline = () => setIsOffline(false);
+    const onInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setPwaInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener('offline', goOffline);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('beforeinstallprompt', onInstallPrompt);
+    return () => {
+      window.removeEventListener('offline', goOffline);
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('beforeinstallprompt', onInstallPrompt);
+    };
+  }, []);
+
+  const handleInstallPwa = async () => {
+    if (!pwaInstallPrompt) return;
+    await pwaInstallPrompt.prompt();
+    await pwaInstallPrompt.userChoice.catch(() => {});
+    setPwaInstallPrompt(null);
+  };
+
   const isLoadingState = loadingUser || loadingAccount || loadingProfile;
   const currentPageKey = isLoadingState
     ? '__boot__'
@@ -783,7 +816,7 @@ export default function App() {
   );
 
   const isOverlayInert =
-    mobileMenuOpen || supportModalOpen || rusdiMapOpen || accountSettingsOpen || globalSearchOpen;
+    mobileMenuOpen || supportModalOpen || rusdiMapOpen || accountSettingsOpen || globalSearchOpen || notificationsOpen;
   const hideRusdiFab =
     view === 'QUESTIONNAIRE' ||
     view === 'PARENT_CHAT' ||
@@ -1624,6 +1657,18 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => setNotificationsOpen(true)}
+              aria-label={language === 'en' ? 'Reminders & Notifications' : 'Pengingat & Notifikasi'}
+              title={language === 'en' ? 'Reminders & Notifications' : 'Pengingat & Notifikasi'}
+              className="relative w-11 h-11 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors cursor-pointer"
+            >
+              <Bell className="w-4 h-4" aria-hidden="true" />
+              {unreadCount > 0 && (
+                <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-rose-600" aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
               onClick={() => setRusdiOpenSignal(s => s + 1)}
               aria-label={t('common.ask_rusdi')}
               title={t('common.ask_rusdi')}
@@ -1706,6 +1751,30 @@ export default function App() {
                 </button>
               )}
               
+              {pwaInstallPrompt && (
+                <button
+                  type="button"
+                  onClick={() => void handleInstallPwa()}
+                  className="min-h-10 px-3.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-[#0F766E] dark:text-[#5EEAD4] text-xs font-bold inline-flex items-center gap-1.5 hover:bg-teal-100 transition-colors cursor-pointer"
+                >
+                  <Download className="w-4 h-4" aria-hidden="true" />
+                  <span>{language === 'en' ? 'Install App' : 'Pasang Aplikasi'}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setNotificationsOpen(true)}
+                aria-label={language === 'en' ? 'Reminders & Notifications' : 'Pengingat & Notifikasi'}
+                title={language === 'en' ? 'Reminders & Notifications' : 'Pengingat & Notifikasi'}
+                className="relative w-11 h-11 rounded-full bg-slate-50 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 hover:border-[#0F766E]/50 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#0F766E] dark:hover:text-[#5EEAD4] transition-colors cursor-pointer"
+              >
+                <Bell className="w-5 h-5" aria-hidden="true" />
+                {unreadCount > 0 && (
+                  <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-rose-600 ring-2 ring-white dark:ring-slate-900" aria-hidden="true" />
+                )}
+              </button>
+
               {/* Profile Display Box (Opens Account Settings) */}
               <button
                 type="button"
@@ -1737,6 +1806,48 @@ export default function App() {
               ? "p-4 sm:p-6 lg:p-8 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] lg:pb-24 bg-slate-50 dark:bg-slate-950 w-full"
               : "px-4 sm:px-6 py-6 sm:py-8 lg:px-10 lg:py-10 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] lg:pb-12 bg-white dark:bg-slate-900"
         )}>
+          {isOffline && (
+            <div
+              role="status"
+              className="mb-4 px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 text-xs sm:text-sm text-amber-900 dark:text-amber-200 flex items-center gap-2.5 font-semibold"
+            >
+              <WifiOff className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
+              <span>
+                {language === 'en'
+                  ? 'Offline Mode — Cached records stay readable and changes will sync automatically once reconnected.'
+                  : 'Mode Offline — Data tersimpan tetap dapat diakses dan perubahan akan tersinkronisasi otomatis saat kembali online.'}
+              </span>
+            </div>
+          )}
+          {user && !user.emailVerified && !verifyBannerDismissed && userProfile?.role !== 'admin' && (
+            <div
+              role="status"
+              className="mb-4 px-4 py-3 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70 text-xs sm:text-sm text-sky-900 dark:text-sky-200 flex flex-wrap items-center justify-between gap-2"
+            >
+              <span>
+                {language === 'en'
+                  ? `Your email (${user.email}) is not yet verified. Verify it to strengthen account recovery.`
+                  : `Email Anda (${user.email}) belum terverifikasi. Verifikasi email untuk keamanan pemulihan akun.`}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAccountSettingsOpen(true)}
+                  className="px-3 py-1 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold cursor-pointer"
+                >
+                  {language === 'en' ? 'Verify Now' : 'Verifikasi'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVerifyBannerDismissed(true)}
+                  aria-label="Tutup"
+                  className="p-1 rounded-lg hover:bg-black/5 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
           {userProfile && userProfile.role !== 'admin' && (view === 'DASHBOARD' || view === 'NAKES_DASHBOARD') && (
             <AnnouncementBanner userProfile={userProfile} />
           )}
@@ -2018,6 +2129,32 @@ export default function App() {
           userProfile={userProfile}
           childProfiles={childProfiles}
           onExecute={handleSearchExecute}
+        />
+      )}
+      {userProfile && (
+        <NotificationCenterModal
+          open={notificationsOpen}
+          onClose={() => setNotificationsOpen(false)}
+          userProfile={userProfile}
+          childProfiles={childProfiles}
+          unreadCount={unreadCount}
+          onNavigateTarget={(target, childId) => {
+            if (!confirmLeaveScreening()) return;
+            if (childId) setActiveProfileId(childId);
+            if (target === 'immunization') {
+              setView('IMMUNIZATION');
+            } else if (target === 'chat') {
+              setView(userProfile.role === 'nakes' ? 'NAKES_CHAT' : 'PARENT_CHAT_LIST');
+            } else {
+              setView(
+                userProfile.role === 'admin'
+                  ? 'ADMIN_DASHBOARD'
+                  : userProfile.role === 'nakes'
+                    ? 'NAKES_DASHBOARD'
+                    : 'DASHBOARD',
+              );
+            }
+          }}
         />
       )}
 

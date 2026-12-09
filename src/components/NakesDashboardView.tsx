@@ -4,10 +4,13 @@ import { collection, query, where, getDocs, onSnapshot } from 'firebase/firestor
 import { UserProfile, ChildProfile, QuestionnaireResult } from '../types';
 import { 
   Loader2, Users, Search,
-  MessageSquare, ShieldCheck, ShieldAlert, X, Baby
+  MessageSquare, ShieldCheck, ShieldAlert, X, Baby, FileText, Calendar
 } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { computeChildAgeInMonths, formatChildAgeLabel } from '../lib/childAge';
 import StatusBadge from './domain/StatusBadge';
+import NakesPatientDetailModal from './NakesPatientDetailModal';
+import ConsultationSchedulePanel from './ConsultationSchedulePanel';
 import { useLanguage } from '../contexts/LanguageContext';
 import dayjs from 'dayjs';
 import 'dayjs/locale/id';
@@ -33,6 +36,11 @@ export default function NakesDashboardView({
   const [parents, setParents] = useState<ParentData[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeSection, setActiveSection] = useState<'patients' | 'schedule'>('patients');
+  const [selectedPatientDetail, setSelectedPatientDetail] = useState<{
+    patient: ParentData;
+    childId?: string;
+  } | null>(null);
 
   const { language, t } = useLanguage();
   const isEn = language === 'en';
@@ -243,39 +251,71 @@ export default function NakesDashboardView({
           </div>
           
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-            <div className="flex items-center gap-2 bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-xl w-full sm:w-max">
-               <div className="w-full sm:w-auto min-h-10 px-4 sm:px-5 py-2 rounded-lg text-sm font-bold flex items-center justify-center sm:justify-start gap-2 bg-white dark:bg-slate-900 text-[#0F766E] dark:text-[#5EEAD4]">
+            <div className="flex items-center gap-1.5 bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-xl w-full sm:w-max" role="tablist">
+               <button
+                 type="button"
+                 role="tab"
+                 aria-selected={activeSection === 'patients'}
+                 onClick={() => setActiveSection('patients')}
+                 className={cn(
+                   'flex-1 sm:flex-none min-h-10 px-4 sm:px-5 py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer',
+                   activeSection === 'patients'
+                     ? 'bg-white dark:bg-slate-900 text-[#0F766E] dark:text-[#5EEAD4] shadow-2xs'
+                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white',
+                 )}
+               >
                  <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                  <span>{t('nakes.my_patients')}</span>
                  <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 tabular-nums">({myPatients.length})</span>
-               </div>
+               </button>
+               <button
+                 type="button"
+                 role="tab"
+                 aria-selected={activeSection === 'schedule'}
+                 onClick={() => setActiveSection('schedule')}
+                 className={cn(
+                   'flex-1 sm:flex-none min-h-10 px-4 sm:px-5 py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer',
+                   activeSection === 'schedule'
+                     ? 'bg-white dark:bg-slate-900 text-[#0F766E] dark:text-[#5EEAD4] shadow-2xs'
+                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white',
+                 )}
+               >
+                 <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
+                 <span>{isEn ? 'Schedule & Hours' : 'Jadwal & Jam Praktik'}</span>
+               </button>
             </div>
 
-            <div className="relative w-full sm:w-80">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" aria-hidden="true" />
-              <input 
-                type="search" 
-                aria-label={t('nakes.search')}
-                placeholder={t('nakes.search')} 
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full min-h-12 pl-10 pr-11 bg-white dark:bg-slate-900 border border-[#7C8BA1] dark:border-[#5B6F92] focus:border-[#0F766E] rounded-xl text-base text-slate-900 dark:text-white outline-none"
-              />
-              {searchTerm && (
-                <button
-                  type="button"
-                  onClick={() => setSearchTerm('')}
-                  aria-label={isEn ? 'Clear search' : 'Hapus pencarian'}
-                  className="absolute right-0.5 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-white cursor-pointer"
-                >
-                  <X className="w-4 h-4" aria-hidden="true" />
-                </button>
-              )}
-            </div>
+            {activeSection === 'patients' && (
+              <div className="relative w-full sm:w-80">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" aria-hidden="true" />
+                <input 
+                  type="search" 
+                  aria-label={t('nakes.search')}
+                  placeholder={t('nakes.search')} 
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full min-h-12 pl-10 pr-11 bg-white dark:bg-slate-900 border border-[#7C8BA1] dark:border-[#5B6F92] focus:border-[#0F766E] rounded-xl text-base text-slate-900 dark:text-white outline-none"
+                />
+                {searchTerm && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchTerm('')}
+                    aria-label={isEn ? 'Clear search' : 'Hapus pencarian'}
+                    className="absolute right-0.5 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-white cursor-pointer"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </header>
 
-        {loading ? (
+        {activeSection === 'schedule' ? (
+          <div className="bg-white dark:bg-[#111A2B] border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-card">
+            <ConsultationSchedulePanel currentUser={userProfile} />
+          </div>
+        ) : loading ? (
           <div role="status" aria-live="polite" className="flex flex-col items-center justify-center py-20 gap-2 text-slate-500">
             <Loader2 className="w-8 h-8 animate-spin text-[#0F766E]" aria-hidden="true" />
             <span className="text-sm">{isEn ? 'Loading patients…' : 'Memuat data pasien…'}</span>
@@ -322,14 +362,17 @@ export default function NakesDashboardView({
                                    : null;
 
                                  return (
-                                   <div 
-                                     key={child.id} 
-                                     className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 flex flex-wrap items-center gap-2 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100"
+                                   <button 
+                                     type="button"
+                                     key={child.id}
+                                     onClick={() => setSelectedPatientDetail({ patient: parent, childId: child.id })}
+                                     title={isEn ? 'Open WHO curve, KPSP & SOAP notes' : 'Buka kurva WHO, rincian KPSP & catatan SOAP'}
+                                     className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 hover:border-[#0F766E] hover:bg-[#F0FDFA] dark:hover:bg-teal-950/40 flex flex-wrap items-center gap-2 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 transition-colors cursor-pointer text-left"
                                    >
                                      <Baby className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4] shrink-0" aria-hidden="true" />
                                      <span>{child.name}</span>
                                      <span className="text-slate-500 dark:text-slate-400 tabular-nums font-medium">
-                                       ({child.ageInMonths} {isEn ? 'mo' : 'bln'})
+                                       ({formatChildAgeLabel(computeChildAgeInMonths(child), isEn)})
                                      </span>
                                      {latestHistory && kpspStatus ? (
                                        <div className="flex items-center gap-1.5">
@@ -343,7 +386,7 @@ export default function NakesDashboardView({
                                          {isEn ? 'Not screened' : 'Belum skrining'}
                                        </span>
                                      )}
-                                   </div>
+                                   </button>
                                  );
                                })}
                              </div>
@@ -352,11 +395,19 @@ export default function NakesDashboardView({
                       </div>
                    </div>
 
-                   <div className="flex items-center gap-3 w-full md:w-auto shrink-0">
+                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPatientDetail({ patient: parent })}
+                          className="w-full sm:w-auto min-h-11 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-[#F0FDFA] dark:hover:bg-teal-950/50 text-slate-800 dark:text-slate-100 hover:text-[#0F766E] dark:hover:text-[#5EEAD4] border border-slate-200 dark:border-slate-700 font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>{isEn ? 'Medical Record & SOAP' : 'Rekam Medis & SOAP'}</span>
+                        </button>
                         <button 
                           type="button"
                           onClick={() => onOpenChat(parent)}
-                          className="w-full md:w-auto min-h-11 px-5 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-bold text-sm transition-all shadow-md flex items-center justify-center gap-2 relative cursor-pointer active:scale-98"
+                          className="w-full sm:w-auto min-h-11 px-5 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-bold text-sm transition-all shadow-md flex items-center justify-center gap-2 relative cursor-pointer active:scale-98"
                         >
                           <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
                           <span>{t('nakes.chat_parent')}</span>
@@ -387,6 +438,14 @@ export default function NakesDashboardView({
           </div>
         )}
       </div>
+
+      <NakesPatientDetailModal
+        open={Boolean(selectedPatientDetail)}
+        onClose={() => setSelectedPatientDetail(null)}
+        nakesProfile={userProfile}
+        patient={selectedPatientDetail?.patient || null}
+        initialChildId={selectedPatientDetail?.childId}
+      />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
+import { searchCuratedPuskesmasDirectory } from './puskesmasDirectory.ts';
 
 export function distanceMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const rad = Math.PI / 180;
@@ -98,5 +99,26 @@ export function puskesmasRouter(fetchProvider: typeof fetch = fetch) {
       }) });
     } catch { res.status(503).json({ error: 'Pencarian wilayah belum berhasil. Coba pilih titik di peta atau buka Google Maps.' }); }
   });
+
+  // Phase 4 (#25): Curated official Kemenkes RI backup Puskesmas directory
+  router.get('/puskesmas/directory', (req, res) => {
+    const lat = req.query.lat !== undefined ? Number(req.query.lat) : undefined;
+    const lng = req.query.lng !== undefined ? Number(req.query.lng) : undefined;
+    const radiusMeters = req.query.radiusMeters !== undefined ? Number(req.query.radiusMeters) : 50000;
+    const q = typeof req.query.query === 'string' ? req.query.query.trim().slice(0, 120) : '';
+    const puskesmas = searchCuratedPuskesmasDirectory({
+      lat: validCoordinates(lat, lng) ? lat : undefined,
+      lng: validCoordinates(lat, lng) ? lng : undefined,
+      radiusMeters: Number.isFinite(radiusMeters) ? Math.min(200000, Math.max(5000, radiusMeters)) : 50000,
+      query: q,
+      limit: 8,
+    });
+    res.json({
+      status: puskesmas.length ? 'ok' : 'empty',
+      dataSource: 'kemenkes_directory',
+      result: { puskesmas },
+    });
+  });
+
   return router;
 }

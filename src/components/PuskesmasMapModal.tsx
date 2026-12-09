@@ -9,7 +9,13 @@ import SegmentedTabs from './ui/SegmentedTabs';
 
 type Point = { lat: number; lng: number };
 type Origin = Point & { source: 'device' | 'manual' | 'area' | 'ip'; accuracy?: number; label?: string };
-type Facility = Point & { id: string; name: string; address: string | null; distanceMeters: number; dataSource: 'google_places' };
+type Facility = Point & {
+  id: string;
+  name: string;
+  address: string | null;
+  distanceMeters: number;
+  dataSource: 'google_places' | 'kemenkes_directory';
+};
 const browserKey = import.meta.env.VITE_GOOGLE_MAPS_BROWSER_KEY || '';
 const inputClass = 'min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100 dark:border-slate-600 dark:bg-slate-800 dark:text-white';
 const buttonClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50 cursor-pointer';
@@ -37,6 +43,32 @@ export default function PuskesmasMapModal({ isOpen, onClose }: { isOpen: boolean
   const [areaError, setAreaError] = useState('');
   const [areaLoading, setAreaLoading] = useState(false);
   const [mobilePane, setMobilePane] = useState<'list' | 'map'>('list');
+  const [directoryLoading, setDirectoryLoading] = useState(false);
+
+  const loadCuratedBackupDirectory = async () => {
+    setDirectoryLoading(true);
+    try {
+      const qs = new URLSearchParams();
+      if (origin) {
+        qs.set('lat', String(origin.lat));
+        qs.set('lng', String(origin.lng));
+        qs.set('radiusMeters', String(Math.max(radius, 25000)));
+      } else if (areaQuery.trim()) {
+        qs.set('query', areaQuery.trim());
+      }
+      const res = await authorizedFetch(`/api/puskesmas/directory?${qs.toString()}`);
+      const data = await res.json();
+      if (res.ok && Array.isArray(data?.result?.puskesmas)) {
+        setResults(data.result.puskesmas);
+        setStatus(data.result.puskesmas.length ? 'ok' : 'empty');
+        setSearchError('');
+      }
+    } catch {
+      // keep existing error state
+    } finally {
+      setDirectoryLoading(false);
+    }
+  };
   const closeHandler = useRef(onClose);
   closeHandler.current = onClose;
   const locationRequest = useRef(0);
@@ -394,13 +426,25 @@ export default function PuskesmasMapModal({ isOpen, onClose }: { isOpen: boolean
               {searchError && (
                 <div role="alert" className="rounded-xl bg-amber-50 border border-amber-200 dark:border-amber-800/60 p-3.5 text-sm text-amber-900 dark:bg-amber-950/70 dark:text-amber-200">
                   <p>{searchError}</p>
-                  <button
-                    type="button"
-                    onClick={() => setRefresh(value => value + 1)}
-                    className="mt-2 min-h-11 px-3 rounded-lg bg-amber-100 dark:bg-amber-900/60 font-semibold cursor-pointer"
-                  >
-                    {isEn ? 'Try again' : 'Coba lagi'}
-                  </button>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setRefresh(value => value + 1)}
+                      className="min-h-11 px-3 rounded-lg bg-amber-100 dark:bg-amber-900/60 font-semibold cursor-pointer"
+                    >
+                      {isEn ? 'Try again' : 'Coba lagi'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={directoryLoading}
+                      onClick={() => void loadCuratedBackupDirectory()}
+                      className="min-h-11 px-3 rounded-lg bg-[#0F766E] hover:bg-[#115E59] text-white font-semibold cursor-pointer disabled:opacity-60"
+                    >
+                      {directoryLoading
+                        ? isEn ? 'Loading directory...' : 'Memuat direktori...'
+                        : isEn ? 'Use Curated Kemenkes Directory' : 'Buka Direktori Cadangan Kemenkes'}
+                    </button>
+                  </div>
                 </div>
               )}
               {status === 'empty' && (
@@ -430,7 +474,14 @@ export default function PuskesmasMapModal({ isOpen, onClose }: { isOpen: boolean
                     }}
                     className="min-h-11 w-full text-left cursor-pointer"
                   >
-                    <span className="block font-bold text-sm sm:text-base">{facility.name}</span>
+                    <span className="flex flex-wrap items-center gap-2 font-bold text-sm sm:text-base">
+                      <span>{facility.name}</span>
+                      {facility.dataSource === 'kemenkes_directory' && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 dark:bg-teal-900/70 text-[#0F766E] dark:text-[#5EEAD4]">
+                          Direktori Kemenkes RI
+                        </span>
+                      )}
+                    </span>
                     <span className="mt-1 block text-xs sm:text-sm text-slate-600 dark:text-slate-300 tabular-nums">
                       {(facility.distanceMeters / 1000).toFixed(1)} km {isEn ? 'straight line' : 'garis lurus'}
                     </span>

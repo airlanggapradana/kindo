@@ -9,6 +9,25 @@ export interface UserConsentRecord {
   acceptedAt: string;
 }
 
+export interface NotificationPreferences {
+  enabled: boolean;
+  kpspReminders: boolean;
+  immunizationReminders: boolean;
+  chatAlerts: boolean;
+  appointmentReminders: boolean;
+  fcmToken?: string;
+  updatedAt?: string;
+}
+
+export interface PracticeSchedule {
+  days: string[]; // e.g. ['Sen', 'Sel', 'Rab', 'Kam', 'Jum']
+  startTime: string; // '08:00'
+  endTime: string; // '15:00'
+  slotMinutes: number; // e.g. 30
+  facility?: string;
+  note?: string;
+}
+
 export interface UserProfile {
   uid: string;
   email: string;
@@ -36,17 +55,22 @@ export interface UserProfile {
   createdAt?: any;
   sip?: string;
   specialty?: string;
+  facility?: string;
+  practiceSchedule?: PracticeSchedule;
   photoURL?: string;
   avatar?: string;
   isOnline?: boolean;
   lastActive?: any;
   consents?: UserConsentRecord[];
+  notificationPrefs?: NotificationPreferences;
 }
 
 export interface NakesDirectoryEntry {
   uid: string;
   name: string;
   specialty?: string;
+  facility?: string;
+  practiceSchedule?: PracticeSchedule;
   province?: string;
   regency?: string;
   district?: string;
@@ -279,4 +303,61 @@ export interface QuestionnaireResult {
   aiAnalysis?: string;
   aiAnalysisEn?: string;
   createdAt: string;
+}
+
+export type ChatAttachmentType = 'image' | 'pdf' | 'audio';
+
+export interface ClinicalSoapNote {
+  id: string;
+  userId: string; // parent UID
+  profileId: string; // child profile ID
+  childName: string;
+  nakesId: string;
+  nakesName: string;
+  subjective: string;
+  objective: string;
+  assessment: string;
+  plan: string;
+  sharedWithParent: boolean;
+  followUpResultId?: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export type AppointmentMode = 'chat' | 'audio' | 'video' | 'posyandu';
+export type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled';
+
+export interface ConsultationAppointment {
+  id: string;
+  parentId: string;
+  parentName?: string;
+  nakesId: string;
+  nakesName?: string;
+  profileId?: string;
+  childName?: string;
+  scheduledDate: string; // YYYY-MM-DD
+  timeSlot: string; // HH:mm
+  mode: AppointmentMode;
+  topic: string;
+  status: AppointmentStatus;
+  nakesNote?: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export type CallSessionType = 'audio' | 'video';
+export type CallStatus = 'ringing' | 'active' | 'ended' | 'declined' | 'missed';
+
+export interface CallSessionDoc {
+  id: string;
+  chatId: string;
+  callerId: string;
+  callerName: string;
+  calleeId: string;
+  type: CallSessionType;
+  status: CallStatus;
+  offer?: { type: RTCSdpType; sdp: string };
+  answer?: { type: RTCSdpType; sdp: string };
+  createdAt?: any;
+  endedAt?: any;
 }
