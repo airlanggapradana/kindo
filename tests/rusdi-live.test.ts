@@ -143,6 +143,9 @@ test('live tool execution preserves existing Rusdi knowledge, facts, and equipme
     ['Cari puskesmas terdekat?', /Puskesmas/i, 'open_puskesmas'],
     ['Bagaimana cara nakes verifikasi SIP?', /Verifikasi|SIP/i],
     ['Bagaimana kebijakan privasi KINDO?', /Firestore|privasi/i],
+    ['Kenapa nama kamu Kinar?', /kinar\s*\/\s*sinar|cahaya/i],
+    ['Kinar bisa bantu apa saja?', /Panduan Fitur|Suara Live/i],
+    ['Fitur utamanya apa saja?', /Skrining KPSP|Kurva Pertumbuhan/i],
   ];
 
   for (const [query, pattern, expectedAction] of kbCases) {

@@ -58,6 +58,14 @@ const markdownQa: [string, RegExp][] = [
   ['Bagaimana login akun?', /\/auth\/login|Email.*Kata Sandi/is],
   ['Bagaimana kebijakan privasi KINDO?', /Firestore|privasi|tidak pernah menjual/i],
   ['Bagaimana cara nakes verifikasi SIP?', /Verifikasi|SIP/i],
+  ['Fitur utamanya apa saja?', /Skrining KPSP|Kurva Pertumbuhan|Puskesmas Finder/i],
+  ['Kenapa nama kamu Kinar?', /kinar\s*\/\s*sinar|cahaya|awalan\s+Kin-/i],
+  ['Apa arti nama Kinar?', /kinar\s*\/\s*sinar|cahaya/i],
+  ['Ceritakan tentang dirimu', /asisten AI resmi|KINDO/i],
+  ['Kamu bisa apa saja?', /Panduan Fitur|Suara Live|Riwayat Skrining/i],
+  ['Siapa yang membuat kamu?', /Universitas Muhammadiyah Surakarta|UMS|Google Gemini/i],
+  ['Apakah kamu dokter?', /Bukan Pengganti Dokter|diagnosis/i],
+  ['Cara pakai Kinar bagaimana?', /Tanya Kinar|Suara Live/i],
 ];
 for (const [message, expected] of markdownQa) test(`Markdown KB: ${message}`, async () => {
   const result = await ask(message);

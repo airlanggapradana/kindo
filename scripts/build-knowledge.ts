@@ -281,8 +281,149 @@ const SYNONYM_HINTS: [RegExp, string[]][] = [
   [/batasan medis|medical disclaimer|gawat darurat/i, ['disclaimer medis', 'bukan diagnosis', 'darurat', '119', 'igd']],
 ];
 
+const ASSISTANT_SYNONYM_HINTS: [RegExp, string[]][] = [
+  [
+    /identitas dan peran kinar/i,
+    [
+      'siapa kinar',
+      'siapa itu kinar',
+      'tentang kinar',
+      'tentang kamu',
+      'tentang dirimu',
+      'diri kamu',
+      'ceritakan tentang kamu',
+      'ceritakan tentang dirimu',
+      'perkenalkan dirimu',
+      'perkenalkan diri kamu',
+      'kenalan',
+      'kamu siapa',
+      'kamu itu apa',
+      'kamu itu siapa',
+      'kamu robot',
+      'kamu manusia',
+      'kamu ai',
+      'apakah kamu ai',
+      'apakah kamu robot',
+      'apakah kamu manusia',
+      'peran kinar',
+      'identitas kinar',
+      'kinar itu apa',
+      'kinar itu siapa',
+      'asisten ai kindo',
+    ],
+  ],
+  [
+    /asal-usul dan arti nama kinar/i,
+    [
+      'nama kinar',
+      'arti nama kinar',
+      'makna nama kinar',
+      'asal nama kinar',
+      'asal usul nama kinar',
+      'filosofi nama kinar',
+      'kenapa nama kamu kinar',
+      'kenapa nama kamu',
+      'kenapa nama kinar',
+      'kenapa dipanggil kinar',
+      'mengapa nama kamu kinar',
+      'mengapa dinamai kinar',
+      'arti kinar',
+      'makna kinar',
+      'nama kamu',
+      'nama kamu siapa',
+      'siapa nama kamu',
+      'kinar artinya',
+      'kinar artinya apa',
+      'arti dari kinar',
+      'dari mana nama kinar',
+      'singkatan kinar',
+    ],
+  ],
+  [
+    /kemampuan dan fitur kinar/i,
+    [
+      'kemampuan kinar',
+      'fitur kinar',
+      'fungsi kinar',
+      'tugas kinar',
+      'kinar bisa apa',
+      'kinar bisa bantu apa',
+      'kamu bisa apa',
+      'kamu bisa apa saja',
+      'kamu bisa bantu apa',
+      'bisa bantu apa',
+      'bisa apa saja',
+      'kamu bisa ngapain',
+      'kinar bisa ngapain',
+      'suara live kinar',
+      'fitur suara kinar',
+      'bicara dengan kinar',
+      'voice kinar',
+      'apakah kinar bisa bicara',
+      'apakah kinar bisa lihat data anak',
+    ],
+  ],
+  [
+    /pembuat, teknologi, dan sumber pengetahuan kinar/i,
+    [
+      'pembuat kinar',
+      'pengembang kinar',
+      'siapa pembuat kinar',
+      'siapa pembuat kamu',
+      'siapa yang membuat kinar',
+      'siapa yang membuat kamu',
+      'siapa yang bikin kinar',
+      'siapa yang bikin kamu',
+      'siapa yang menciptakan kamu',
+      'kinar dibuat oleh siapa',
+      'kamu dibuat oleh siapa',
+      'kamu dibuat pakai apa',
+      'kinar pakai ai apa',
+      'teknologi kinar',
+      'model ai kinar',
+      'sumber pengetahuan kinar',
+      'sumber informasi kinar',
+      'dari mana kinar tahu',
+      'dari mana sumber kinar',
+    ],
+  ],
+  [
+    /batasan medis dan privasi kinar/i,
+    [
+      'batasan kinar',
+      'batas medis kinar',
+      'privasi kinar',
+      'keamanan kinar',
+      'apakah kinar dokter',
+      'apakah kamu dokter',
+      'kamu dokter',
+      'apakah kinar tenaga kesehatan',
+      'apakah kinar bisa diagnosis',
+      'apakah kinar aman',
+      'apakah chat kinar aman',
+      'apakah kinar bisa melihat data orang lain',
+    ],
+  ],
+  [
+    /cara menggunakan kinar/i,
+    [
+      'cara pakai kinar',
+      'cara menggunakan kinar',
+      'cara memakai kinar',
+      'cara chat kinar',
+      'cara tanya kinar',
+      'cara buka kinar',
+      'cara pakai suara live',
+      'cara mulai suara live',
+    ],
+  ],
+];
+
 function inferAction(file: string, title: string, _content: string, category?: string): ActionId | null {
   const heading = title.toLowerCase();
+  if (category === 'assistant') {
+    return /batasan medis|bukan dokter|diagnosis/.test(heading) ? 'open_consultation' : null;
+  }
   if (category === 'legal_and_safety') {
     return /batasan medis|disclaimer/.test(heading) ? 'open_consultation' : null;
   }
@@ -303,7 +444,13 @@ function inferAction(file: string, title: string, _content: string, category?: s
   return null;
 }
 
-function buildSectionKeywords(sectionTitle: string, content: string, frontmatterKeywords: string[], isFirstSection: boolean): string[] {
+function buildSectionKeywords(
+  sectionTitle: string,
+  content: string,
+  frontmatterKeywords: string[],
+  isFirstSection: boolean,
+  category?: string,
+): string[] {
   const kw = new Set<string>();
   const normalizedTitle = normalize(sectionTitle);
   const normalizedAll = normalize(`${sectionTitle} ${content}`);
@@ -320,8 +467,10 @@ function buildSectionKeywords(sectionTitle: string, content: string, frontmatter
     if (isFirstSection || normalizedAll.includes(norm)) kw.add(norm);
   }
 
-  for (const [pattern, extras] of SYNONYM_HINTS) {
-    if (pattern.test(`${sectionTitle}\n${content}`)) {
+  const hints = category === 'assistant' ? ASSISTANT_SYNONYM_HINTS : SYNONYM_HINTS;
+  const matchTarget = category === 'assistant' ? sectionTitle : `${sectionTitle}\n${content}`;
+  for (const [pattern, extras] of hints) {
+    if (pattern.test(matchTarget)) {
       for (const extra of extras) kw.add(extra);
     }
   }
@@ -366,7 +515,13 @@ export async function loadMarkdownDocuments(): Promise<{ documents: KnowledgeDoc
       }
       usedIds.add(id);
 
-      const keywords = buildSectionKeywords(displayTitle, section.content, frontmatter.keywords, index === 0);
+      const keywords = buildSectionKeywords(
+        displayTitle,
+        section.content,
+        frontmatter.keywords,
+        index === 0,
+        frontmatter.category,
+      );
       const action = inferAction(file, displayTitle, section.content, frontmatter.category);
 
       documents.push({

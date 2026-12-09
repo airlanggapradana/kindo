@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  ArrowRight,
   AudioLines,
   BookOpen,
   Bot,
+  Check,
+  Copy,
   Loader2,
   Mic,
   MicOff,
@@ -11,6 +14,7 @@ import {
   PhoneOff,
   RotateCcw,
   Send,
+  Sparkles,
   ThumbsDown,
   ThumbsUp,
   Volume2,
@@ -19,6 +23,7 @@ import {
 } from 'lucide-react';
 import { authorizedFetch } from '../lib/api';
 import { useLanguage } from '../contexts/LanguageContext';
+import ChatRichText from './ChatRichText';
 import type {
   CommittedLiveTurn,
   LiveConnectionState,
@@ -88,6 +93,7 @@ export default function RusdiDock({
   const [error, setError] = useState('');
   const [lastPrompt, setLastPrompt] = useState('');
   const [source, setSource] = useState<{ title: string; content: string } | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Live voice state
   const [liveState, setLiveState] = useState<LiveConnectionState>('idle');
@@ -172,10 +178,20 @@ export default function RusdiDock({
   }, [open]);
 
   useEffect(() => {
-    if (openSignal > 0 && enabled) {
+    if (openSignal > 0 && enabled && currentView !== 'KINAR') {
       setOpen(true);
     }
-  }, [openSignal, enabled]);
+  }, [openSignal, enabled, currentView]);
+
+  // Automatically close the floating dock if user navigates to the dedicated Kinar page
+  useEffect(() => {
+    if (currentView === 'KINAR' && open) {
+      stopLiveSession();
+      setOpen(false);
+      controller.current?.abort();
+      setWaiting(false);
+    }
+  }, [currentView, open, stopLiveSession]);
 
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: 'smooth' });
@@ -388,6 +404,18 @@ export default function RusdiDock({
     }
   };
 
+  const copyMessage = async (message: Message) => {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopiedId(message.id);
+      window.setTimeout(() => {
+        setCopiedId((current) => (current === message.id ? null : current));
+      }, 1800);
+    } catch {
+      /* Clipboard permission unavailable in this browser context. */
+    }
+  };
+
   const feedback = async (message: Message, helpful: boolean) => {
     try {
       const response = await authorizedFetch('/api/rusdi/feedback', {
@@ -475,7 +503,7 @@ export default function RusdiDock({
             aria-modal="false"
             aria-labelledby="rusdi-title"
             style={panelMaxHeightStyle}
-            className="fixed inset-x-0 bottom-0 z-[110] flex h-[min(640px,88dvh)] flex-col overflow-hidden rounded-t-3xl border border-teal-800/20 bg-white text-slate-900 shadow-2xl pb-safe dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[410px] sm:rounded-2xl sm:pb-0"
+            className="fixed inset-x-0 bottom-0 z-[110] flex h-[min(660px,88dvh)] flex-col overflow-hidden rounded-t-3xl border border-teal-800/20 bg-white text-slate-900 shadow-2xl pb-safe dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[440px] sm:rounded-2xl sm:pb-0"
           >
           <header className="flex items-center justify-between bg-teal-800 px-4 py-3.5 text-white shrink-0">
             <div className="flex items-center gap-3 min-w-0">
@@ -540,17 +568,29 @@ export default function RusdiDock({
             role="log"
             aria-live="polite"
             aria-label={isEn ? 'Kinar conversation' : 'Percakapan Kinar'}
-            className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4"
+            className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-slate-50/75 p-4 dark:bg-slate-950/35"
           >
-            <p className="rounded-2xl rounded-tl-sm bg-slate-100 p-3 text-sm sm:text-base leading-relaxed dark:bg-slate-800">
-              {liveVoiceReady
-                ? isEn
-                  ? 'Hi, I am Kinar, KINDO’s AI assistant. Ask via text or live voice about your child’s screening history, schedule, KPSP results, or how to use KINDO. Please do not share passwords here.'
-                  : 'Halo, aku Kinar, asisten AI KINDO. Mau tanya lewat teks atau suara live tentang riwayat dan jadwal skrining anakmu, hasil KPSP, atau cara memakai KINDO? Jangan kirim kata sandi di sini ya.'
-                : isEn
-                  ? 'Hi, I am Kinar, KINDO’s AI assistant. Ask about your child’s screening history, schedule, KPSP results, or how to use KINDO. Please do not share passwords here.'
-                  : 'Halo, aku Kinar, asisten AI KINDO. Mau tanya tentang riwayat dan jadwal skrining anakmu, hasil KPSP, atau cara memakai KINDO? Jangan kirim kata sandi di sini ya.'}
-            </p>
+            <div className="rounded-2xl rounded-tl-sm border border-teal-200/80 bg-white p-3.5 shadow-xs dark:border-teal-900/60 dark:bg-slate-800/90">
+              <div className="mb-2 flex items-center gap-2">
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-teal-50 text-teal-700 ring-1 ring-teal-200/80 dark:bg-teal-950/80 dark:text-teal-300 dark:ring-teal-800/70">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <span className="text-xs font-bold tracking-wide text-teal-800 dark:text-teal-200">
+                  {isEn ? 'Kinar AI Assistant' : 'Asisten AI Kinar'}
+                </span>
+              </div>
+              <ChatRichText
+                content={
+                  liveVoiceReady
+                    ? isEn
+                      ? 'Hi! I am **Kinar**, KINDO’s AI assistant. Ask via **text** or **live voice** about your child’s screening history, next schedule, KPSP results, or how to use KINDO.\n\n> **Info:** Please do not share account passwords here.'
+                      : 'Halo! Aku **Kinar**, asisten AI KINDO. Kamu bisa bertanya lewat **teks** maupun **suara live** seputar riwayat & jadwal skrining anakmu, hasil KPSP, hingga cara memakai fitur KINDO.\n\n> **Info:** Demi keamanan akun, jangan kirim kata sandi di sini ya.'
+                    : isEn
+                      ? 'Hi! I am **Kinar**, KINDO’s AI assistant. Ask about your child’s screening history, next schedule, KPSP results, or how to use KINDO.\n\n> **Info:** Please do not share account passwords here.'
+                      : 'Halo! Aku **Kinar**, asisten AI KINDO. Kamu bisa bertanya seputar riwayat & jadwal skrining anakmu, hasil KPSP, hingga cara memakai fitur KINDO.\n\n> **Info:** Demi keamanan akun, jangan kirim kata sandi di sini ya.'
+                }
+              />
+            </div>
 
             {!messages.length && !isLiveActive && (
               <div className="space-y-2.5">
@@ -570,7 +610,7 @@ export default function RusdiDock({
                       type="button"
                       key={prompt}
                       onClick={() => void send(prompt)}
-                      className="min-h-11 rounded-xl border border-teal-200 px-3 py-2 text-left text-sm text-teal-800 hover:bg-teal-50 dark:border-teal-800 dark:text-teal-200 dark:hover:bg-teal-950 cursor-pointer"
+                      className="min-h-11 rounded-xl border border-teal-200 bg-white px-3 py-2 text-left text-xs sm:text-sm font-medium text-teal-800 shadow-2xs transition-colors hover:border-teal-300 hover:bg-teal-50 dark:border-teal-800 dark:bg-slate-800/80 dark:text-teal-200 dark:hover:bg-teal-950 cursor-pointer"
                     >
                       {prompt}
                     </button>
@@ -584,129 +624,196 @@ export default function RusdiDock({
                 key={message.id}
                 className={
                   message.role === 'user'
-                    ? 'ml-8 rounded-2xl rounded-tr-sm bg-teal-700 p-3 text-white'
-                    : 'mr-2 rounded-2xl rounded-tl-sm bg-slate-100 p-3 dark:bg-slate-800'
+                    ? 'ml-10 rounded-2xl rounded-tr-sm bg-teal-700 px-3.5 py-2.5 text-white shadow-xs'
+                    : 'mr-1 rounded-2xl rounded-tl-sm border border-slate-200/90 bg-white p-3.5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800/90'
                 }
               >
-                {message.viaVoice && (
-                  <div
-                    className={
-                      message.role === 'user'
-                        ? 'mb-1 inline-flex items-center gap-1 text-[11px] font-medium text-teal-100'
-                        : 'mb-1 inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 dark:text-teal-300'
-                    }
-                  >
-                    <AudioLines className="h-3 w-3" />
-                    Suara Live
-                  </div>
-                )}
-                <p className="whitespace-pre-wrap break-words text-base leading-relaxed">
-                  {message.content}
-                </p>
-                {!!message.sources?.length && (
-                  <div className="mt-3 space-y-1 border-t border-slate-200 pt-2 dark:border-slate-700">
-                    {message.sources.map((item) => (
-                      <button
-                        key={item.id}
-                        onClick={() => void showSource(item.id)}
-                        className="flex min-h-11 items-center gap-2 text-left text-xs text-teal-800 underline decoration-teal-300 dark:text-teal-200"
-                      >
-                        <BookOpen className="h-3.5 w-3.5 shrink-0" />
-                        {item.title}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {!!message.actions?.length && (
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {message.actions.map((action) => (
-                      <button
-                        key={action.id}
-                        onClick={() => {
-                          close();
-                          onAction(action.id);
-                        }}
-                        className="min-h-11 rounded-xl bg-teal-700 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-800"
-                      >
-                        {action.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {message.requestId && (
-                  <div className="mt-2 flex flex-wrap items-center gap-1">
-                    <button
-                      aria-label="Jawaban membantu"
-                      onClick={() => void feedback(message, true)}
-                      className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
-                    >
-                      <ThumbsUp className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      aria-label="Jawaban kurang membantu"
-                      onClick={() => void feedback(message, false)}
-                      className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700"
-                    >
-                      <ThumbsDown className="h-3.5 w-3.5" />
-                    </button>
-                    {message.feedback && (
-                      <span role="status" className="text-xs">
-                        {message.feedback}
-                      </span>
+                {message.role === 'user' ? (
+                  <>
+                    {message.viaVoice && (
+                      <div className="mb-1 inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium text-teal-50">
+                        <AudioLines className="h-3 w-3" aria-hidden="true" />
+                        <span>{isEn ? 'Live Voice' : 'Suara Live'}</span>
+                      </div>
                     )}
-                  </div>
+                    <p className="whitespace-pre-wrap break-words text-[14px] sm:text-[14.5px] leading-relaxed">
+                      {message.content}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="mb-2 flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5 dark:border-slate-700/70">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-teal-600/10 text-teal-700 dark:bg-teal-400/15 dark:text-teal-300 shrink-0">
+                          <Bot className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                        <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                          Kinar
+                        </span>
+                        {message.viaVoice && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[10.5px] font-semibold text-teal-700 ring-1 ring-teal-200/80 dark:bg-teal-950/70 dark:text-teal-300 dark:ring-teal-800/70">
+                            <AudioLines className="h-2.5 w-2.5" aria-hidden="true" />
+                            {isEn ? 'Live Voice' : 'Suara Live'}
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void copyMessage(message)}
+                        aria-label={isEn ? 'Copy response' : 'Salin jawaban'}
+                        title={isEn ? 'Copy response' : 'Salin jawaban'}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-700/70 dark:hover:text-slate-100 cursor-pointer"
+                      >
+                        {copiedId === message.id ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                            <span className="text-emerald-700 dark:text-emerald-300">
+                              {isEn ? 'Copied' : 'Tersalin'}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{isEn ? 'Copy' : 'Salin'}</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    <ChatRichText content={message.content} />
+
+                    {!!message.sources?.length && (
+                      <div className="mt-3 border-t border-slate-100 pt-2.5 dark:border-slate-700/70">
+                        <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                          {isEn ? 'References' : 'Sumber Panduan'}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {message.sources.map((item) => (
+                            <button
+                              type="button"
+                              key={item.id}
+                              onClick={() => void showSource(item.id)}
+                              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-teal-200/80 bg-teal-50/70 px-2.5 py-1 text-left text-xs font-medium text-teal-800 transition-colors hover:bg-teal-100/80 dark:border-teal-800/70 dark:bg-teal-950/50 dark:text-teal-200 dark:hover:bg-teal-900/60 cursor-pointer"
+                            >
+                              <BookOpen className="h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                              <span className="line-clamp-1">{item.title}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {!!message.actions?.length && (
+                      <div className="mt-2.5 flex flex-wrap gap-2">
+                        {message.actions.map((action) => (
+                          <button
+                            type="button"
+                            key={action.id}
+                            onClick={() => {
+                              close();
+                              onAction(action.id);
+                            }}
+                            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white shadow-2xs transition-colors hover:bg-teal-800 cursor-pointer"
+                          >
+                            <span>{action.label}</span>
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {message.requestId && (
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-1.5 dark:border-slate-700/70">
+                        <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                          {message.feedback ? (
+                            <span role="status" className="font-medium text-teal-700 dark:text-teal-300">
+                              {message.feedback}
+                            </span>
+                          ) : isEn ? (
+                            'Was this helpful?'
+                          ) : (
+                            'Jawaban ini membantu?'
+                          )}
+                        </span>
+                        <div className="flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            aria-label="Jawaban membantu"
+                            onClick={() => void feedback(message, true)}
+                            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-teal-50 hover:text-teal-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-teal-300 cursor-pointer"
+                          >
+                            <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Jawaban kurang membantu"
+                            onClick={() => void feedback(message, false)}
+                            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-rose-300 cursor-pointer"
+                          >
+                            <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </>
                 )}
               </article>
             ))}
 
             {/* Live streaming transcripts while speaking */}
             {liveUserTranscript && (
-              <article className="ml-8 rounded-2xl rounded-tr-sm border border-teal-500/40 bg-teal-700/85 p-3 text-white">
+              <article className="ml-10 rounded-2xl rounded-tr-sm border border-teal-500/40 bg-teal-700/85 px-3.5 py-2.5 text-white">
                 <div className="mb-1 inline-flex items-center gap-1 text-[11px] font-medium text-teal-100">
-                  <Mic className="h-3 w-3 animate-pulse" />
+                  <Mic className="h-3 w-3 animate-pulse" aria-hidden="true" />
                   Kamu (Live)…
                 </div>
-                <p className="whitespace-pre-wrap break-words text-base leading-relaxed">
+                <p className="whitespace-pre-wrap break-words text-[14px] sm:text-[14.5px] leading-relaxed">
                   {liveUserTranscript}
                 </p>
               </article>
             )}
 
             {liveAssistantTranscript && (
-              <article className="mr-2 rounded-2xl rounded-tl-sm border border-teal-300/70 bg-teal-50/70 p-3 dark:border-teal-800 dark:bg-teal-950/40">
-                <div className="mb-1 inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 dark:text-teal-300">
-                  <AudioLines className="h-3 w-3 animate-pulse" />
+              <article className="mr-1 rounded-2xl rounded-tl-sm border border-teal-300/70 bg-teal-50/75 p-3.5 shadow-xs dark:border-teal-800 dark:bg-teal-950/40">
+                <div className="mb-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-teal-700 dark:text-teal-300">
+                  <AudioLines className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
                   Kinar (Live)…
                 </div>
-                <p className="whitespace-pre-wrap break-words text-base leading-relaxed">
-                  {liveAssistantTranscript}
-                </p>
+                <ChatRichText content={liveAssistantTranscript} />
               </article>
             )}
 
             {waiting && (
-              <p
+              <div
                 role="status"
-                className="flex items-center gap-2 text-sm text-teal-700 dark:text-teal-300"
+                className="mr-8 flex items-center gap-2.5 rounded-2xl rounded-tl-sm border border-slate-200/80 bg-white px-3.5 py-3 text-sm text-teal-700 shadow-2xs dark:border-slate-700/80 dark:bg-slate-800/90 dark:text-teal-300"
               >
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Kinar sedang mencari panduan…
-              </p>
+                <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+                <span className="font-medium">
+                  {isEn ? 'Kinar is preparing a guide…' : 'Kinar sedang menyiapkan panduan…'}
+                </span>
+              </div>
             )}
 
             {source && (
-              <aside className="rounded-xl border border-teal-300 p-3 text-sm dark:border-teal-800">
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-bold">{source.title}</h3>
+              <aside className="rounded-2xl border border-teal-300/90 bg-white p-3.5 text-sm shadow-sm dark:border-teal-800 dark:bg-slate-800/95">
+                <div className="mb-2 flex items-start justify-between gap-2 border-b border-slate-100 pb-2 dark:border-slate-700/70">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <BookOpen className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                    <h3 className="font-bold text-slate-900 dark:text-white leading-snug">
+                      {source.title}
+                    </h3>
+                  </div>
                   <button
+                    type="button"
                     onClick={() => setSource(null)}
                     aria-label="Tutup sumber"
-                    className="flex h-11 w-11 shrink-0 items-center justify-center"
+                    className="flex h-9 w-9 -mt-1 -mr-1 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 cursor-pointer"
                   >
-                    <X className="h-4 w-4" />
+                    <X className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
-                <p className="whitespace-pre-wrap leading-relaxed">{source.content}</p>
+                <ChatRichText content={source.content} compact />
               </aside>
             )}
 

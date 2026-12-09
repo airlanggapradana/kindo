@@ -41,9 +41,10 @@ const ImmunizationView = lazy(() => import('./components/ImmunizationView'));
 const PrivacyPolicyView = lazy(() => import('./components/PrivacyPolicyView'));
 const TermsOfServiceView = lazy(() => import('./components/TermsOfServiceView'));
 const RusdiDock = lazy(() => import('./components/RusdiDock'));
+const KinarChatView = lazy(() => import('./components/KinarChatView'));
 const UserGuideView = lazy(() => import('./components/UserGuideView'));
 
-type ViewState = 'HOME' | 'ONBOARDING' | 'DASHBOARD' | 'TASKS' | 'IMMUNIZATION' | 'QUESTIONNAIRE' | 'RESULT' | 'HISTORY_DETAIL' | 'EDUKASI' | 'NAKES_DASHBOARD' | 'NAKES_CHAT' | 'PARENT_CHAT_LIST' | 'PARENT_CHAT' | 'ADMIN_DASHBOARD';
+type ViewState = 'HOME' | 'ONBOARDING' | 'DASHBOARD' | 'TASKS' | 'IMMUNIZATION' | 'KINAR' | 'QUESTIONNAIRE' | 'RESULT' | 'HISTORY_DETAIL' | 'EDUKASI' | 'NAKES_DASHBOARD' | 'NAKES_CHAT' | 'PARENT_CHAT_LIST' | 'PARENT_CHAT' | 'ADMIN_DASHBOARD';
 
 export default function App() {
   const navigate = useNavigate();
@@ -821,7 +822,8 @@ export default function App() {
     view === 'QUESTIONNAIRE' ||
     view === 'PARENT_CHAT' ||
     view === 'PARENT_CHAT_LIST' ||
-    view === 'NAKES_CHAT';
+    view === 'NAKES_CHAT' ||
+    view === 'KINAR';
   const showMobileBack =
     view === 'QUESTIONNAIRE' ||
     view === 'RESULT' ||
@@ -829,7 +831,41 @@ export default function App() {
     view === 'EDUKASI' ||
     view === 'TASKS' ||
     view === 'IMMUNIZATION' ||
+    view === 'KINAR' ||
     (view === 'ONBOARDING' && childProfiles.length > 0);
+
+  const handleRusdiAction = (action: RusdiAction) => {
+    if (action === 'open_puskesmas') {
+      setRusdiMapOpen(true);
+      return;
+    }
+    if (!confirmLeaveScreening()) return;
+    if (action === 'open_consultation') {
+      setTargetChatUser(null);
+      setView(userProfile?.role === 'nakes' ? 'NAKES_CHAT' : 'PARENT_CHAT_LIST');
+    } else if (action === 'open_education') {
+      setView('EDUKASI');
+    } else if (action === 'open_onboarding' && userProfile?.role === 'orang_tua') {
+      setView('ONBOARDING');
+    } else if (action === 'open_screening' && userProfile?.role === 'orang_tua') {
+      if (activeProfile) {
+        const months = computeChildAgeInMonths(activeProfile);
+        const available = [3, 6, 9, 12, 15, 18, 21, 24, 30, 36, 42, 48, 54, 60, 66, 72];
+        const nearest = available.sort((a, b) => Math.abs(a - months) - Math.abs(b - months))[0];
+        handleStartQuestionnaire(`${nearest}_bulan` as AgeCategory);
+      } else {
+        setView('ONBOARDING');
+      }
+    } else {
+      setView(
+        userProfile?.role === 'admin'
+          ? 'ADMIN_DASHBOARD'
+          : userProfile?.role === 'nakes'
+            ? 'NAKES_DASHBOARD'
+            : 'DASHBOARD',
+      );
+    }
+  };
 
   const handleSearchExecute = (action: SearchAction) => {
     if (action.type === 'open_puskesmas') {
@@ -841,7 +877,8 @@ export default function App() {
       return;
     }
     if (action.type === 'open_rusdi') {
-      setRusdiOpenSignal((s) => s + 1);
+      if (!confirmLeaveScreening()) return;
+      setView('KINAR');
       return;
     }
     if (!confirmLeaveScreening()) return;
@@ -1060,13 +1097,15 @@ export default function App() {
                  )}
                  <button
                    type="button"
+                   aria-current={view === 'KINAR' ? 'page' : undefined}
                    onClick={() => {
+                     if (!confirmLeaveScreening()) return;
+                     setView('KINAR');
                      closeMobileMenu();
-                     setRusdiOpenSignal(s => s + 1);
                    }}
-                   className="flex min-h-11 items-center gap-3 w-full px-4 py-3 rounded-xl text-base font-semibold text-white/85 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                   className={cn("flex min-h-11 items-center gap-3 w-full px-4 py-3 rounded-xl text-base font-semibold transition-colors cursor-pointer", view === 'KINAR' ? "bg-white/20 text-white font-bold shadow-sm ring-1 ring-white/25" : "text-white/85 hover:bg-white/10 hover:text-white")}
                  >
-                   <Bot className="w-5 h-5 shrink-0 opacity-85" aria-hidden="true" />
+                   <Bot className={cn("w-5 h-5 shrink-0", view === 'KINAR' ? "text-white" : "opacity-85")} aria-hidden="true" />
                    <span>{t('common.ask_rusdi')}</span>
                  </button>
                  <button
@@ -1456,6 +1495,56 @@ export default function App() {
               </div>
             )
           )}
+          {/* Tanya Kinar (Dedicated AI Live Voice & Chat Page) */}
+          {!isSidebarCollapsed ? (
+            <button
+              type="button"
+              aria-current={view === 'KINAR' ? 'page' : undefined}
+              onClick={() => {
+                if (!confirmLeaveScreening()) return;
+                setView('KINAR');
+              }}
+              className={cn(
+                "flex items-center justify-between w-full px-4 py-3 rounded-xl text-sm font-semibold transition-colors cursor-pointer",
+                view === 'KINAR'
+                  ? "bg-white/20 text-white font-bold shadow-sm ring-1 ring-white/20"
+                  : "text-white/70 hover:bg-white/10 hover:text-white"
+              )}
+            >
+              <div className="flex items-center gap-3">
+                <Bot className={cn("w-5 h-5 shrink-0", view === 'KINAR' ? "text-white" : "opacity-70")} aria-hidden="true" />
+                <span>{t('common.ask_rusdi')}</span>
+              </div>
+              {view === 'KINAR' && (
+                <span className="w-2 h-2 rounded-full bg-emerald-300 shrink-0" aria-hidden="true" />
+              )}
+            </button>
+          ) : (
+            <div className="relative group w-full flex justify-center">
+              <button
+                type="button"
+                aria-current={view === 'KINAR' ? 'page' : undefined}
+                onClick={() => {
+                  if (!confirmLeaveScreening()) return;
+                  setView('KINAR');
+                }}
+                className={cn(
+                  "w-11 h-11 flex items-center justify-center rounded-xl transition-all cursor-pointer",
+                  view === 'KINAR'
+                    ? "bg-white/20 text-white font-bold shadow-sm ring-1 ring-white/20"
+                    : "text-white/70 hover:bg-white/10 hover:text-white"
+                )}
+                title={t('common.ask_rusdi')}
+                aria-label={t('common.ask_rusdi')}
+              >
+                <Bot className={cn("w-5 h-5", view === 'KINAR' ? "text-white" : "opacity-80")} aria-hidden="true" />
+              </button>
+              <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 hidden group-hover:flex items-center px-2.5 py-1 bg-slate-900 text-white text-xs font-semibold rounded-lg shadow-xl whitespace-nowrap z-50 pointer-events-none border border-white/10">
+                {t('common.ask_rusdi')}
+              </div>
+            </div>
+          )}
+
           <button
             type="button"
             onClick={() => navigate('/panduan')}
@@ -1669,10 +1758,18 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setRusdiOpenSignal(s => s + 1)}
+              onClick={() => {
+                if (!confirmLeaveScreening()) return;
+                setView('KINAR');
+              }}
               aria-label={t('common.ask_rusdi')}
               title={t('common.ask_rusdi')}
-              className="w-11 h-11 flex items-center justify-center text-[#0F766E] dark:text-[#5EEAD4] bg-[#F0FDFA] dark:bg-teal-950/50 hover:bg-[#CCFBF1] dark:hover:bg-teal-900/60 border border-[#99F6E4]/70 dark:border-teal-800/70 rounded-xl transition-colors cursor-pointer"
+              className={cn(
+                "w-11 h-11 flex items-center justify-center rounded-xl transition-colors cursor-pointer",
+                view === 'KINAR'
+                  ? "bg-[#0F766E] text-white border border-[#0F766E]"
+                  : "text-[#0F766E] dark:text-[#5EEAD4] bg-[#F0FDFA] dark:bg-teal-950/50 hover:bg-[#CCFBF1] dark:hover:bg-teal-900/60 border border-[#99F6E4]/70 dark:border-teal-800/70"
+              )}
             >
               <Bot className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -1800,8 +1897,8 @@ export default function App() {
 
         <div className={cn(
           "flex-1 overflow-y-auto overflow-x-clip",
-          (view === 'PARENT_CHAT_LIST' || view === 'PARENT_CHAT' || view === 'NAKES_CHAT')
-            ? "p-3 sm:p-5 lg:p-6 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-8 bg-slate-50 dark:bg-slate-950 flex flex-col h-full"
+          (view === 'PARENT_CHAT_LIST' || view === 'PARENT_CHAT' || view === 'NAKES_CHAT' || view === 'KINAR')
+            ? "p-3 sm:p-5 lg:p-6 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-6 bg-slate-50 dark:bg-slate-950 flex flex-col h-full"
             : view === 'QUESTIONNAIRE'
               ? "p-4 sm:p-6 lg:p-8 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] lg:pb-24 bg-slate-50 dark:bg-slate-950 w-full"
               : "px-4 sm:px-6 py-6 sm:py-8 lg:px-10 lg:py-10 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] lg:pb-12 bg-white dark:bg-slate-900"
@@ -2065,6 +2162,16 @@ export default function App() {
                 />
               </PageMotionWrapper>
             )}
+            {view === 'KINAR' && (
+              <PageMotionWrapper key="kinar" pageKey="kinar" className="h-full w-full flex flex-col min-h-0">
+                <KinarChatView
+                  userProfile={userProfile}
+                  userEmail={user.email}
+                  activeProfileId={activeProfileId}
+                  onAction={handleRusdiAction}
+                />
+              </PageMotionWrapper>
+            )}
             {view === 'PARENT_CHAT' && userProfile && (
               <PageMotionWrapper key="parent_chat" pageKey="parent_chat" className="h-full w-full flex flex-col">
                 <KonsultasiNakesView 
@@ -2086,20 +2193,7 @@ export default function App() {
           activeProfileId={activeProfileId}
           hideFloatingTrigger={hideRusdiFab}
           openSignal={rusdiOpenSignal}
-          onAction={(action: RusdiAction) => {
-            if (action === 'open_puskesmas') { setRusdiMapOpen(true); return; }
-            if (!confirmLeaveScreening()) return;
-            if (action === 'open_consultation') {
-              setTargetChatUser(null);
-              setView(userProfile?.role === 'nakes' ? 'NAKES_CHAT' : 'PARENT_CHAT_LIST');
-            } else if (action === 'open_education') {
-              setView('EDUKASI');
-            } else if (action === 'open_onboarding' && userProfile?.role === 'orang_tua') {
-              setView('ONBOARDING');
-            } else {
-              setView(userProfile?.role === 'admin' ? 'ADMIN_DASHBOARD' : userProfile?.role === 'nakes' ? 'NAKES_DASHBOARD' : 'DASHBOARD');
-            }
-          }}
+          onAction={handleRusdiAction}
         />
       </Suspense>
       <DeferredPuskesmasMapModal isOpen={rusdiMapOpen} onClose={() => setRusdiMapOpen(false)} />
