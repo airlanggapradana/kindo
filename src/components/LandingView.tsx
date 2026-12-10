@@ -486,7 +486,7 @@ export default function LandingView() {
               className="w-full h-full object-cover object-center lg:object-right"
             />
             {/* Directional Dark Scrims for Effortless Text Contrast */}
-            <div className="absolute inset-0 bg-gradient-to-r from-[#080D0B] via-[#080D0B]/85 to-[#080D0B]/10" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#080D0B] via-[#080D0B]/70 to-[#080D0B]/10" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#080D0B] via-transparent to-[#080D0B]/50" />
           </div>
 
