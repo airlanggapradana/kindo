@@ -42,7 +42,7 @@ export const NOINDEX_ROBOTS = 'noindex, nofollow';
 export const PUBLIC_SITEMAP_ENTRIES: readonly SitemapEntry[] = [
   {
     path: '/',
-    lastmod: '2026-12-06',
+    lastmod: '2026-12-10',
     changefreq: 'weekly',
     priority: '1.0',
     alternates: [
@@ -52,37 +52,37 @@ export const PUBLIC_SITEMAP_ENTRIES: readonly SitemapEntry[] = [
     ],
     image: {
       loc: DEFAULT_OG_IMAGE,
-      caption: 'Kindo - Platform Pemantauan Tumbuh Kembang Anak',
-      title: 'Kindo Beranda',
+      caption: 'Kindo UMS - Platform Pemantauan Tumbuh Kembang Anak',
+      title: 'Kindo UMS Beranda',
     },
   },
   {
     path: '/panduan',
-    lastmod: '2026-12-06',
+    lastmod: '2026-12-10',
     changefreq: 'monthly',
     priority: '0.9',
   },
   {
     path: '/auth/login',
-    lastmod: '2026-12-06',
+    lastmod: '2026-12-10',
     changefreq: 'monthly',
     priority: '0.8',
   },
   {
     path: '/auth/register',
-    lastmod: '2026-12-06',
+    lastmod: '2026-12-10',
     changefreq: 'monthly',
     priority: '0.8',
   },
   {
     path: '/privacy-policy',
-    lastmod: '2026-12-06',
+    lastmod: '2026-12-10',
     changefreq: 'monthly',
     priority: '0.5',
   },
   {
     path: '/terms-of-service',
-    lastmod: '2026-12-06',
+    lastmod: '2026-12-10',
     changefreq: 'monthly',
     priority: '0.5',
   },
@@ -103,7 +103,8 @@ export function buildOrganizationNode(baseUrl: string = DEFAULT_BASE_URL): Recor
   return {
     '@type': 'Organization',
     '@id': `${homeUrl}#organization`,
-    name: 'Kindo',
+    name: 'Kindo UMS',
+    alternateName: ['Kindo', 'KINDO', 'KINDO UMS', 'Kindo Universitas Muhammadiyah Surakarta'],
     url: homeUrl,
     logo: {
       '@type': 'ImageObject',
@@ -112,7 +113,7 @@ export function buildOrganizationNode(baseUrl: string = DEFAULT_BASE_URL): Recor
       height: 512,
     },
     description:
-      'Platform digital pemantauan tumbuh kembang anak berbasis KPSP dari Universitas Muhammadiyah Surakarta.',
+      'Kindo UMS adalah platform digital pemantauan tumbuh kembang anak berbasis KPSP dari Universitas Muhammadiyah Surakarta (UMS).',
     foundingOrganization: {
       '@type': 'EducationalOrganization',
       name: 'Universitas Muhammadiyah Surakarta',
@@ -133,8 +134,10 @@ export function buildWebsiteNode(baseUrl: string = DEFAULT_BASE_URL): Record<str
     '@type': 'WebSite',
     '@id': `${homeUrl}#website`,
     url: homeUrl,
-    name: 'Kindo',
-    description: 'Platform digital pemantauan tumbuh kembang anak berbasis KPSP.',
+    name: 'Kindo UMS',
+    alternateName: ['Kindo', 'KINDO UMS'],
+    description:
+      'Platform digital pemantauan tumbuh kembang anak berbasis KPSP dari Universitas Muhammadiyah Surakarta (UMS).',
     publisher: {
       '@id': `${homeUrl}#organization`,
     },
@@ -149,12 +152,13 @@ export function buildSoftwareApplicationNode(
   return {
     '@type': 'SoftwareApplication',
     '@id': `${homeUrl}#app`,
-    name: 'Kindo',
+    name: 'Kindo UMS',
+    alternateName: ['Kindo', 'KINDO', 'KINDO UMS'],
     url: homeUrl,
     applicationCategory: 'HealthApplication',
     operatingSystem: 'Web, Android, iOS',
     description:
-      'Aplikasi web pemantauan tumbuh kembang anak usia 0-72 bulan berbasis kuisioner KPSP. Dilengkapi analisis AI dan konsultasi tenaga kesehatan.',
+      'Aplikasi web Kindo UMS dari Universitas Muhammadiyah Surakarta untuk pemantauan tumbuh kembang anak usia 0-72 bulan berbasis kuisioner KPSP. Dilengkapi analisis AI dan konsultasi tenaga kesehatan.',
     offers: {
       '@type': 'Offer',
       price: '0',
@@ -168,6 +172,9 @@ export function buildSoftwareApplicationNode(
       'Laporan evaluasi perkembangan anak',
       'Peta Puskesmas terdekat',
     ],
+    author: {
+      '@id': `${homeUrl}#organization`,
+    },
     publisher: {
       '@id': `${homeUrl}#organization`,
     },
@@ -237,9 +244,9 @@ export function createPageSEO(baseUrl: string = DEFAULT_BASE_URL) {
 
   return {
     landing: (): SEOMeta => ({
-      title: 'Kindo - Aplikasi Pemantauan Tumbuh Kembang Anak | UMS',
+      title: 'Kindo UMS - Aplikasi Pemantauan Tumbuh Kembang Anak (KPSP)',
       description:
-        'Kindo adalah platform pemantauan tumbuh kembang anak berbasis KPSP dari Universitas Muhammadiyah Surakarta (UMS) dengan analisis AI dan konsultasi nakes gratis.',
+        'Kindo UMS adalah platform pemantauan tumbuh kembang anak berbasis KPSP dari Universitas Muhammadiyah Surakarta (UMS) dengan analisis AI dan konsultasi gratis.',
       canonical: homeUrl,
       robots: INDEX_ROBOTS,
       ogType: 'website',
@@ -253,9 +260,9 @@ export function createPageSEO(baseUrl: string = DEFAULT_BASE_URL) {
             '@type': 'WebPage',
             '@id': `${homeUrl}#webpage`,
             url: homeUrl,
-            name: 'Kindo - Aplikasi Pemantauan Tumbuh Kembang Anak | UMS',
+            name: 'Kindo UMS - Aplikasi Pemantauan Tumbuh Kembang Anak (KPSP)',
             description:
-              'Kindo adalah platform pemantauan tumbuh kembang anak berbasis KPSP dari Universitas Muhammadiyah Surakarta (UMS) dengan analisis AI dan konsultasi nakes gratis.',
+              'Kindo UMS adalah platform pemantauan tumbuh kembang anak berbasis KPSP dari Universitas Muhammadiyah Surakarta (UMS) dengan analisis AI dan konsultasi gratis.',
             isPartOf: {
               '@id': `${homeUrl}#website`,
             },
@@ -276,10 +283,10 @@ export function createPageSEO(baseUrl: string = DEFAULT_BASE_URL) {
 
     guide: (language: 'id' | 'en' = 'id'): SEOMeta => {
       const isEn = language === 'en';
-      const title = isEn ? 'KINDO User Guide - Kindo' : 'Buku Panduan KINDO - Kindo';
+      const title = isEn ? 'KINDO User Guide - Kindo UMS' : 'Buku Panduan KINDO - Kindo UMS';
       const description = isEn
-        ? 'Step-by-step help for KINDO accounts, child profiles, growth records, KPSP screening, PDF reports, consultations, and health center search.'
-        : 'Panduan lengkap penggunaan KINDO: akun, profil anak, pencatatan pertumbuhan, skrining KPSP, laporan PDF, konsultasi tenaga kesehatan, dan pencarian puskesmas.';
+        ? 'Step-by-step help for Kindo UMS accounts, child profiles, growth records, KPSP screening, PDF reports, consultations, and health center search.'
+        : 'Panduan lengkap penggunaan Kindo UMS: akun, profil anak, pencatatan pertumbuhan, skrining KPSP, laporan PDF, konsultasi tenaga kesehatan, dan pencarian puskesmas.';
 
       return {
         title,
@@ -302,16 +309,16 @@ export function createPageSEO(baseUrl: string = DEFAULT_BASE_URL) {
 
     login: (): SEOMeta => {
       const description =
-        'Masuk ke akun Kindo Anda untuk melanjutkan pemantauan tumbuh kembang anak berbasis KPSP, analisis AI, dan konsultasi tenaga kesehatan.';
+        'Masuk ke akun Kindo UMS Anda untuk melanjutkan pemantauan tumbuh kembang anak berbasis KPSP, analisis AI, dan konsultasi tenaga kesehatan.';
       return {
-        title: 'Masuk - Kindo',
+        title: 'Masuk - Kindo UMS',
         description,
         canonical: buildUrl(base, '/auth/login'),
         robots: INDEX_ROBOTS,
         ogType: 'website',
         jsonLd: buildSubpageGraph(base, {
           path: '/auth/login',
-          name: 'Masuk - Kindo',
+          name: 'Masuk - Kindo UMS',
           description,
           breadcrumbs: [
             { name: 'Beranda', path: '/' },
@@ -323,16 +330,16 @@ export function createPageSEO(baseUrl: string = DEFAULT_BASE_URL) {
 
     register: (): SEOMeta => {
       const description =
-        'Buat akun Kindo gratis untuk orang tua atau tenaga kesehatan dan mulai pantau tumbuh kembang anak usia 0-72 bulan dengan skrining KPSP.';
+        'Buat akun Kindo UMS gratis untuk orang tua atau tenaga kesehatan dan mulai pantau tumbuh kembang anak usia 0-72 bulan dengan skrining KPSP.';
       return {
-        title: 'Daftar Akun Gratis - Kindo',
+        title: 'Daftar Akun Gratis - Kindo UMS',
         description,
         canonical: buildUrl(base, '/auth/register'),
         robots: INDEX_ROBOTS,
         ogType: 'website',
         jsonLd: buildSubpageGraph(base, {
           path: '/auth/register',
-          name: 'Daftar Akun Gratis - Kindo',
+          name: 'Daftar Akun Gratis - Kindo UMS',
           description,
           breadcrumbs: [
             { name: 'Beranda', path: '/' },
@@ -344,16 +351,16 @@ export function createPageSEO(baseUrl: string = DEFAULT_BASE_URL) {
 
     privacyPolicy: (): SEOMeta => {
       const description =
-        'Kebijakan privasi Kindo. Pelajari bagaimana kami menjaga dan mengenkripsi data pribadi anak dan keluarga Anda dengan standar keamanan tinggi.';
+        'Kebijakan privasi Kindo UMS (Universitas Muhammadiyah Surakarta). Pelajari bagaimana kami menjaga dan mengenkripsi data pribadi anak dan keluarga Anda.';
       return {
-        title: 'Kebijakan Privasi - Kindo',
+        title: 'Kebijakan Privasi - Kindo UMS',
         description,
         canonical: buildUrl(base, '/privacy-policy'),
         robots: INDEX_ROBOTS,
         ogType: 'article',
         jsonLd: buildSubpageGraph(base, {
           path: '/privacy-policy',
-          name: 'Kebijakan Privasi - Kindo',
+          name: 'Kebijakan Privasi - Kindo UMS',
           description,
           breadcrumbs: [
             { name: 'Beranda', path: '/' },
@@ -365,16 +372,16 @@ export function createPageSEO(baseUrl: string = DEFAULT_BASE_URL) {
 
     termsOfService: (): SEOMeta => {
       const description =
-        'Syarat dan ketentuan penggunaan platform Kindo. Ketahui panduan layanan pemantauan tumbuh kembang anak, analisis AI, dan konsultasi tenaga kesehatan.';
+        'Syarat dan ketentuan penggunaan platform Kindo UMS (Universitas Muhammadiyah Surakarta). Ketahui panduan layanan pemantauan tumbuh kembang anak, analisis AI, dan konsultasi nakes.';
       return {
-        title: 'Syarat dan Ketentuan Layanan - Kindo',
+        title: 'Syarat dan Ketentuan Layanan - Kindo UMS',
         description,
         canonical: buildUrl(base, '/terms-of-service'),
         robots: INDEX_ROBOTS,
         ogType: 'article',
         jsonLd: buildSubpageGraph(base, {
           path: '/terms-of-service',
-          name: 'Syarat dan Ketentuan Layanan - Kindo',
+          name: 'Syarat dan Ketentuan Layanan - Kindo UMS',
           description,
           breadcrumbs: [
             { name: 'Beranda', path: '/' },

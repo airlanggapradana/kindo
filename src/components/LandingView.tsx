@@ -306,9 +306,9 @@ export default function LandingView() {
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-sm text-xs sm:text-sm text-white/90">
             <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#d9f99d] shadow-[0_0_10px_#d9f99d]"></span>
             {isEn ? (
-              <>Now integrated with <span className="text-white font-semibold">AI Guidance</span></>
+              <>Kindo UMS • KPSP &amp; <span className="text-white font-semibold">AI Guidance</span></>
             ) : (
-              <>Kini terintegrasi dengan <span className="text-white font-semibold">Bantuan AI</span></>
+              <>Kindo UMS • Skrining KPSP &amp; <span className="text-white font-semibold">Bantuan AI</span></>
             )}
             <ChevronRight className="w-3.5 h-3.5 text-white/70" aria-hidden="true" />
           </div>
@@ -323,8 +323,8 @@ export default function LandingView() {
           
           <p className="text-base sm:text-xl text-white/80 max-w-2xl leading-relaxed">
             {isEn
-              ? 'A comprehensive platform for parents seeking clarity, speed, and continuous growth monitoring for their child’s early development.'
-              : 'Platform komprehensif bagi orang tua yang mendambakan kejelasan, kecepatan, dan pertumbuhan berkelanjutan dalam memantau perkembangan buah hati.'}
+              ? 'Kindo UMS is a child growth and development monitoring platform (0–72 months) based on KPSP from Universitas Muhammadiyah Surakarta, featuring AI guidance and free health worker consultation.'
+              : 'Kindo UMS adalah platform pemantauan tumbuh kembang anak usia 0–72 bulan berbasis KPSP dari Universitas Muhammadiyah Surakarta (UMS), dilengkapi analisis AI dan konsultasi tenaga kesehatan gratis.'}
           </p>
 
           <div className="flex flex-col items-center gap-5 pt-2 sm:pt-4 w-full">
@@ -523,12 +523,12 @@ export default function LandingView() {
             className="max-w-2xl mx-auto mb-12 sm:mb-16"
           >
              <h2 className="text-3xl sm:text-4xl font-medium tracking-tight mb-4 text-white">
-               {isEn ? 'Built by Our Dedicated Team' : 'Dikembangkan Oleh Tim Ahli'}
+               {isEn ? 'Built by Our Dedicated Team' : 'Dikembangkan Oleh Tim Kindo UMS'}
              </h2>
              <p className="text-base text-white/80 leading-relaxed">
                {isEn
                  ? 'Students of Universitas Muhammadiyah Surakarta (UMS) dedicated to advancing early childhood health monitoring.'
-                 : 'Mahasiswa Universitas Muhammadiyah Surakarta (UMS) mendedikasikan platform ini demi kesehatan masa depan bangsa.'}
+                 : 'Mahasiswa Universitas Muhammadiyah Surakarta (UMS) mendedikasikan platform ini demi kesehatan dan deteksi dini tumbuh kembang anak Indonesia.'}
              </p>
           </motion.div>
           <motion.div 
@@ -594,18 +594,19 @@ export default function LandingView() {
              target="_blank"
              rel="noopener noreferrer"
              aria-label="Situs resmi Universitas Muhammadiyah Surakarta (UMS)"
-             className="min-h-11 inline-flex items-center px-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d9f99d] rounded-lg"
+             className="min-h-11 inline-flex flex-col items-center gap-2.5 px-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d9f99d] rounded-lg"
            >
-             <img src="https://res.cloudinary.com/airlanggapradana/image/upload/v1779886057/Resmi_Logo_UMS_White_FullText_1_pygmt0.webp" alt="Logo Universitas Muhammadiyah Surakarta" width={160} height={40} loading="lazy" className="h-10 w-auto object-contain brightness-0 invert" />
+             <img src="https://res.cloudinary.com/airlanggapradana/image/upload/v1779886057/Resmi_Logo_UMS_White_FullText_1_pygmt0.webp" alt="Logo Universitas Muhammadiyah Surakarta (UMS)" width={160} height={40} loading="lazy" className="h-10 w-auto object-contain brightness-0 invert" />
+             <span className="text-xs font-medium text-white/80">Universitas Muhammadiyah Surakarta (UMS)</span>
            </a>
         </div>
         
         <div className="w-full max-w-5xl border-t border-white/15 pt-8 flex flex-col sm:flex-row justify-between items-center gap-4 px-6 text-xs sm:text-sm text-white/75">
            <div className="flex items-center gap-2">
               <div className="w-6 h-6 rounded-md bg-white/95 p-0.5 flex items-center justify-center shrink-0">
-                <img src={KINDO_LOGO_URL} alt="Logo Kindo" width={24} height={24} loading="lazy" className="w-full h-full object-contain" referrerPolicy="no-referrer" />
+                <img src={KINDO_LOGO_URL} alt="Logo Kindo UMS" width={24} height={24} loading="lazy" className="w-full h-full object-contain" referrerPolicy="no-referrer" />
               </div>
-              <span>© {new Date().getFullYear()} Kindo. All rights reserved.</span>
+              <span>© {new Date().getFullYear()} Kindo UMS — Universitas Muhammadiyah Surakarta.</span>
            </div>
            <nav aria-label={isEn ? 'Footer links' : 'Tautan footer'} className="flex flex-wrap justify-center items-center gap-x-5 gap-y-1">
              <Link to="/panduan" className="min-h-11 inline-flex items-center text-sm font-semibold text-white/90 hover:text-white transition-colors">

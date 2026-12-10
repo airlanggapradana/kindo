@@ -5,6 +5,7 @@ import path from 'node:path';
 import express from 'express';
 import { once } from 'node:events';
 import { buildRobotsTxt, buildSitemapXml, injectRouteSEO } from '../server/seo.ts';
+import { resolveRouteSEO } from '../src/lib/seoConfig.ts';
 
 const indexHtml = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf-8');
 
@@ -13,12 +14,15 @@ function extractJsonLdBlocks(html: string): Record<string, unknown>[] {
   return matches.map((m) => JSON.parse(m[1]));
 }
 
-test('injectRouteSEO renders clean homepage metadata and schema without unverified FAQ or ratings', () => {
+test('injectRouteSEO renders clean homepage metadata, Kindo UMS branding, SSR fallback, and schema without unverified FAQ or ratings', () => {
   const html = injectRouteSEO(indexHtml, '/', 'https://kindo.fun');
-  assert.match(html, /<title>Kindo - Aplikasi Pemantauan Tumbuh Kembang Anak \| UMS<\/title>/);
+  assert.match(html, /<title>Kindo UMS - Aplikasi Pemantauan Tumbuh Kembang Anak \(KPSP\)<\/title>/);
   assert.match(html, /Universitas Muhammadiyah Surakarta \(UMS\)/);
   assert.match(html, /<link rel="canonical" href="https:\/\/kindo\.fun\/" \/>/);
   assert.match(html, /<meta name="robots" content="index, follow/);
+  assert.match(html, /<h1\b[^>]*>[\s\S]*Kesehatan yang tumbuh bersama anak Anda\.[\s\S]*<\/h1>/);
+  assert.match(html, /href="\/panduan"/);
+  assert.match(html, /href="https:\/\/www\.ums\.ac\.id\/"/);
 
   const blocks = extractJsonLdBlocks(html);
   assert.equal(blocks.length, 1);
@@ -27,20 +31,24 @@ test('injectRouteSEO renders clean homepage metadata and schema without unverifi
   const types = graph.map((node) => node['@type']);
   assert.deepEqual(types, ['Organization', 'WebSite', 'SoftwareApplication', 'WebPage']);
 
+  const org = graph[0] as { name: string; alternateName: string[] };
+  assert.equal(org.name, 'Kindo UMS');
+  assert.ok(org.alternateName.includes('KINDO UMS'));
+
   const serialized = JSON.stringify(blocks[0]);
   assert.doesNotMatch(serialized, /FAQPage/);
   assert.doesNotMatch(serialized, /aggregateRating/);
   assert.doesNotMatch(serialized, /SearchAction/);
 });
 
-test('injectRouteSEO injects exact canonical and 2-level BreadcrumbList for every public subpage', () => {
+test('injectRouteSEO injects exact canonical, SSR fallback body, and 2-level BreadcrumbList for every public subpage', () => {
   const cases = [
-    { path: '/panduan', title: 'Buku Panduan KINDO - Kindo', crumb: 'Buku Panduan' },
-    { path: '/panduan/', title: 'Buku Panduan KINDO - Kindo', crumb: 'Buku Panduan', canonicalPath: '/panduan' },
-    { path: '/auth/login', title: 'Masuk - Kindo', crumb: 'Masuk' },
-    { path: '/auth/register', title: 'Daftar Akun Gratis - Kindo', crumb: 'Daftar Akun' },
-    { path: '/privacy-policy', title: 'Kebijakan Privasi - Kindo', crumb: 'Kebijakan Privasi' },
-    { path: '/terms-of-service', title: 'Syarat dan Ketentuan Layanan - Kindo', crumb: 'Syarat dan Ketentuan' },
+    { path: '/panduan', title: 'Buku Panduan KINDO - Kindo UMS', crumb: 'Buku Panduan', h1: 'Buku Panduan KINDO UMS' },
+    { path: '/panduan/', title: 'Buku Panduan KINDO - Kindo UMS', crumb: 'Buku Panduan', canonicalPath: '/panduan', h1: 'Buku Panduan KINDO UMS' },
+    { path: '/auth/login', title: 'Masuk - Kindo UMS', crumb: 'Masuk', h1: 'Masuk ke Kindo UMS' },
+    { path: '/auth/register', title: 'Daftar Akun Gratis - Kindo UMS', crumb: 'Daftar Akun', h1: 'Daftar Akun Gratis Kindo UMS' },
+    { path: '/privacy-policy', title: 'Kebijakan Privasi - Kindo UMS', crumb: 'Kebijakan Privasi', h1: 'Kebijakan Privasi Kindo UMS' },
+    { path: '/terms-of-service', title: 'Syarat dan Ketentuan Layanan - Kindo UMS', crumb: 'Syarat dan Ketentuan', h1: 'Syarat dan Ketentuan Layanan Kindo UMS' },
   ];
 
   for (const item of cases) {
@@ -51,6 +59,7 @@ test('injectRouteSEO injects exact canonical and 2-level BreadcrumbList for ever
     assert.match(html, new RegExp(`<title>${item.title}</title>`));
     assert.match(html, new RegExp(`<link rel="canonical" href="${expectedCanonical.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" \\/>`));
     assert.match(html, /<meta name="robots" content="index, follow/);
+    assert.match(html, new RegExp(`<h1\\b[^>]*>${item.h1}<\\/h1>`));
 
     const blocks = extractJsonLdBlocks(html);
     assert.equal(blocks.length, 1, `Expected single JSON-LD block for ${item.path}`);
@@ -67,12 +76,13 @@ test('injectRouteSEO injects exact canonical and 2-level BreadcrumbList for ever
   }
 });
 
-test('injectRouteSEO sets noindex and strips canonical and JSON-LD on private routes', () => {
+test('injectRouteSEO sets noindex and strips canonical, JSON-LD, and SSR fallback on private routes', () => {
   for (const privatePath of ['/dashboard', '/admin', '/nakes', '/unknown-route']) {
     const html = injectRouteSEO(indexHtml, privatePath, 'https://kindo.fun');
     assert.match(html, /<meta name="robots" content="noindex, nofollow" \/>/);
     assert.doesNotMatch(html, /rel="canonical"/);
     assert.equal(extractJsonLdBlocks(html).length, 0);
+    assert.match(html, /<div id="root"><!--seo-ssr-start--><!--seo-ssr-end--><\/div>/);
   }
 });
 
@@ -106,7 +116,11 @@ test('Express production HTML handler injects per-route SEO metadata into built 
     res.set('Content-Type', 'text/plain; charset=utf-8').send(buildRobotsTxt('https://kindo.fun'));
   });
   app.use((req, res) => {
-    res.set('Content-Type', 'text/html; charset=utf-8').send(injectRouteSEO(template, req.path, 'https://kindo.fun'));
+    const routeMeta = resolveRouteSEO(req.path, 'https://kindo.fun');
+    res
+      .set('Content-Type', 'text/html; charset=utf-8')
+      .set('X-Robots-Tag', routeMeta.robots ?? 'index, follow')
+      .send(injectRouteSEO(template, req.path, 'https://kindo.fun', routeMeta));
   });
 
   const server = app.listen(0, '127.0.0.1');

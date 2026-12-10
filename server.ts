@@ -15,6 +15,7 @@ import { adminRouter } from "./server/admin/router.ts";
 import { metricsMiddleware } from "./server/admin/metrics.ts";
 import { closeAdminRusdiPool } from "./server/admin/rusdi.ts";
 import { buildRobotsTxt, buildSitemapXml, injectRouteSEO } from "./server/seo.ts";
+import { resolveRouteSEO } from "./src/lib/seoConfig.ts";
 import { INTERVENSI_KNOWLEDGE } from "./src/data/knowledge.ts";
 import {
   buildLongitudinalTrendReport,
@@ -802,8 +803,12 @@ ${text}`;
     app.use((req, res, next) => {
       if (req.method !== "GET" && req.method !== "HEAD") return next();
       if (req.path.startsWith("/api/")) return next();
-      const html = injectRouteSEO(indexHtmlTemplate, req.path, SITE_URL);
+      const routeMeta = resolveRouteSEO(req.path, SITE_URL);
+      const html = injectRouteSEO(indexHtmlTemplate, req.path, SITE_URL, routeMeta);
+      const robotsHeader = routeMeta.robots ?? "index, follow";
       res.set("Content-Type", "text/html; charset=utf-8");
+      res.set("X-Robots-Tag", robotsHeader);
+      res.set("Cache-Control", "public, max-age=0, must-revalidate");
       res.send(html);
     });
   }

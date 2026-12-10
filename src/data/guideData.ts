@@ -43,7 +43,7 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
     sections: [
       {
         title: text('Satu tempat untuk memantau tumbuh kembang', 'A place to keep track of your child’s development'),
-        paragraphs: [text('KINDO membantu keluarga mencatat pertumbuhan anak, mengisi skrining KPSP, membaca edukasi, dan berkomunikasi dengan tenaga kesehatan pendamping. Layanan aplikasi dapat digunakan secara gratis.', 'KINDO helps families record growth, complete KPSP screening, read educational material, and communicate with their assigned health professional. The application is free to use.')],
+        paragraphs: [text('KINDO (Kindo UMS) dikembangkan oleh tim mahasiswa Universitas Muhammadiyah Surakarta (UMS) untuk membantu keluarga mencatat pertumbuhan anak, mengisi skrining KPSP, membaca edukasi, dan berkomunikasi dengan tenaga kesehatan pendamping. Layanan aplikasi dapat digunakan secara gratis.', 'KINDO (Kindo UMS), developed by a student team at Universitas Muhammadiyah Surakarta (UMS), helps families record growth, complete KPSP screening, read educational material, and communicate with their assigned health professional. The application is free to use.')],
         bullets: [
           text('Profil anak dan pencatatan berat badan, tinggi badan, serta lingkar kepala.', 'Child profiles and records of weight, height, and head circumference.'),
           text('Skrining KPSP: 16 kelompok usia dari 3 sampai 72 bulan, masing-masing 10 pertanyaan.', 'KPSP screening: 16 age groups from 3 to 72 months, with 10 questions per group.'),

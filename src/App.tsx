@@ -26,7 +26,7 @@ import NotificationCenterModal from './components/NotificationCenterModal';
 import type { RusdiAction } from './components/RusdiDock';
 import type { GuideAction } from './data/guideData';
 
-const LandingView = lazy(() => import('./components/LandingView'));
+import LandingView from './components/LandingView';
 const AuthView = lazy(() => import('./components/AuthView'));
 const ChildOnboardingView = lazy(() => import('./components/ChildOnboardingView'));
 const DashboardView = lazy(() => import('./components/DashboardView'));
