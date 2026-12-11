@@ -2148,7 +2148,7 @@ export default function App() {
               </PageMotionWrapper>
             )}
             {view === 'EDUKASI' && (
-              <PageMotionWrapper key="edukasi" pageKey="edukasi" className="max-w-5xl mx-auto pb-16 space-y-6">
+              <PageMotionWrapper key="edukasi" pageKey="edukasi" className="w-full pb-16 space-y-6">
                 <div className="hidden lg:flex items-center justify-between">
                   <button
                     type="button"

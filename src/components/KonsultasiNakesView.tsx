@@ -2737,7 +2737,7 @@ export default function KonsultasiNakesView({
                     e.preventDefault();
                     handleSendMessage();
                   }}
-                  className="bg-slate-100/90 dark:bg-slate-800/90 rounded-2xl p-1 sm:p-1.5 flex items-center gap-1 sm:gap-1.5 border border-slate-300 dark:border-slate-700 shadow-xs"
+                  className="bg-slate-100/90 dark:bg-slate-800/90 rounded-2xl p-1 sm:p-1.5 flex items-center gap-1 sm:gap-1.5 border border-slate-300 dark:border-slate-700 focus-within:border-[#0F766E] dark:focus-within:border-[#5EEAD4] focus-within:ring-2 focus-within:ring-[#0F766E]/25 dark:focus-within:ring-[#5EEAD4]/25 shadow-xs transition-all"
                 >
                   {/* Attachment Button */}
                   <input
@@ -2780,7 +2780,7 @@ export default function KonsultasiNakesView({
                         ? txt.nakesChatPlaceholder
                         : txt.chatPlaceholder
                     }
-                    className="flex-1 min-w-0 min-h-11 bg-transparent border-none outline-none text-base font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 px-1"
+                    className="flex-1 min-w-0 min-h-11 bg-transparent border-0 !outline-none focus:outline-none focus-visible:!outline-none focus:ring-0 text-base font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 px-1"
                   />
 
                   {/* Camera Button */}
