@@ -3,7 +3,7 @@ import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import type { AgeCategory, ChildProfile, UserProfile } from './types';
 import { cn, formatIndonesianName } from './lib/utils';
-import { CheckCircle2, Activity, Smile, ArrowLeft, LogOut, Moon, Sun, MessageSquare, Languages, PanelLeftClose, PanelLeftOpen, Menu, X, BookOpen, BookMarked, LifeBuoy, Ban, Link2, Loader2, Bot, ShieldCheck, Search, Settings, Bell, Download, WifiOff } from 'lucide-react';
+import { CheckCircle2, Activity, Smile, ArrowLeft, LogOut, Moon, Sun, MessageSquare, Languages, PanelLeftClose, PanelLeftOpen, Menu, X, BookOpen, BookMarked, LifeBuoy, Ban, Link2, Loader2, Bot, ShieldCheck, Search, Settings, Bell, Download, WifiOff, Info } from 'lucide-react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { doc, setDoc, updateDoc, deleteDoc, serverTimestamp, collection, query, where, getDocs, onSnapshot, runTransaction } from 'firebase/firestore';
 import { auth, db } from './lib/firebase';
@@ -1906,7 +1906,10 @@ export default function App() {
           {isOffline && (
             <div
               role="status"
-              className="mb-4 px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 text-xs sm:text-sm text-amber-900 dark:text-amber-200 flex items-center gap-2.5 font-semibold"
+              className={cn(
+                "mb-4 px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 text-xs sm:text-sm text-amber-900 dark:text-amber-200 flex items-center gap-2.5 font-semibold",
+                view === 'KINAR' && "max-w-[1200px] w-full mx-auto"
+              )}
             >
               <WifiOff className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
               <span>
@@ -1917,33 +1920,72 @@ export default function App() {
             </div>
           )}
           {user && !user.emailVerified && !verifyBannerDismissed && userProfile?.role !== 'admin' && (
-            <div
-              role="status"
-              className="mb-4 px-4 py-3 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70 text-xs sm:text-sm text-sky-900 dark:text-sky-200 flex flex-wrap items-center justify-between gap-2"
-            >
-              <span>
-                {language === 'en'
-                  ? `Your email (${user.email}) is not yet verified. Verify it to strengthen account recovery.`
-                  : `Email Anda (${user.email}) belum terverifikasi. Verifikasi email untuk keamanan pemulihan akun.`}
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAccountSettingsOpen(true)}
-                  className="px-3 py-1 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold cursor-pointer"
-                >
-                  {language === 'en' ? 'Verify Now' : 'Verifikasi'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setVerifyBannerDismissed(true)}
-                  aria-label="Tutup"
-                  className="p-1 rounded-lg hover:bg-black/5 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+            view === 'KINAR' ? (
+              <div
+                role="status"
+                className="mb-4 max-w-[1200px] w-full mx-auto px-4 py-2.5 rounded-[20px] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 shadow-2xs dark:shadow-none shrink-0"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Info className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4] shrink-0" aria-hidden="true" />
+                  <p className="text-[13px] sm:text-[14px] leading-[22px] text-slate-600 dark:text-slate-300">
+                    {language === 'en' ? (
+                      <>
+                        Your email (<span className="font-medium text-slate-900 dark:text-slate-100">{user.email}</span>) is not yet verified. Verify it to strengthen account recovery.
+                      </>
+                    ) : (
+                      <>
+                        Email Anda (<span className="font-medium text-slate-900 dark:text-slate-100">{user.email}</span>) belum terverifikasi. Verifikasi email untuk keamanan pemulihan akun.
+                      </>
+                    )}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setAccountSettingsOpen(true)}
+                    className="px-3.5 py-1.5 rounded-full bg-[#0F766E] hover:bg-[#0D9488] text-white dark:bg-[#0F766E] dark:hover:bg-[#115E59] dark:text-white text-[12px] leading-[16px] font-semibold transition-colors cursor-pointer"
+                  >
+                    {language === 'en' ? 'Verify' : 'Verifikasi'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVerifyBannerDismissed(true)}
+                    aria-label={language === 'en' ? 'Dismiss' : 'Tutup'}
+                    className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div
+                role="status"
+                className="mb-4 px-4 py-3 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70 text-xs sm:text-sm text-sky-900 dark:text-sky-200 flex flex-wrap items-center justify-between gap-2"
+              >
+                <span>
+                  {language === 'en'
+                    ? `Your email (${user.email}) is not yet verified. Verify it to strengthen account recovery.`
+                    : `Email Anda (${user.email}) belum terverifikasi. Verifikasi email untuk keamanan pemulihan akun.`}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAccountSettingsOpen(true)}
+                    className="px-3 py-1 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold cursor-pointer"
+                  >
+                    {language === 'en' ? 'Verify Now' : 'Verifikasi'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVerifyBannerDismissed(true)}
+                    aria-label="Tutup"
+                    className="p-1 rounded-lg hover:bg-black/5 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )
           )}
           {userProfile && userProfile.role !== 'admin' && (view === 'DASHBOARD' || view === 'NAKES_DASHBOARD') && (
             <AnnouncementBanner userProfile={userProfile} />
@@ -2165,6 +2207,7 @@ export default function App() {
             {view === 'KINAR' && (
               <PageMotionWrapper key="kinar" pageKey="kinar" className="h-full w-full flex flex-col min-h-0">
                 <KinarChatView
+                  uid={user.uid}
                   userProfile={userProfile}
                   userEmail={user.email}
                   activeProfileId={activeProfileId}
