@@ -1,18 +1,58 @@
-import React from 'react';
-import { motion, useScroll, useTransform, useSpring, useReducedMotion } from 'motion/react';
-import { Shield, Sparkles, ArrowRight, LineChart, ChevronRight, CheckCircle2, Menu, Languages, BookOpen } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { cn } from '../lib/utils';
-import { applySEO, PAGE_SEO } from '../lib/seo';
-import { KINDO_LOGO_URL } from './PageTransition';
-import LandingScrollProgress, { LandingSectionItem } from './LandingScrollProgress';
-import { useLanguage } from '../contexts/LanguageContext';
-import ModalSheet from './ui/ModalSheet';
+import React from "react";
+import { useScroll, useSpring, useReducedMotion } from "motion/react";
+import {
+  ShieldCheck,
+  Sparkles,
+  ArrowRight,
+  LineChart,
+  ChevronRight,
+  CheckCircle2,
+  Menu,
+  Languages,
+  BookOpen,
+  Stethoscope,
+  Pause,
+  Play,
+} from "lucide-react";
+import { Link } from "react-router-dom";
+import { cn } from "../lib/utils";
+import { applySEO, PAGE_SEO } from "../lib/seo";
+import { KINDO_LOGO_URL } from "./PageTransition";
+import LandingScrollProgress, {
+  LandingSectionItem,
+} from "./LandingScrollProgress";
+import { useLanguage } from "../contexts/LanguageContext";
+import ModalSheet from "./ui/ModalSheet";
+import { useLandingAnimations } from "../hooks/useLandingAnimations";
+
+/** Renders words inside overflow-hidden masks for smooth GSAP editorial reveals. */
+function MaskedWords({ text }: { text: string }) {
+  const words = text.split(" ");
+  return (
+    <>
+      {words.map((word, idx) => (
+        <React.Fragment key={`${word}-${idx}`}>
+          <span className="inline-block overflow-hidden align-bottom pb-[0.08em] -mb-[0.08em]">
+            <span
+              data-gsap="hero-word"
+              className="inline-block will-change-transform"
+            >
+              {word}
+            </span>
+          </span>
+          {idx < words.length - 1 ? " " : null}
+        </React.Fragment>
+      ))}
+    </>
+  );
+}
 
 export default function LandingView() {
   const { language, setLanguage } = useLanguage();
-  const isEn = language === 'en';
+  const isEn = language === "en";
   const prefersReducedMotion = useReducedMotion();
+  const rootRef = React.useRef<HTMLDivElement>(null);
+
   const { scrollYProgress } = useScroll();
   const smoothProgress = useSpring(scrollYProgress, {
     stiffness: 130,
@@ -20,20 +60,86 @@ export default function LandingView() {
     mass: 0.25,
     restDelta: 0.0005,
   });
-  const backgroundY = useTransform(smoothProgress, [0, 1], [0, -180]);
-  const heroY = useTransform(smoothProgress, [0, 0.35], [0, 56]);
-  const heroScale = useTransform(smoothProgress, [0, 0.35], [1, 0.96]);
-  const heroOpacity = useTransform(smoothProgress, [0, 0.28], [1, 0.2]);
 
-  const [activeSection, setActiveSection] = React.useState('beranda');
+  const [activeSection, setActiveSection] = React.useState("beranda");
+  const [activeStepIdx, setActiveStepIdx] = React.useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+
+  const heroVideoRef = React.useRef<HTMLVideoElement>(null);
+  const [isVideoPlaying, setIsVideoPlaying] = React.useState(
+    () => !prefersReducedMotion,
+  );
+  const [activeChapterIdx, setActiveChapterIdx] = React.useState(0);
+
+  useLandingAnimations({
+    rootRef,
+    prefersReducedMotion,
+    language,
+    onActiveStepChange: setActiveStepIdx,
+  });
+
+  const showcaseChapters = React.useMemo(
+    () => [
+      {
+        id: "01",
+        label: isEn
+          ? "Showcase: Questionnaire 0–6 Yrs"
+          : "Showcase: Kuisioner 0–6 Thn",
+        ratio: 0,
+      },
+      {
+        id: "02",
+        label: isEn
+          ? "Showcase: Medical AI Analysis"
+          : "Showcase: Analisis AI Medis",
+        ratio: 0.33,
+      },
+      {
+        id: "03",
+        label: isEn
+          ? "Showcase: Health Consultation"
+          : "Showcase: Konsultasi Nakes",
+        ratio: 0.66,
+      },
+    ],
+    [isEn],
+  );
+
+  const handleToggleVideo = React.useCallback(() => {
+    const video = heroVideoRef.current;
+    if (!video) return;
+    if (video.paused) {
+      void video.play().catch(() => {});
+      setIsVideoPlaying(true);
+    } else {
+      video.pause();
+      setIsVideoPlaying(false);
+    }
+  }, []);
+
+  const handleSelectChapter = React.useCallback(
+    (idx: number) => {
+      setActiveChapterIdx(idx);
+      const video = heroVideoRef.current;
+      const chapter = showcaseChapters[idx];
+      if (
+        video &&
+        chapter &&
+        Number.isFinite(video.duration) &&
+        video.duration > 0
+      ) {
+        video.currentTime = video.duration * chapter.ratio;
+      }
+    },
+    [showcaseChapters],
+  );
 
   const landingSections: LandingSectionItem[] = React.useMemo(
     () => [
-      { id: 'beranda', label: isEn ? 'Home' : 'Beranda' },
-      { id: 'fitur', label: isEn ? 'Features' : 'Fitur' },
-      { id: 'cara-kerja', label: isEn ? 'How It Works' : 'Cara Kerja' },
-      { id: 'tim-kami', label: isEn ? 'Our Team' : 'Tim Kami' },
+      { id: "beranda", label: isEn ? "Home" : "Beranda" },
+      { id: "fitur", label: isEn ? "Features" : "Fitur" },
+      { id: "cara-kerja", label: isEn ? "How It Works" : "Cara Kerja" },
+      { id: "tim-kami", label: isEn ? "Our Team" : "Tim Kami" },
     ],
     [isEn],
   );
@@ -45,19 +151,21 @@ export default function LandingView() {
 
   // Track active section with IntersectionObserver (zero main-thread reflow on scroll)
   React.useEffect(() => {
-    const sections = ['beranda', 'fitur', 'cara-kerja', 'tim-kami'];
+    const sections = ["beranda", "fitur", "cara-kerja", "tim-kami"];
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
-            setActiveSection((prev) => (prev !== entry.target.id ? entry.target.id : prev));
+            setActiveSection((prev) =>
+              prev !== entry.target.id ? entry.target.id : prev,
+            );
           }
         }
       },
       {
-        rootMargin: '-35% 0px -35% 0px',
+        rootMargin: "-35% 0px -35% 0px",
         threshold: 0,
-      }
+      },
     );
 
     sections.forEach((id) => {
@@ -72,53 +180,78 @@ export default function LandingView() {
     setMobileMenuOpen(false);
     const element = document.getElementById(id);
     if (element) {
-      element.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+      element.scrollIntoView({
+        behavior: prefersReducedMotion ? "auto" : "smooth",
+      });
     }
   };
 
+  const stepsData = isEn
+    ? [
+        {
+          step: "01",
+          title: "Create Child Profile",
+          desc: "Enter your child’s gender and birth date to register.",
+        },
+        {
+          step: "02",
+          title: "Answer Questionnaire",
+          desc: "Questions match your child’s exact developmental age.",
+        },
+        {
+          step: "03",
+          title: "Get Report",
+          desc: "Evaluation report accompanied by medical AI assistant analysis.",
+        },
+        {
+          step: "04",
+          title: "Medical Action",
+          desc: "Virtual consultation with certified health professionals.",
+        },
+      ]
+    : [
+        {
+          step: "01",
+          title: "Buat Profil Anak",
+          desc: "Isi data jenis kelamin dan tanggal lahir anak untuk mendaftar.",
+        },
+        {
+          step: "02",
+          title: "Jawab Kuisioner",
+          desc: "Pertanyaan disesuaikan dengan usia persis anak.",
+        },
+        {
+          step: "03",
+          title: "Dapatkan Laporan",
+          desc: "Laporan evaluasi beserta analisis asisten AI medis.",
+        },
+        {
+          step: "04",
+          title: "Tindakan Medis",
+          desc: "Konsultasi virtual dengan nakes tersertifikasi.",
+        },
+      ];
+
   return (
-    <div className="min-h-screen bg-[#050A07] font-sans text-slate-50 relative overflow-x-clip selection:bg-[#d9f99d] selection:text-[#050A07]">
+    <div
+      ref={rootRef}
+      className="min-h-screen bg-[#050A07] text-[#E8EEEA] relative overflow-x-clip antialiased selection:bg-[#C3F266] selection:text-[#141F00]"
+      style={{
+        fontFamily: '"Instrument Sans", "Plus Jakarta Sans", sans-serif',
+      }}
+    >
       <a href="#landing-main" className="skip-link">
-        {isEn ? 'Skip to main content' : 'Langsung ke konten utama'}
+        {isEn ? "Skip to main content" : "Langsung ke konten utama"}
       </a>
 
-      {/* GPU-Composited Parallax Background Image Layer */}
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 pointer-events-none z-0 overflow-hidden"
-        style={{ contain: 'strict' }}
-      >
-        <motion.div
-          className="absolute -top-[5vh] left-0 w-full h-[125vh] will-change-transform"
-          style={
-            prefersReducedMotion
-              ? undefined
-              : {
-                  y: backgroundY,
-                  backfaceVisibility: 'hidden',
-                }
-          }
-        >
-          <img
-            src="https://res.cloudinary.com/airlanggapradana/image/upload/v1780067014/Gemini_Generated_Image_vsgdkrvsgdkrvsgd_pugw7v.webp"
-            alt=""
-            width={1920}
-            height={1080}
-            decoding="async"
-            className="w-full h-full object-cover transform-gpu"
-          />
-        </motion.div>
-        <div className="absolute inset-0 bg-gradient-to-b from-[#050A07] via-[#050A07]/25 to-[#050A07] z-10" />
-      </div>
-
-      {/* Lightweight Radial Ambient Glows */}
+      {/* Lightweight Radial Ambient Glows (supports Team & Footer sections) */}
       <div
         aria-hidden="true"
         className="fixed inset-0 pointer-events-none z-0"
         style={{
-          contain: 'strict',
+          contain: "strict",
           backgroundImage:
-            'radial-gradient(680px 380px at 50% 6%, rgba(217, 249, 157, 0.05), transparent 70%), radial-gradient(620px 620px at 5% 95%, rgba(6, 78, 59, 0.22), transparent 70%), radial-gradient(520px 520px at 96% 52%, rgba(140, 198, 63, 0.06), transparent 70%)',
+            "radial-gradient(620px 620px at 5% 95%, rgba(6, 78, 59, 0.22), transparent 70%), radial-gradient(520px 520px at 96% 52%, rgba(140, 198, 63, 0.06), transparent 70%)",
         }}
       />
 
@@ -132,76 +265,105 @@ export default function LandingView() {
       />
 
       {/* Navigation (Floating Pill) */}
-      <motion.div 
-        initial={prefersReducedMotion ? false : { y: -40, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+      <div
+        data-gsap="nav-pill"
         className="fixed top-4 sm:top-6 inset-x-0 z-50 flex justify-center px-3 sm:px-4 will-change-transform"
       >
-        <nav aria-label={isEn ? 'KINDO primary navigation' : 'Navigasi utama Kindo'} className="bg-[#0B1410]/85 backdrop-blur-md border border-white/15 rounded-full w-full max-w-5xl px-3 sm:px-4 py-2 flex items-center justify-between gap-2 shadow-2xl shadow-black/50 transform-gpu">
+        <nav
+          data-gsap="nav-surface"
+          aria-label={
+            isEn ? "KINDO primary navigation" : "Navigasi utama Kindo"
+          }
+          className="bg-[#0B1410]/85 backdrop-blur-md border border-white/15 rounded-full w-full max-w-5xl px-3 sm:px-4 py-2 flex items-center justify-between gap-2 shadow-2xl shadow-black/50 transform-gpu"
+        >
           <a
             href="#beranda"
-            onClick={(e) => { e.preventDefault(); scrollToSection('beranda'); }}
+            onClick={(e) => {
+              e.preventDefault();
+              scrollToSection("beranda");
+            }}
             className="flex items-center gap-2.5 pl-1.5 min-h-11 rounded-full shrink-0"
           >
-             <div className="w-8 h-8 rounded-lg bg-white p-0.5 shadow-sm flex items-center justify-center shrink-0">
-               <img src={KINDO_LOGO_URL} alt="Logo Kindo" width={32} height={32} className="w-full h-full object-contain" referrerPolicy="no-referrer" />
-             </div>
-             <span className="font-bold tracking-widest text-sm text-white/95 hidden min-[360px]:block">KINDO</span>
+            <div className="w-8 h-8 rounded-lg bg-white p-0.5 shadow-sm flex items-center justify-center shrink-0">
+              <img
+                src={KINDO_LOGO_URL}
+                alt="Logo Kindo"
+                width={32}
+                height={32}
+                className="w-full h-full object-contain"
+                referrerPolicy="no-referrer"
+              />
+            </div>
+            <span className="font-bold tracking-widest text-sm text-white/95 hidden min-[360px]:block">
+              KINDO
+            </span>
           </a>
-          
+
           <div className="hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium">
             {landingSections.map((section) => (
               <a
                 key={section.id}
                 href={`#${section.id}`}
-                onClick={(e) => { e.preventDefault(); scrollToSection(section.id); }}
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToSection(section.id);
+                }}
                 className={cn(
-                  'min-h-11 inline-flex items-center cursor-pointer transition-colors relative',
+                  "min-h-11 inline-flex items-center cursor-pointer transition-colors relative",
                   activeSection === section.id
-                    ? 'text-[#bef264] after:absolute after:bottom-1.5 after:left-1/2 after:-translate-x-1/2 after:w-1.5 after:h-1.5 after:bg-[#bef264] after:rounded-full'
-                    : 'text-white/80 hover:text-white',
+                    ? "text-[#bef264] after:absolute after:bottom-1.5 after:left-1/2 after:-translate-x-1/2 after:w-1.5 after:h-1.5 after:bg-[#bef264] after:rounded-full"
+                    : "text-white/80 hover:text-white",
                 )}
               >
                 {section.label}
               </a>
             ))}
-            <Link to="/panduan" className="min-h-11 inline-flex items-center text-white/85 hover:text-white transition-colors">
-              {isEn ? 'User Guide' : 'Buku Panduan'}
+            <Link
+              to="/panduan"
+              className="min-h-11 inline-flex items-center text-white/85 hover:text-white transition-colors"
+            >
+              {isEn ? "User Guide" : "Buku Panduan"}
             </Link>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={() => setLanguage(isEn ? 'id' : 'en')}
-              aria-label={isEn ? 'Ganti ke Bahasa Indonesia' : 'Switch to English'}
+              onClick={() => setLanguage(isEn ? "id" : "en")}
+              aria-label={
+                isEn ? "Ganti ke Bahasa Indonesia" : "Switch to English"
+              }
               className="hidden sm:inline-flex min-h-11 px-3 items-center gap-1.5 rounded-full text-xs font-bold text-white/85 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             >
               <Languages className="w-4 h-4" aria-hidden="true" />
-              <span>{isEn ? 'EN' : 'ID'}</span>
+              <span>{isEn ? "EN" : "ID"}</span>
             </button>
 
-            <Link 
+            <Link
               to="/auth/login"
               className="hidden sm:inline-flex min-h-11 items-center text-sm font-medium px-3.5 text-white/85 hover:text-white transition-colors rounded-full"
             >
-              {isEn ? 'Sign In' : 'Masuk'}
+              {isEn ? "Sign In" : "Masuk"}
             </Link>
-            <Link 
+            <Link
               to="/auth/register"
-              className="min-h-11 bg-gradient-to-b from-[#d9f99d] to-[#bef264] hover:to-[#a3e635] text-[#050A07] px-4 sm:px-6 rounded-full text-xs sm:text-sm font-bold transition-all shadow-[0_0_20px_rgba(217,249,157,0.35)] inline-flex items-center gap-1.5 whitespace-nowrap"
+              data-gsap="magnetic-cta"
+              className="min-h-11 bg-gradient-to-b from-[#d9f99d] to-[#bef264] hover:to-[#a3e635] text-[#050A07] px-4 sm:px-6 rounded-full text-xs sm:text-sm font-bold transition-colors shadow-[0_0_20px_rgba(217,249,157,0.35)] inline-flex items-center gap-1.5 whitespace-nowrap will-change-transform"
             >
-              <span>{isEn ? 'Get Started' : 'Mulai'}</span>
-              <span className="hidden sm:inline">{isEn ? '' : 'Sekarang'}</span>
-              <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{isEn ? "Get Started" : "Mulai"}</span>
+              <span className="hidden sm:inline">{isEn ? "" : "Sekarang"}</span>
+              <ArrowRight
+                data-gsap="magnetic-arrow"
+                className="w-4 h-4 shrink-0"
+                aria-hidden="true"
+              />
             </Link>
 
             {/* Mobile Navigation Menu Button (< md) per KD-8 */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              aria-label={isEn ? 'Open navigation menu' : 'Buka menu navigasi'}
+              aria-label={isEn ? "Open navigation menu" : "Buka menu navigasi"}
               aria-expanded={mobileMenuOpen}
               className="md:hidden w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
             >
@@ -209,7 +371,7 @@ export default function LandingView() {
             </button>
           </div>
         </nav>
-      </motion.div>
+      </div>
 
       {/* Mobile Navigation Sheet (KD-8: exposes Fitur, Cara Kerja, Tim Kami, Buku Panduan < 768px) */}
       <ModalSheet
@@ -217,7 +379,7 @@ export default function LandingView() {
         onClose={() => setMobileMenuOpen(false)}
         mobileVariant="sheet"
         maxWidthClass="sm:max-w-sm"
-        title={isEn ? 'KINDO Navigation' : 'Menu Navigasi KINDO'}
+        title={isEn ? "KINDO Navigation" : "Menu Navigasi KINDO"}
       >
         <div className="space-y-2">
           {landingSections.map((section) => (
@@ -226,10 +388,10 @@ export default function LandingView() {
               type="button"
               onClick={() => scrollToSection(section.id)}
               className={cn(
-                'w-full min-h-12 px-4 rounded-xl text-left text-base font-semibold flex items-center justify-between transition-colors cursor-pointer',
+                "w-full min-h-12 px-4 rounded-xl text-left text-base font-semibold flex items-center justify-between transition-colors cursor-pointer",
                 activeSection === section.id
-                  ? 'bg-teal-50 dark:bg-teal-950/50 text-[#0F766E] dark:text-[#5EEAD4]'
-                  : 'text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800',
+                  ? "bg-teal-50 dark:bg-teal-950/50 text-[#0F766E] dark:text-[#5EEAD4]"
+                  : "text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800",
               )}
             >
               <span>{section.label}</span>
@@ -243,8 +405,11 @@ export default function LandingView() {
             className="w-full min-h-12 px-4 rounded-xl text-base font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between transition-colors"
           >
             <span className="inline-flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4]" aria-hidden="true" />
-              {isEn ? 'User Guide' : 'Buku Panduan'}
+              <BookOpen
+                className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4]"
+                aria-hidden="true"
+              />
+              {isEn ? "User Guide" : "Buku Panduan"}
             </span>
             <ChevronRight className="w-4 h-4 opacity-60" aria-hidden="true" />
           </Link>
@@ -252,11 +417,13 @@ export default function LandingView() {
           <div className="pt-3 mt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
             <button
               type="button"
-              onClick={() => setLanguage(isEn ? 'id' : 'en')}
+              onClick={() => setLanguage(isEn ? "id" : "en")}
               className="w-full min-h-11 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center justify-center gap-2 cursor-pointer"
             >
               <Languages className="w-4 h-4" aria-hidden="true" />
-              <span>{isEn ? 'Switch to Bahasa Indonesia' : 'Ganti ke English'}</span>
+              <span>
+                {isEn ? "Switch to Bahasa Indonesia" : "Ganti ke English"}
+              </span>
             </button>
 
             <div className="grid grid-cols-2 gap-2.5">
@@ -265,14 +432,14 @@ export default function LandingView() {
                 onClick={() => setMobileMenuOpen(false)}
                 className="min-h-11 px-4 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center"
               >
-                {isEn ? 'Sign In' : 'Masuk'}
+                {isEn ? "Sign In" : "Masuk"}
               </Link>
               <Link
                 to="/auth/register"
                 onClick={() => setMobileMenuOpen(false)}
                 className="min-h-11 px-4 rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white text-sm font-bold flex items-center justify-center gap-1.5"
               >
-                <span>{isEn ? 'Register' : 'Daftar'}</span>
+                <span>{isEn ? "Register" : "Daftar"}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </Link>
             </div>
@@ -280,294 +447,760 @@ export default function LandingView() {
         </div>
       </ModalSheet>
 
-      <main id="landing-main" tabIndex={-1} className="outline-none">
-      {/* Hero Section (scaled for 320x568 above-the-fold CTA visibility) */}
-      <section id="beranda" aria-label={isEn ? 'KINDO Home' : 'Beranda Kindo'} className="pt-28 sm:pt-36 lg:pt-40 pb-16 sm:pb-20 px-4 sm:px-6 min-h-[82vh] flex flex-col items-center justify-center relative z-10 text-center">
-        <motion.div
-          style={
-            prefersReducedMotion
-              ? undefined
-              : {
-                  y: heroY,
-                  scale: heroScale,
-                  opacity: heroOpacity,
-                  willChange: 'transform, opacity',
-                }
-          }
-          className="w-full"
+      <main
+        id="landing-main"
+        tabIndex={-1}
+        className="outline-none relative z-10"
+      >
+        {/* HERO SECTION: Full-bleed App Video Showcase Background + Editorial Split Layout */}
+        <section
+          id="beranda"
+          aria-label={isEn ? "KINDO Home" : "Beranda Kindo"}
+          className="relative overflow-hidden min-h-screen min-h-dvh pt-24 sm:pt-28 flex flex-col justify-between border-b border-[#223029] bg-[#060A08]"
         >
-        <motion.div 
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-          className="flex flex-col items-center max-w-4xl mx-auto space-y-5 sm:space-y-8"
-        >
-          {/* Top Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-sm text-xs sm:text-sm text-white/90">
-            <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#d9f99d] shadow-[0_0_10px_#d9f99d]"></span>
-            {isEn ? (
-              <>Kindo UMS • KPSP &amp; <span className="text-white font-semibold">AI Guidance</span></>
-            ) : (
-              <>Kindo UMS • Skrining KPSP &amp; <span className="text-white font-semibold">Bantuan AI</span></>
-            )}
-            <ChevronRight className="w-3.5 h-3.5 text-white/70" aria-hidden="true" />
-          </div>
-
-          <h1 className="text-4xl sm:text-6xl lg:text-8xl font-medium leading-[1.1] tracking-tight text-white">
-            {isEn ? (
-              <>Health care that <span className="italic font-serif text-[#d9f99d] pr-1">grows</span> with your child.</>
-            ) : (
-              <>Kesehatan yang <span className="italic font-serif text-[#d9f99d] pr-2">tumbuh</span> bersama anak Anda.</>
-            )}
-          </h1>
-          
-          <p className="text-base sm:text-xl text-white/80 max-w-2xl leading-relaxed">
-            {isEn
-              ? 'Kindo UMS is a child growth and development monitoring platform (0–72 months) based on KPSP from Universitas Muhammadiyah Surakarta, featuring AI guidance and free health worker consultation.'
-              : 'Kindo UMS adalah platform pemantauan tumbuh kembang anak usia 0–72 bulan berbasis KPSP dari Universitas Muhammadiyah Surakarta (UMS), dilengkapi analisis AI dan konsultasi tenaga kesehatan gratis.'}
-          </p>
-
-          <div className="flex flex-col items-center gap-5 pt-2 sm:pt-4 w-full">
-            <Link 
-              to="/auth/register"
-              className="w-full sm:w-auto min-h-12 bg-gradient-to-b from-[#d9f99d] to-[#bef264] hover:to-[#a3e635] text-[#050A07] px-8 py-3.5 sm:py-4 rounded-full text-base font-bold transition-all shadow-[0_0_40px_rgba(217,249,157,0.3)] hover:shadow-[0_0_60px_rgba(217,249,157,0.4)] flex items-center justify-center gap-2 group"
-            >
-              <span>{isEn ? 'Start Free Screening' : 'Mulai Evaluasi Gratis'}</span>
-              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" aria-hidden="true" />
-            </Link>
-            <div className="flex flex-wrap justify-center gap-x-5 gap-y-2.5 sm:gap-8 text-sm text-white/80 font-medium">
-              <span className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-[#d9f99d]" aria-hidden="true" /> {isEn ? 'Free to use' : 'Gratis digunakan'}</span>
-              <span className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-[#d9f99d]" aria-hidden="true" /> {isEn ? 'Fast consultation' : 'Konsultasi cepat'}</span>
-              <span className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-[#d9f99d]" aria-hidden="true" /> {isEn ? 'Structured KPSP results' : 'Hasil akurat'}</span>
-            </div>
-          </div>
-        </motion.div>
-        </motion.div>
-      </section>
-
-      {/* Glowing Cards / Features Section */}
-      <section id="fitur" aria-label={isEn ? 'KINDO Features' : 'Fitur Kindo'} className="py-16 sm:py-24 relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6">
-        <motion.div 
-          initial={prefersReducedMotion ? false : 'hidden'}
-          whileInView="visible"
-          viewport={{ once: true, margin: "-80px" }}
-          variants={{
-            hidden: { opacity: 0 },
-            visible: {
-              opacity: 1,
-              transition: { staggerChildren: 0.16 }
-            }
-          }}
-          className="grid md:grid-cols-3 gap-6"
-        >
-          {/* Card 1 */}
-          <motion.div 
-            variants={{
-              hidden: { opacity: 0, y: 24 },
-              visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] } }
-            }}
-            className="bg-[#0B1510]/85 border border-white/15 p-6 sm:p-8 rounded-[28px] sm:rounded-[32px] hover:bg-[#101E17]/90 transition-colors shadow-[0_8px_32px_rgba(0,0,0,0.5)] group relative overflow-hidden transform-gpu"
+          {/* Background Video Showcase Layer with GSAP Parallax */}
+          <div
+            data-gsap="hero-video-parallax"
+            className="absolute inset-0 z-0 overflow-hidden will-change-transform"
+            aria-hidden="true"
           >
-            <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#d9f99d]/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
-            <div className="flex items-center gap-4 mb-4">
-              <div className="w-10 h-10 rounded-xl border border-white/20 flex items-center justify-center bg-white/5 text-[#d9f99d]">
-                <LineChart className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <h2 className="font-medium text-lg text-white">{isEn ? 'Accurate Questionnaire' : 'Kuisioner Akurat'}</h2>
-            </div>
-            <p className="text-white/80 text-sm sm:text-base leading-relaxed mb-10">
-              {isEn
-                ? 'Questions tailored to specific age milestones from 0 months to 6 years for early developmental screening.'
-                : 'Pertanyaan disesuaikan dengan rentang usia spesifik dari 0 bulan hingga 6 tahun untuk mendeteksi penyimpangan.'}
-            </p>
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-6 relative">
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-16 bg-[#d9f99d]/20 blur-xl rounded-full" />
-              <img src="https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&q=80&w=300" alt={isEn ? 'Child development data visualization' : 'Visualisasi data perkembangan anak'} width={300} height={96} loading="lazy" className="w-full h-24 object-cover rounded-xl opacity-40 mix-blend-screen" />
-            </div>
-          </motion.div>
-
-          {/* Card 2 */}
-          <motion.div 
-            variants={{
-              hidden: { opacity: 0, y: 30 },
-              visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] } }
-            }}
-            className="bg-[#0B1510]/85 border border-white/15 p-6 sm:p-8 rounded-[28px] sm:rounded-[32px] hover:bg-[#101E17]/90 transition-colors shadow-[0_8px_32px_rgba(0,0,0,0.5)] group relative overflow-hidden md:-mt-8 transform-gpu"
-          >
-            <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#d9f99d]/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
-            <div className="flex items-center gap-4 mb-4">
-              <div className="w-10 h-10 rounded-xl border border-white/20 flex items-center justify-center bg-white/5 text-[#d9f99d]">
-                <Sparkles className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <h2 className="font-medium text-lg text-white">{isEn ? 'Smart Analysis' : 'Analisis Cerdas'}</h2>
-            </div>
-            <p className="text-white/80 text-sm sm:text-base leading-relaxed mb-10">
-              {isEn
-                ? 'AI-assisted summaries that cut through confusion and highlight actionable daily stimulation steps.'
-                : 'Bantuan AI yang memotong kebingungan dan menyoroti wawasan penting untuk tindakan perbaikan.'}
-            </p>
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-6 relative flex items-end justify-center h-36" aria-hidden="true">
-               <div className="absolute inset-0 bg-gradient-to-t from-[#d9f99d]/20 to-transparent rounded-2xl" />
-               <div className="w-full h-1/2 border-t border-[#d9f99d]/50 relative">
-                  <div className="absolute top-0 right-1/4 -translate-y-1/2 w-3 h-3 bg-[#d9f99d] rounded-full shadow-[0_0_15px_#d9f99d]" />
-                  <span className="absolute -top-8 right-1/4 translate-x-4 text-xs font-bold text-[#d9f99d] bg-white/10 px-2 py-1 rounded-md">Optimal</span>
-               </div>
-            </div>
-          </motion.div>
-
-          {/* Card 3 */}
-          <motion.div 
-            variants={{
-              hidden: { opacity: 0, y: 24 },
-              visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] } }
-            }}
-            className="bg-[#0B1510]/85 border border-white/15 p-6 sm:p-8 rounded-[28px] sm:rounded-[32px] hover:bg-[#101E17]/90 transition-colors shadow-[0_8px_32px_rgba(0,0,0,0.5)] group relative overflow-hidden transform-gpu"
-          >
-            <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#d9f99d]/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
-            <div className="flex items-center gap-4 mb-4">
-              <div className="w-10 h-10 rounded-xl border border-white/20 flex items-center justify-center bg-white/5 text-[#d9f99d]">
-                <Shield className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <h2 className="font-medium text-lg text-white">{isEn ? 'Health Worker Consultation' : 'Konsultasi Nakes'}</h2>
-            </div>
-            <p className="text-white/80 text-sm sm:text-base leading-relaxed mb-10">
-              {isEn
-                ? 'Connect with verified midwives and doctors so you can follow up quickly and confidently.'
-                : 'Terhubung dengan bidan dan dokter sehingga Anda dapat bergerak cepat, tanpa risiko keraguan.'}
-            </p>
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-6 relative flex items-center justify-center h-36" aria-hidden="true">
-               <div className="w-20 h-20 rounded-full border border-white/20 flex items-center justify-center relative">
-                 <div className="w-10 h-10 rounded-full border border-[#d9f99d]/50 flex items-center justify-center bg-[#d9f99d]/10 shadow-[0_0_20px_rgba(217,249,157,0.3)]">
-                   <Shield className="w-4 h-4 text-[#d9f99d]" />
-                 </div>
-                 <div className="absolute -inset-4 border border-white/5 rounded-full" />
-               </div>
-            </div>
-          </motion.div>
-        </motion.div>
-      </section>
-
-      {/* How It Works Layer */}
-      <section id="cara-kerja" aria-label={isEn ? 'How KINDO Works' : 'Cara Kerja Kindo'} className="py-20 sm:py-32 relative z-10 border-t border-white/10 bg-white/[0.02]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
-            <motion.div 
-              initial={prefersReducedMotion ? false : { opacity: 0, x: -30 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true, margin: "-80px" }}
-              transition={{ duration: 0.7 }}
-              className="space-y-6"
-            >
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-medium tracking-tight text-white">
-                {isEn ? 'Simple, Safe & Fast Process.' : 'Proses yang Mudah, Aman & Cepat.'}
-              </h2>
-              <p className="text-base sm:text-lg text-white/80 leading-relaxed">
-                {isEn
-                  ? 'Our platform helps reduce parent confusion when reading the Maternal and Child Health (KIA) handbook by digitizing KPSP checks for easy screening from home.'
-                  : 'Platform kami ditujukan mereduksi kebingungan orang tua saat membaca buku KIA (Kesehatan Ibu dan Anak). Kami mendigitalisasikan proses tersebut agar setiap pengecekan bisa dilakukan langsung dari rumah.'}
-              </p>
-            </motion.div>
-            <motion.div 
-              initial={prefersReducedMotion ? false : 'hidden'}
-              whileInView="visible"
-              viewport={{ once: true, margin: "-80px" }}
-              variants={{
-                hidden: { opacity: 0 },
-                visible: {
-                  opacity: 1,
-                  transition: { staggerChildren: 0.16 }
-                }
+            <video
+              ref={heroVideoRef}
+              src="https://res.cloudinary.com/airlanggapradana/video/upload/v1796907984/KINDO_Showcase_1080p60_tanpa_audio_j0r18k.mp4"
+              autoPlay={!prefersReducedMotion}
+              loop
+              muted
+              playsInline
+              preload="auto"
+              onPlay={() => setIsVideoPlaying(true)}
+              onPause={() => setIsVideoPlaying(false)}
+              onTimeUpdate={(e) => {
+                const vid = e.currentTarget;
+                if (!Number.isFinite(vid.duration) || vid.duration <= 0) return;
+                const ratio = vid.currentTime / vid.duration;
+                const nextIdx = ratio < 0.33 ? 0 : ratio < 0.66 ? 1 : 2;
+                setActiveChapterIdx((prev) =>
+                  prev !== nextIdx ? nextIdx : prev,
+                );
               }}
-              className="space-y-4"
-            >
-              {(isEn
-                ? [
-                    { step: '01', title: 'Create Child Profile', desc: 'Enter your child’s gender and age to personalize screening.' },
-                    { step: '02', title: 'Answer KPSP Questions', desc: 'Questions match your child’s exact developmental age bracket.' },
-                    { step: '03', title: 'Get Instant Report', desc: 'Structured KPSP evaluation report with AI stimulation guidance.' },
-                    { step: '04', title: 'Clinical Follow-Up', desc: 'Virtual consultation with verified health professionals.' },
-                  ]
-                : [
-                    { step: '01', title: 'Buat Profil Anak', desc: 'Isi data jenis kelamin dan tanggal lahir anak untuk mendaftar.' },
-                    { step: '02', title: 'Jawab Kuisioner', desc: 'Pertanyaan disesuaikan dengan usia persis anak.' },
-                    { step: '03', title: 'Dapatkan Laporan', desc: 'Laporan evaluasi beserta analisis asisten AI medis.' },
-                    { step: '04', title: 'Tindakan Medis', desc: 'Konsultasi virtual dengan nakes tersertifikasi.' },
-                  ]
-              ).map((item) => (
-                <motion.div 
-                  key={item.step} 
-                  variants={{
-                    hidden: { opacity: 0, x: 24 },
-                    visible: { opacity: 1, x: 0, transition: { duration: 0.5 } }
-                  }}
-                  className="flex gap-5 p-5 sm:p-6 rounded-[24px] bg-[#0B1510]/85 border border-white/15 hover:bg-[#101E17]/90 transition-colors transform-gpu"
-                >
-                  <div className="text-xl font-serif italic text-[#d9f99d] pt-0.5 tabular-nums">{item.step}</div>
-                  <div>
-                    <h3 className="text-lg sm:text-xl font-medium mb-1.5 text-white">{item.title}</h3>
-                    <p className="text-white/75 text-sm sm:text-base leading-relaxed">{item.desc}</p>
-                  </div>
-                </motion.div>
-              ))}
-            </motion.div>
-        </div>
-      </section>
+              className="w-full h-full object-cover object-center lg:object-right"
+            />
+            {/* Directional Dark Scrims for Effortless Text Contrast */}
+            <div className="absolute inset-0 bg-gradient-to-r from-[#080D0B] via-[#080D0B]/70 to-[#080D0B]/10" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#080D0B] via-transparent to-[#080D0B]/50" />
+          </div>
 
-      {/* Our Team */}
-      <section id="tim-kami" aria-label={isEn ? 'KINDO Development Team' : 'Tim Pengembang Kindo'} className="py-20 sm:py-32 relative z-10 border-t border-white/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 text-center">
-          <motion.div 
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-80px" }}
-            transition={{ duration: 0.6 }}
-            className="max-w-2xl mx-auto mb-12 sm:mb-16"
+          {/* Organic Breathing Aura Orbs */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-[1] overflow-hidden"
           >
-             <h2 className="text-3xl sm:text-4xl font-medium tracking-tight mb-4 text-white">
-               {isEn ? 'Built by Our Dedicated Team' : 'Dikembangkan Oleh Tim Kindo UMS'}
-             </h2>
-             <p className="text-base text-white/80 leading-relaxed">
-               {isEn
-                 ? 'Students of Universitas Muhammadiyah Surakarta (UMS) dedicated to advancing early childhood health monitoring.'
-                 : 'Mahasiswa Universitas Muhammadiyah Surakarta (UMS) mendedikasikan platform ini demi kesehatan dan deteksi dini tumbuh kembang anak Indonesia.'}
-             </p>
-          </motion.div>
-          <motion.div 
-            initial={prefersReducedMotion ? false : 'hidden'}
-            whileInView="visible"
-            viewport={{ once: true, margin: "-50px" }}
-            variants={{
-              hidden: { opacity: 0 },
-              visible: {
-                opacity: 1,
-                transition: { staggerChildren: 0.1 }
-              }
-            }}
-            className="flex flex-wrap justify-center gap-3.5 sm:gap-6 max-w-6xl mx-auto"
-          >
-            {[
-              { name: 'ASROFI NOOR MASITHOH', role: 'Developer', photo: '/team/asrofi.webp' },
-              { name: 'PUTRI AZZAHRA NAMORA', role: 'Developer', photo: '/team/putri.webp' },
-              { name: 'REJA ARRAFI', role: 'Developer', photo: '/team/reja.webp' },
-              { name: 'AIRLANGGA PRADANA PRAKUSA', role: 'Developer', photo: '/team/rangga.webp' },
-              { name: 'SHAFWAN AULIA RAHMAN', role: 'Developer', photo: '/team/shafwan.webp' },
-            ].map((member) => (
-              <motion.div 
-                key={member.name} 
-                variants={{
-                  hidden: { opacity: 0, scale: 0.94, y: 16 },
-                  visible: { opacity: 1, scale: 1, y: 0, transition: { duration: 0.45 } }
-                }}
-                className="w-[calc(50%-8px)] sm:w-[calc(33.333%-16px)] lg:w-[calc(20%-20px)] max-w-[210px] shrink-0 group"
+            <div
+              data-gsap="hero-orb-1"
+              className="absolute -left-24 top-1/4 w-[380px] h-[380px] rounded-full bg-[#C3F266]/10 blur-[110px] will-change-transform"
+            />
+            <div
+              data-gsap="hero-orb-2"
+              className="absolute right-[15%] bottom-[12%] w-[340px] h-[340px] rounded-full bg-[#14B8A6]/12 blur-[120px] will-change-transform"
+            />
+          </div>
+
+          {/* Hero Content Grid */}
+          <div className="relative z-10 max-w-[1200px] w-full mx-auto px-6 pt-10 sm:pt-14 pb-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center flex-1">
+            {/* Left 7 Columns: Editorial Headline & Actions */}
+            <div
+              data-gsap="hero-editorial"
+              className="lg:col-span-7 flex flex-col items-start gap-6 will-change-transform"
+            >
+              {/* Status Badge */}
+              <div
+                data-gsap="hero-badge"
+                role="status"
+                className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[#18241E]/90 border border-[#223029] text-[#E8EEEA] shadow-lg shadow-black/25"
               >
-                <div className="aspect-[3/4] w-full rounded-[24px] sm:rounded-[28px] overflow-hidden mb-3 bg-white/5 border border-white/15 group-hover:border-[#d9f99d]/50 transition-all duration-300 relative shadow-lg shadow-black/40">
-                   <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent z-10 pointer-events-none" />
-                   <img 
-                      src={member.photo} 
-                      alt={member.name} 
+                <span
+                  className="relative flex items-center justify-center w-2 h-2"
+                  aria-hidden="true"
+                >
+                  <span
+                    data-gsap="hero-badge-ring"
+                    className="absolute inset-0 rounded-full bg-[#C3F266]/70"
+                  />
+                  <span className="relative w-2 h-2 rounded-full bg-[#C3F266]" />
+                </span>
+                <span className="text-[12px] leading-[16px] tracking-[0.4px] font-medium">
+                  {isEn ? "Integrated with AI " : "Terintegrasi dengan AI"}
+                </span>
+                <ChevronRight
+                  className="w-3.5 h-3.5 text-[#9BA8A1]"
+                  aria-hidden="true"
+                />
+              </div>
+
+              {/* Display Headline with Masked Word Reveal & SVG Growth Arc */}
+              <h1
+                className="text-[32px] leading-[38px] tracking-[-0.5px] md:text-[80px] md:leading-[90px] md:tracking-[-1.1px] font-normal text-[#E8EEEA] text-balance max-w-[650px]"
+                style={{ fontFamily: '"Alata", sans-serif' }}
+              >
+                {isEn ? (
+                  <>
+                    <MaskedWords text="Health care that" />{" "}
+                    <span className="relative inline-block">
+                      <span className="inline-block overflow-hidden align-bottom pb-[0.08em] -mb-[0.08em]">
+                        <em
+                          data-gsap="hero-word"
+                          className="inline-block italic text-[#C3F266] will-change-transform"
+                          style={{ fontFamily: '"Instrument Serif", serif' }}
+                        >
+                          grows
+                        </em>
+                      </span>
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 180 18"
+                        fill="none"
+                        className="pointer-events-none absolute -bottom-1 left-0 w-full h-3 overflow-visible"
+                      >
+                        <path
+                          data-gsap="hero-growth-arc"
+                          d="M3 13 C 48 2, 124 2, 177 10"
+                          stroke="#C3F266"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </span>{" "}
+                    <MaskedWords text="with your child." />
+                  </>
+                ) : (
+                  <>
+                    <MaskedWords text="Kesehatan yang" />{" "}
+                    <span className="relative inline-block">
+                      <span className="inline-block overflow-hidden align-bottom pb-[0.08em] -mb-[0.08em]">
+                        <em
+                          data-gsap="hero-word"
+                          className="inline-block italic text-[#C3F266] will-change-transform"
+                          style={{ fontFamily: '"Instrument Serif", serif' }}
+                        >
+                          tumbuh
+                        </em>
+                      </span>
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 180 18"
+                        fill="none"
+                        className="pointer-events-none absolute -bottom-1 left-0 w-full h-3 overflow-visible"
+                      >
+                        <path
+                          data-gsap="hero-growth-arc"
+                          d="M3 13 C 48 2, 124 2, 177 10"
+                          stroke="#C3F266"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </span>{" "}
+                    <MaskedWords text="bersama anak Anda." />
+                  </>
+                )}
+              </h1>
+
+              {/* Body Copy */}
+              <p
+                data-gsap="hero-copy"
+                className="text-[16px] leading-[26px] text-[#9BA8A1] max-w-prose text-pretty"
+              >
+                {isEn
+                  ? "A comprehensive platform for parents seeking clarity, speed, and continuous growth in monitoring their child’s development."
+                  : "Platform komprehensif bagi orang tua yang mendambakan kejelasan, kecepatan, dan pertumbuhan berkelanjutan dalam memantau perkembangan buah hati."}
+              </p>
+
+              {/* Primary CTA */}
+              <div
+                data-gsap="hero-cta-wrap"
+                className="flex flex-wrap items-center gap-4 pt-1"
+              >
+                <Link
+                  to="/auth/register"
+                  data-gsap="magnetic-cta"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-[#C3F266] text-[#141F00] font-semibold text-[14px] leading-[20px] hover:bg-[#D6FF86] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C3F266] transition-colors duration-150 ease-out shadow-[0_0_28px_rgba(195,242,102,0.28)] will-change-transform"
+                >
+                  <span>
+                    {isEn ? "Start Free Screening" : "Mulai Evaluasi Gratis"}
+                  </span>
+                  <ArrowRight
+                    data-gsap="magnetic-arrow"
+                    className="w-4 h-4"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </div>
+            </div>
+
+            {/* Right 5 Columns: Open Visual Breathing Room for the App Video Showcase */}
+            <div className="lg:col-span-5 hidden lg:flex flex-col items-end justify-end h-full min-h-[360px]" />
+          </div>
+
+          {/* Bottom Hero Bar: Trust Indicators (Left) + Video Showcase Controls (Right) */}
+          <div className="relative z-10 max-w-[1200px] w-full mx-auto px-6 pb-8 pt-4 border-t border-[#223029]/60 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            {/* Trust Indicators */}
+            <div className="flex flex-wrap items-center gap-6">
+              <div
+                data-gsap="hero-trust-item"
+                className="flex items-center gap-1.5 text-[#9BA8A1]"
+              >
+                <CheckCircle2
+                  className="w-4 h-4 text-[#C3F266]"
+                  aria-hidden="true"
+                />
+                <span className="text-[12px] leading-[16px] tracking-[0.4px] font-medium text-[#E8EEEA]">
+                  {isEn ? "Free to use" : "Gratis digunakan"}
+                </span>
+              </div>
+              <div
+                data-gsap="hero-trust-item"
+                className="flex items-center gap-1.5 text-[#9BA8A1]"
+              >
+                <CheckCircle2
+                  className="w-4 h-4 text-[#C3F266]"
+                  aria-hidden="true"
+                />
+                <span className="text-[12px] leading-[16px] tracking-[0.4px] font-medium text-[#E8EEEA]">
+                  {isEn ? "Fast consultation" : "Konsultasi cepat"}
+                </span>
+              </div>
+              <div
+                data-gsap="hero-trust-item"
+                className="flex items-center gap-1.5 text-[#9BA8A1]"
+              >
+                <CheckCircle2
+                  className="w-4 h-4 text-[#C3F266]"
+                  aria-hidden="true"
+                />
+                <span className="text-[12px] leading-[16px] tracking-[0.4px] font-medium text-[#E8EEEA]">
+                  {isEn ? "Accurate results" : "Hasil akurat"}
+                </span>
+              </div>
+            </div>
+
+            {/* Video Showcase Chapter & Playback Bar */}
+            <div
+              data-gsap="hero-chapter-bar"
+              className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-full bg-[#0E1612]/95 border border-[#223029] shadow-lg shadow-black/40"
+            >
+              <button
+                type="button"
+                onClick={handleToggleVideo}
+                aria-label={
+                  isVideoPlaying
+                    ? isEn
+                      ? "Pause showcase video"
+                      : "Jeda video showcase"
+                    : isEn
+                      ? "Play showcase video"
+                      : "Putar video showcase"
+                }
+                className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#18241E] text-[#C3F266] hover:bg-[#202E27] transition-colors cursor-pointer"
+              >
+                {isVideoPlaying ? (
+                  <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <Play className="w-3.5 h-3.5 ml-0.5" aria-hidden="true" />
+                )}
+              </button>
+              <span className="inline-flex items-center gap-1.5 px-1.5">
+                <span
+                  className={cn(
+                    "w-2 h-2 rounded-full bg-[#C3F266]",
+                    isVideoPlaying && !prefersReducedMotion && "animate-pulse",
+                  )}
+                  aria-hidden="true"
+                />
+                <span className="text-[12px] leading-[16px] tracking-[0.4px] font-medium text-[#E8EEEA] tabular-nums">
+                  {showcaseChapters[activeChapterIdx]?.label}
+                </span>
+              </span>
+              <div className="h-4 w-px bg-[#223029]" aria-hidden="true" />
+              <div
+                className="flex items-center gap-1"
+                role="tablist"
+                aria-label={
+                  isEn
+                    ? "App showcase video chapters"
+                    : "Bab video showcase aplikasi"
+                }
+              >
+                {showcaseChapters.map((chapter, idx) => {
+                  const isActive = activeChapterIdx === idx;
+                  return (
+                    <button
+                      key={chapter.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => handleSelectChapter(idx)}
+                      className={cn(
+                        "px-2.5 py-1 rounded-full text-[12px] leading-[16px] tracking-[0.4px] font-medium transition-all duration-150 cursor-pointer",
+                        isActive
+                          ? "bg-[#C3F266] text-[#141F00] shadow-[0_0_12px_rgba(195,242,102,0.4)]"
+                          : "bg-[#18241E] text-[#9BA8A1] hover:text-[#E8EEEA]",
+                      )}
+                    >
+                      {chapter.id}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 2: Fitur Unggulan (Asymmetric Bento Grid Layout) */}
+        <section
+          id="fitur"
+          aria-label={isEn ? "KINDO Features" : "Fitur Kindo"}
+          className="py-16 sm:py-20 border-b border-[#223029] bg-[#080D0B]"
+        >
+          <div className="max-w-[1200px] mx-auto px-6 flex flex-col gap-8">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div
+                data-gsap="fitur-header"
+                className="flex flex-col gap-2 max-w-[540px]"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="text-[12px] leading-[16px] font-medium uppercase tracking-widest text-[#C3F266]">
+                    {isEn ? "Core Features" : "Fitur Utama KINDO"}
+                  </span>
+                  <span
+                    data-gsap="fitur-line"
+                    aria-hidden="true"
+                    className="h-px w-12 bg-gradient-to-r from-[#C3F266] to-transparent"
+                  />
+                </div>
+                <h2
+                  className="text-[26px] leading-[32px] tracking-[-0.25px] md:text-[36px] md:leading-[44px] md:tracking-[-0.5px] font-normal text-[#E8EEEA] text-balance"
+                  style={{ fontFamily: '"Alata", sans-serif' }}
+                >
+                  {isEn
+                    ? "Measurable child growth monitoring."
+                    : "Pemantauan tumbuh kembang yang terukur."}
+                </h2>
+              </div>
+              <p
+                data-gsap="fitur-header"
+                className="text-[14px] leading-[22px] text-[#9BA8A1] max-w-[380px] text-pretty"
+              >
+                {isEn
+                  ? "Designed so parents can detect signs of developmental delay earlier and take calm, informed medical steps."
+                  : "Dirancang agar orang tua dapat mendeteksi tanda penyimpangan lebih awal dan mengambil langkah medis dengan tenang."}
+              </p>
+            </div>
+
+            {/* Bento Grid: 7 Cols Primary Feature + 5 Cols Stacked Features */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+              {/* Featured Card 1: Kuisioner Akurat */}
+              <article
+                data-gsap="bento-card"
+                className="group relative overflow-hidden lg:col-span-7 flex flex-col justify-between gap-6 p-8 rounded-3xl bg-[#0E1612] border border-[#223029] hover:border-[#3A5245] transition-colors duration-300"
+              >
+                {/* Cursor-follow radial spotlight */}
+                <div
+                  data-gsap="bento-spotlight"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 opacity-0 transition-opacity"
+                  style={{
+                    background:
+                      "radial-gradient(420px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(195, 242, 102, 0.08), transparent 70%)",
+                  }}
+                />
+
+                <div className="relative z-10 flex flex-col gap-4">
+                  <header className="flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-2">
+                      <div className="w-10 h-10 rounded-full bg-[#18241E] border border-[#223029] flex items-center justify-center text-[#C3F266] group-hover:scale-105 transition-transform duration-300">
+                        <LineChart className="w-5 h-5" aria-hidden="true" />
+                      </div>
+                      <h3 className="text-[18px] leading-[26px] font-semibold text-[#E8EEEA]">
+                        {isEn ? "Accurate Questionnaire" : "Kuisioner Akurat"}
+                      </h3>
+                    </div>
+                    <span className="px-3 py-1 rounded-full bg-[#18241E] border border-[#223029] text-[12px] leading-[16px] tracking-[0.4px] font-medium text-[#9BA8A1] tabular-nums">
+                      0–<span data-gsap="age-counter">6</span>{" "}
+                      {isEn ? "Years" : "Tahun"}
+                    </span>
+                  </header>
+                  <p className="text-[14px] leading-[22px] text-[#9BA8A1] max-w-prose text-pretty">
+                    {isEn
+                      ? "Questions tailored to specific age ranges from 0 months to 6 years to detect growth and developmental deviations early."
+                      : "Pertanyaan disesuaikan dengan rentang usia spesifik dari 0 bulan hingga 6 tahun untuk mendeteksi penyimpangan pertumbuhan dan perkembangan sejak dini."}
+                  </p>
+                </div>
+
+                <div className="relative z-10 rounded-[20px] overflow-hidden border border-[#223029] bg-[#121C17]">
+                  <div
+                    data-gsap="bento-shimmer"
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 w-1/3 z-20 -skew-x-12 bg-gradient-to-r from-transparent via-[#C3F266]/15 to-transparent opacity-0"
+                  />
+                  <img
+                    data-gsap="bento-preview-img"
+                    src="/illustrations/feature-kuisioner.webp"
+                    alt={
+                      isEn
+                        ? "KINDO KPSP questionnaire interface preview"
+                        : "Pratinjau antarmuka kuisioner KPSP KINDO"
+                    }
+                    decoding="async"
+                    className="w-full h-auto block will-change-transform group-hover:scale-[1.02] transition-transform duration-500"
+                  />
+                </div>
+              </article>
+
+              {/* Right Column: Analisis Cerdas + Konsultasi Nakes */}
+              <div className="lg:col-span-5 flex flex-col gap-6">
+                {/* Card 2: Analisis Cerdas */}
+                <article
+                  data-gsap="bento-card"
+                  className="group relative overflow-hidden flex-1 flex flex-col justify-between gap-4 p-6 rounded-3xl bg-[#0E1612] border border-[#223029] hover:border-[#3A5245] transition-colors duration-300"
+                >
+                  <div
+                    data-gsap="bento-spotlight"
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 opacity-0 transition-opacity"
+                    style={{
+                      background:
+                        "radial-gradient(360px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(195, 242, 102, 0.08), transparent 70%)",
+                    }}
+                  />
+
+                  <div className="relative z-10 flex flex-col gap-2">
+                    <header className="flex items-center gap-2">
+                      <div className="w-10 h-10 rounded-full bg-[#18241E] border border-[#223029] flex items-center justify-center text-[#C3F266] group-hover:rotate-12 transition-transform duration-300">
+                        <Sparkles className="w-5 h-5" aria-hidden="true" />
+                      </div>
+                      <h3 className="text-[18px] leading-[26px] font-semibold text-[#E8EEEA]">
+                        {isEn ? "Smart Analysis" : "Analisis Cerdas"}
+                      </h3>
+                    </header>
+                    <p className="text-[14px] leading-[22px] text-[#9BA8A1] text-pretty">
+                      {isEn
+                        ? "AI guidance that cuts through confusion and highlights key insights for corrective action."
+                        : "Bantuan AI yang memotong kebingungan dan menyoroti wawasan penting untuk tindakan perbaikan."}
+                    </p>
+                  </div>
+
+                  {/* Optimal Gauge Indicator + Sparkline */}
+                  <div className="relative z-10 p-4 rounded-[20px] bg-[#121C17] border border-[#223029] flex flex-col gap-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[12px] leading-[16px] tracking-[0.4px] font-medium text-[#9BA8A1]">
+                        {isEn ? "Development Index" : "Indeks Perkembangan"}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span
+                          data-gsap="gauge-value"
+                          className="text-[12px] font-mono tabular-nums font-semibold text-[#E8EEEA]"
+                        >
+                          86%
+                        </span>
+                        <span
+                          data-gsap="gauge-badge"
+                          role="status"
+                          className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-[#C3F266] text-[#141F00] text-[12px] leading-[16px] tracking-[0.4px] font-medium"
+                        >
+                          Optimal
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Living SVG Growth Trend Line */}
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 260 32"
+                      fill="none"
+                      className="w-full h-7 overflow-visible"
+                    >
+                      <path
+                        d="M2 27 C 46 25, 76 18, 120 19 C 164 20, 200 7, 256 4"
+                        stroke="rgba(195, 242, 102, 0.14)"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                      />
+                      <path
+                        data-gsap="sparkline-path"
+                        d="M2 27 C 46 25, 76 18, 120 19 C 164 20, 200 7, 256 4"
+                        stroke="#C3F266"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                      />
+                      <circle cx="256" cy="4" r="3.5" fill="#C3F266" />
+                    </svg>
+
+                    <div className="relative w-full h-2 rounded-full bg-[#202E27] overflow-hidden">
+                      <div
+                        data-gsap="gauge-fill"
+                        className="w-full h-full rounded-full bg-gradient-to-r from-[#14B8A6] to-[#C3F266] origin-left"
+                        style={{ transform: "scaleX(0.86)" }}
+                      />
+                    </div>
+                  </div>
+                </article>
+
+                {/* Card 3: Konsultasi Nakes */}
+                <article
+                  data-gsap="bento-card"
+                  className="group relative overflow-hidden flex-1 flex flex-col justify-between gap-4 p-6 rounded-3xl bg-[#0E1612] border border-[#223029] hover:border-[#3A5245] transition-colors duration-300"
+                >
+                  <div
+                    data-gsap="bento-spotlight"
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 opacity-0 transition-opacity"
+                    style={{
+                      background:
+                        "radial-gradient(360px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(195, 242, 102, 0.08), transparent 70%)",
+                    }}
+                  />
+
+                  <div className="relative z-10 flex flex-col gap-2">
+                    <header className="flex items-center gap-2">
+                      <div className="w-10 h-10 rounded-full bg-[#18241E] border border-[#223029] flex items-center justify-center text-[#C3F266]">
+                        <ShieldCheck className="w-5 h-5" aria-hidden="true" />
+                      </div>
+                      <h3 className="text-[18px] leading-[26px] font-semibold text-[#E8EEEA]">
+                        {isEn ? "Health Consultation" : "Konsultasi Nakes"}
+                      </h3>
+                    </header>
+                    <p className="text-[14px] leading-[22px] text-[#9BA8A1] text-pretty">
+                      {isEn
+                        ? "Connect with midwives and doctors so you can act quickly without hesitation."
+                        : "Terhubung dengan bidan dan dokter sehingga Anda dapat bergerak cepat, tanpa risiko keraguan."}
+                    </p>
+                  </div>
+
+                  <div className="relative z-10 p-4 rounded-[20px] bg-[#121C17] border border-[#223029] group-hover:border-[#3A5245] flex items-center justify-between transition-colors duration-300">
+                    <div className="flex items-center gap-2.5">
+                      <span data-gsap="nakes-pulse" className="inline-flex">
+                        <Stethoscope
+                          className="w-4 h-4 text-[#C3F266] shrink-0"
+                          aria-hidden="true"
+                        />
+                      </span>
+                      <span className="text-[12px] leading-[16px] tracking-[0.4px] font-medium text-[#E8EEEA]">
+                        {isEn
+                          ? "Certified Midwives & Pediatricians"
+                          : "Bidan & Dokter Anak Tersertifikasi"}
+                      </span>
+                    </div>
+                    <ArrowRight
+                      className="w-4 h-4 text-[#9BA8A1] group-hover:text-[#C3F266] group-hover:translate-x-1 transition-all duration-200 shrink-0"
+                      aria-hidden="true"
+                    />
+                  </div>
+                </article>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 3: Cara Kerja (2-Column Editorial Split + Scroll-Driven Growth Spine) */}
+        <section
+          id="cara-kerja"
+          aria-label={isEn ? "How KINDO Works" : "Cara Kerja Kindo"}
+          className="py-16 sm:py-20 border-b border-[#223029] bg-[#060A08]"
+        >
+          <div className="max-w-[1200px] mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left 5 Cols */}
+            <div
+              data-gsap="steps-intro"
+              className="lg:col-span-5 flex flex-col gap-4 lg:sticky lg:top-28"
+            >
+              <h2
+                className="text-[26px] leading-[32px] tracking-[-0.25px] md:text-[36px] md:leading-[44px] md:tracking-[-0.5px] font-normal text-[#E8EEEA] text-balance"
+                style={{ fontFamily: '"Alata", sans-serif' }}
+              >
+                {isEn
+                  ? "Simple, Safe & Fast Process."
+                  : "Proses yang Mudah, Aman & Cepat."}
+              </h2>
+              <p className="text-[16px] leading-[26px] text-[#9BA8A1] text-pretty">
+                {isEn
+                  ? "Our platform helps reduce parent confusion when reading the Maternal and Child Health (KIA) handbook by digitizing checks so every evaluation can be done right from home."
+                  : "Platform kami ditujukan mereduksi kebingungan orang tua saat membaca buku KIA (Kesehatan Ibu dan Anak). Kami mendigitalisasikan proses tersebut agar setiap pengecekan bisa dilakukan langsung dari rumah."}
+              </p>
+
+              {/* Live Scroll-Synced Step Indicator */}
+              <div
+                aria-hidden="true"
+                className="hidden lg:flex items-center gap-3 pt-2"
+              >
+                <span className="text-xs font-mono tabular-nums text-[#C3F266] font-semibold">
+                  0{activeStepIdx + 1} / 0{stepsData.length}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {stepsData.map((item, idx) => (
+                    <span
+                      key={item.step}
+                      className={cn(
+                        "h-1.5 rounded-full transition-all duration-300",
+                        idx === activeStepIdx
+                          ? "w-7 bg-[#C3F266] shadow-[0_0_10px_rgba(195,242,102,0.55)]"
+                          : idx < activeStepIdx
+                            ? "w-3 bg-[#14B8A6]"
+                            : "w-3 bg-[#223029]",
+                      )}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Right 7 Cols: 4 Steps with Vertical GSAP Timeline Spine */}
+            <div
+              data-gsap="steps-list"
+              className="lg:col-span-7 relative sm:pl-9 flex flex-col gap-4"
+            >
+              {/* Vertical Timeline Track + Scrubbed Lime Fill */}
+              <div
+                aria-hidden="true"
+                className="hidden sm:block absolute left-[11px] top-6 bottom-6 w-[2px] rounded-full bg-[#223029] overflow-hidden"
+              >
+                <div
+                  data-gsap="timeline-fill"
+                  className="w-full h-full bg-gradient-to-b from-[#14B8A6] via-[#C3F266] to-[#d9f99d] origin-top"
+                />
+              </div>
+
+              {stepsData.map((item, idx) => {
+                const isActive = activeStepIdx === idx;
+                const isPassed = activeStepIdx > idx;
+                return (
+                  <div
+                    key={item.step}
+                    data-gsap="step-card"
+                    className={cn(
+                      "relative flex items-start gap-6 p-6 rounded-[20px] bg-[#0E1612] border transition-[background-color,border-color,box-shadow] duration-300 ease-out",
+                      isActive
+                        ? "bg-[#121C17] border-[#C3F266]/45 shadow-[0_12px_36px_rgba(0,0,0,0.45)]"
+                        : "border-[#223029] hover:bg-[#121C17] hover:border-[#5E6E66]",
+                    )}
+                  >
+                    {/* Milestone Node Dot on Timeline */}
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "hidden sm:flex absolute -left-[33px] top-7 w-4 h-4 rounded-full border-2 items-center justify-center transition-all duration-300",
+                        isActive
+                          ? "border-[#C3F266] bg-[#050A07] scale-110 shadow-[0_0_14px_rgba(195,242,102,0.7)]"
+                          : isPassed
+                            ? "border-[#14B8A6] bg-[#14B8A6]/30"
+                            : "border-[#223029] bg-[#060A08]",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "w-1.5 h-1.5 rounded-full transition-transform duration-300",
+                          isActive
+                            ? "bg-[#C3F266] scale-100"
+                            : isPassed
+                              ? "bg-[#14B8A6] scale-90"
+                              : "bg-[#5E6E66] scale-50",
+                        )}
+                      />
+                    </span>
+
+                    <span
+                      className={cn(
+                        "text-[22px] leading-[28px] tracking-[-0.2px] tabular-nums pt-0.5 transition-colors duration-300",
+                        isActive ? "text-[#C3F266]" : "text-[#C3F266]/70",
+                      )}
+                      style={{ fontFamily: '"Alata", sans-serif' }}
+                    >
+                      {item.step}
+                    </span>
+                    <div className="flex flex-col gap-1">
+                      <h3 className="text-[16px] leading-[24px] font-semibold text-[#E8EEEA]">
+                        {item.title}
+                      </h3>
+                      <p className="text-[14px] leading-[22px] text-[#9BA8A1]">
+                        {item.desc}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* Our Team */}
+        <section
+          id="tim-kami"
+          aria-label={isEn ? "KINDO Development Team" : "Tim Pengembang Kindo"}
+          className="py-20 sm:py-32 relative z-10 border-t border-white/10"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 text-center">
+            <div
+              data-gsap="team-header"
+              className="max-w-2xl mx-auto mb-12 sm:mb-16"
+            >
+              <h2 className="text-3xl sm:text-4xl font-medium tracking-tight mb-4 text-white">
+                {isEn
+                  ? "Built by Our Dedicated Team"
+                  : "Dikembangkan Oleh Tim Kindo UMS"}
+              </h2>
+              <p className="text-base text-white/80 leading-relaxed">
+                {isEn
+                  ? "Students of Universitas Muhammadiyah Surakarta (UMS) dedicated to advancing early childhood health monitoring."
+                  : "Mahasiswa Universitas Muhammadiyah Surakarta (UMS) mendedikasikan platform ini demi kesehatan dan deteksi dini tumbuh kembang anak Indonesia."}
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-3.5 sm:gap-6 max-w-6xl mx-auto">
+              {[
+                {
+                  name: "ASROFI NOOR MASITHOH",
+                  role: "Project Leader",
+                  photo: "/team/asrofi.webp",
+                },
+                {
+                  name: "PUTRI AZZAHRA NAMORA",
+                  role: "Project Assistant",
+                  photo: "/team/putri.webp",
+                },
+                {
+                  name: "REJA ARRAFI",
+                  role: "Project Assistant",
+                  photo: "/team/reja.webp",
+                },
+                {
+                  name: "AIRLANGGA PRADANA PRAKUSA",
+                  role: "Fullstack Developer",
+                  photo: "/team/rangga.webp",
+                },
+                {
+                  name: "SHAFWAN AULIA RAHMAN",
+                  role: "UI/UX Developer",
+                  photo: "/team/shafwan.webp",
+                },
+              ].map((member) => (
+                <div
+                  key={member.name}
+                  data-gsap="team-card"
+                  className="w-[calc(50%-8px)] sm:w-[calc(33.333%-16px)] lg:w-[calc(20%-20px)] max-w-[210px] shrink-0 group"
+                >
+                  <div
+                    data-gsap="team-card-inner"
+                    className="aspect-[3/4] w-full rounded-[24px] sm:rounded-[28px] overflow-hidden mb-3 bg-white/5 border border-white/15 group-hover:border-[#d9f99d]/60 transition-colors duration-300 relative shadow-lg shadow-black/40 will-change-transform"
+                  >
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent z-10 pointer-events-none" />
+                    <img
+                      src={member.photo}
+                      alt={member.name}
                       className="w-full h-full object-cover object-top grayscale opacity-80 group-hover:grayscale-0 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
                       loading="lazy"
                     />
-                    <div className="absolute bottom-3.5 inset-x-3.5 z-20 text-left">
+                    <div
+                      className="absolute bottom-3.5 inset-x-3.5 z-20 text-left"
+                      style={{ transform: "translateZ(24px)" }}
+                    >
                       <h3 className="text-xs sm:text-sm font-semibold text-white tracking-tight leading-snug mb-1">
                         {member.name}
                       </h3>
@@ -575,56 +1208,109 @@ export default function LandingView() {
                         {member.role}
                       </p>
                     </div>
+                  </div>
                 </div>
-              </motion.div>
-            ))}
-          </motion.div>
-        </div>
-      </section>
+              ))}
+            </div>
+          </div>
+        </section>
       </main>
 
       {/* Footer */}
-      <footer className="py-12 pb-[calc(3rem+env(safe-area-inset-bottom,0px))] border-t border-white/10 relative z-10 bg-black/30 text-center flex flex-col items-center" aria-label={isEn ? 'KINDO Footer' : 'Footer Kindo'}>
-        <p className="text-xs tracking-widest uppercase text-white/70 font-semibold mb-8">
-          {isEn ? 'Supported by Academic Institution' : 'Didukung oleh Institusi Besar'}
+      <footer
+        data-gsap="landing-footer"
+        className="py-12 pb-[calc(3rem+env(safe-area-inset-bottom,0px))] border-t border-white/10 relative z-10 bg-black/30 text-center flex flex-col items-center"
+        aria-label={isEn ? "KINDO Footer" : "Footer Kindo"}
+      >
+        <p
+          data-gsap="footer-reveal"
+          className="text-xs tracking-widest uppercase text-white/70 font-semibold mb-8"
+        >
+          {isEn
+            ? "Supported by Academic Institution"
+            : "Didukung oleh Institusi Besar"}
         </p>
-        <div className="flex flex-wrap justify-center items-center gap-8 sm:gap-16 opacity-80 hover:opacity-100 transition-all duration-500 mb-14 px-6">
-           <a
-             href="https://www.ums.ac.id/"
-             target="_blank"
-             rel="noopener noreferrer"
-             aria-label="Situs resmi Universitas Muhammadiyah Surakarta (UMS)"
-             className="min-h-11 inline-flex flex-col items-center gap-2.5 px-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d9f99d] rounded-lg"
-           >
-             <img src="https://res.cloudinary.com/airlanggapradana/image/upload/v1779886057/Resmi_Logo_UMS_White_FullText_1_pygmt0.webp" alt="Logo Universitas Muhammadiyah Surakarta (UMS)" width={160} height={40} loading="lazy" className="h-10 w-auto object-contain brightness-0 invert" />
-             <span className="text-xs font-medium text-white/80">Universitas Muhammadiyah Surakarta (UMS)</span>
-           </a>
+        <div
+          data-gsap="footer-reveal"
+          className="flex flex-wrap justify-center items-center gap-8 sm:gap-16 opacity-80 hover:opacity-100 transition-all duration-500 mb-14 px-6"
+        >
+          <a
+            href="https://www.ums.ac.id/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Situs resmi Universitas Muhammadiyah Surakarta (UMS)"
+            className="min-h-11 inline-flex flex-col items-center gap-2.5 px-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d9f99d] rounded-lg"
+          >
+            <img
+              src="https://res.cloudinary.com/airlanggapradana/image/upload/v1779886057/Resmi_Logo_UMS_White_FullText_1_pygmt0.webp"
+              alt="Logo Universitas Muhammadiyah Surakarta (UMS)"
+              width={160}
+              height={40}
+              loading="lazy"
+              className="h-10 w-auto object-contain brightness-0 invert"
+            />
+            <span className="text-xs font-medium text-white/80">
+              Universitas Muhammadiyah Surakarta (UMS)
+            </span>
+          </a>
         </div>
-        
-        <div className="w-full max-w-5xl border-t border-white/15 pt-8 flex flex-col sm:flex-row justify-between items-center gap-4 px-6 text-xs sm:text-sm text-white/75">
-           <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-md bg-white/95 p-0.5 flex items-center justify-center shrink-0">
-                <img src={KINDO_LOGO_URL} alt="Logo Kindo UMS" width={24} height={24} loading="lazy" className="w-full h-full object-contain" referrerPolicy="no-referrer" />
-              </div>
-              <span>© {new Date().getFullYear()} Kindo UMS — Universitas Muhammadiyah Surakarta.</span>
-           </div>
-           <nav aria-label={isEn ? 'Footer links' : 'Tautan footer'} className="flex flex-wrap justify-center items-center gap-x-5 gap-y-1">
-             <Link to="/panduan" className="min-h-11 inline-flex items-center text-sm font-semibold text-white/90 hover:text-white transition-colors">
-               {isEn ? 'User Guide' : 'Buku Panduan'}
-             </Link>
-             <Link to="/auth/login" className="min-h-11 inline-flex items-center text-white/80 hover:text-white transition-colors">
-               {isEn ? 'Sign In' : 'Masuk'}
-             </Link>
-             <Link to="/auth/register" className="min-h-11 inline-flex items-center text-white/80 hover:text-white transition-colors">
-               {isEn ? 'Register' : 'Daftar Akun'}
-             </Link>
-             <Link to="/privacy-policy" className="min-h-11 inline-flex items-center text-white/80 hover:text-white transition-colors">
-               {isEn ? 'Privacy Policy' : 'Kebijakan Privasi'}
-             </Link>
-             <Link to="/terms-of-service" className="min-h-11 inline-flex items-center text-white/80 hover:text-white transition-colors">
-               {isEn ? 'Terms of Service' : 'Syarat dan Ketentuan'}
-             </Link>
-           </nav>
+
+        <div
+          data-gsap="footer-reveal"
+          className="w-full max-w-5xl border-t border-white/15 pt-8 flex flex-col sm:flex-row justify-between items-center gap-4 px-6 text-xs sm:text-sm text-white/75"
+        >
+          <div className="flex items-center gap-2">
+            <div className="w-6 h-6 rounded-md bg-white/95 p-0.5 flex items-center justify-center shrink-0">
+              <img
+                src={KINDO_LOGO_URL}
+                alt="Logo Kindo UMS"
+                width={24}
+                height={24}
+                loading="lazy"
+                className="w-full h-full object-contain"
+                referrerPolicy="no-referrer"
+              />
+            </div>
+            <span>
+              © {new Date().getFullYear()} Kindo UMS — Universitas Muhammadiyah
+              Surakarta.
+            </span>
+          </div>
+          <nav
+            aria-label={isEn ? "Footer links" : "Tautan footer"}
+            className="flex flex-wrap justify-center items-center gap-x-5 gap-y-1"
+          >
+            <Link
+              to="/panduan"
+              className="min-h-11 inline-flex items-center text-sm font-semibold text-white/90 hover:text-white transition-colors"
+            >
+              {isEn ? "User Guide" : "Buku Panduan"}
+            </Link>
+            <Link
+              to="/auth/login"
+              className="min-h-11 inline-flex items-center text-white/80 hover:text-white transition-colors"
+            >
+              {isEn ? "Sign In" : "Masuk"}
+            </Link>
+            <Link
+              to="/auth/register"
+              className="min-h-11 inline-flex items-center text-white/80 hover:text-white transition-colors"
+            >
+              {isEn ? "Register" : "Daftar Akun"}
+            </Link>
+            <Link
+              to="/privacy-policy"
+              className="min-h-11 inline-flex items-center text-white/80 hover:text-white transition-colors"
+            >
+              {isEn ? "Privacy Policy" : "Kebijakan Privasi"}
+            </Link>
+            <Link
+              to="/terms-of-service"
+              className="min-h-11 inline-flex items-center text-white/80 hover:text-white transition-colors"
+            >
+              {isEn ? "Terms of Service" : "Syarat dan Ketentuan"}
+            </Link>
+          </nav>
         </div>
       </footer>
     </div>
