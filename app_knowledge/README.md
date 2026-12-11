@@ -25,6 +25,8 @@ Folder `app_knowledge/` berisi kumpulan dokumen Markdown terstruktur yang disusu
 | 7 | `07_panduan_nakes_dan_admin.md` | `role_guides` | `nakes`, `admin` | Panduan Nakes (verifikasi SIP, KPI, triage prioritas skor terendah, klaim pasien, Konsultasi Pasien) & Admin (verifikasi Nakes, tambah Nakes otomatis terverifikasi, audit logs). |
 | 8 | `08_privasi_ketentuan_dan_batasan_medis.md` | `legal_and_safety` | `all`, `orang_tua`, `nakes`, `admin` | Kebijakan Privasi, Syarat & Ketentuan, keamanan Firebase Firestore, hak pengguna, Disclaimer Medis, eskalasi darurat 119/IGD. |
 | 9 | `09_faq_dan_troubleshooting.md` | `faq_troubleshooting` | `all`, `orang_tua`, `nakes`, `admin` | Tanya-jawab umum dan solusi kendala teknis yang paling sering dialami pengguna. |
+| 10 | `10_tentang_asisten_ai_kinar.md` | `assistant` | `all`, `orang_tua`, `nakes`, `admin` | Identitas, asal-usul nama, kemampuan (teks & Suara Live), teknologi, batasan medis, dan panduan penggunaan Kinar. |
+| 11 | `11_pengetahuan_tumbuh_kembang_anak_dan_kpsp.md` | `child_development_kpsp` | `all`, `orang_tua`, `nakes` | Konsep tumbuh kembang, 1000 HPK, SDIDTK, aturan pembulatan & usia koreksi KPSP, kode S/M/P, milestones, red flags IDAI, temuan jurnal ilmiah, dan FAQ KPSP. |
 
 ## Rekomendasi Teknis Implementasi RAG
 

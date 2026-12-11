@@ -100,6 +100,7 @@ function slugify(value: string): string {
 
 function cleanInlineMarkdown(text: string): string {
   return text
+    .replace(/<br\s*\/?>/gi, '; ')
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/(?<!\w)\*([^*\n]+)\*(?!\w)/g, '$1')
@@ -169,7 +170,7 @@ interface RawSection {
   content: string;
 }
 
-const WRAPPER_H2 = /^(pertanyaan umum|pemecahan masalah|bagian \d+|struktur fitur)/i;
+const WRAPPER_H2 = /^(?:\d+\.\s*)?(pertanyaan umum|pertanyaan yang sering diajukan|pemecahan masalah|bagian \d+|struktur fitur)/i;
 const KEEP_TOGETHER_H3 = /^(langkah|tahap|step)\s+\d+|^\d+\.\s+/i;
 
 function splitMarkdownSections(body: string, fallbackTitle: string): RawSection[] {
@@ -279,6 +280,22 @@ const SYNONYM_HINTS: [RegExp, string[]][] = [
   [/kebijakan privasi|keamanan data|hak pengguna/i, ['privasi', 'kebijakan privasi', 'keamanan data', 'data pribadi', 'hapus akun']],
   [/syarat dan ketentuan/i, ['syarat dan ketentuan', 'ketentuan layanan', 'hak cipta']],
   [/batasan medis|medical disclaimer|gawat darurat/i, ['disclaimer medis', 'bukan diagnosis', 'darurat', '119', 'igd']],
+  [/perbedaan pertumbuhan dan perkembangan/i, ['pertumbuhan', 'perkembangan', 'bedanya pertumbuhan dan perkembangan', 'perbedaan pertumbuhan dan perkembangan', 'growth', 'development', 'kuantitatif', 'kualitatif']],
+  [/1000 hari pertama kehidupan|1000 hpk/i, ['1000 hpk', 'seribu hari pertama', 'golden period', 'masa emas', '270 hari', '730 hari']],
+  [/program sdidtk/i, ['sdidtk', 'stimulasi deteksi dan intervensi dini tumbuh kembang', 'tdd', 'tdl']],
+  [/definisi dan tujuan kpsp/i, ['pengertian kpsp', 'definisi kpsp', 'tujuan kpsp', 'apa itu kpsp']],
+  [/jadwal skrining kpsp rutin/i, ['jadwal skrining kpsp', 'jadwal kpsp rutin', 'kapan skrining kpsp', '3 bulan sekali', '6 bulan sekali']],
+  [/persiapan dan alat bantu pemeriksaan kpsp umum/i, ['alat bantu kpsp', 'persiapan pemeriksaan kpsp']],
+  [/aturan perhitungan usia anak dan bayi prematur/i, ['hitung usia kpsp', 'perhitungan usia', 'pembulatan usia', 'usia koreksi', 'bayi prematur', 'prematur', '16 hari', '15 hari']],
+  [/jenis pertanyaan dalam kpsp/i, ['jenis pertanyaan kpsp', 'instruksi kpsp']],
+  [/interpretasi hasil dan intervensi kpsp \(kode s, m, p\)/i, ['kode s m p', 'kode s', 'kode m', 'kode p', 'periksa ulang 2 minggu', '2 minggu kemudian', 'intervensi kpsp']],
+  [/ringkasan tahapan perkembangan \(milestones\)/i, ['milestone', 'milestones', 'tahapan perkembangan', 'perkembangan bayi', 'perkembangan balita', 'tengkurap', 'duduk', 'merangkak', 'berjalan']],
+  [/red flags motorik kasar/i, ['red flags', 'red flag', 'tanda bahaya', 'red flags motorik', 'tanda bahaya motorik', 'hipertonia', 'hipotonia', 'tonus otot', 'refleks primitif', 'handedness', 'mengepal']],
+  [/red flags bicara, bahasa, dan kognitif/i, ['red flags', 'red flag', 'tanda bahaya', 'red flags bicara', 'tanda bahaya bicara', 'terlambat bicara', 'speech delay', 'babbling', 'joint attention', 'kontak mata', 'membeo', 'bermain pura-pura']],
+  [/temuan jurnal ilmiah/i, ['jurnal kpsp', 'penelitian kpsp', 'riset kpsp', 'efektivitas kpsp', 'sensitivitas kpsp', 'spesifisitas kpsp', 'dhamayanti', 'denver ii', 'anjarwati', 'underdetection']],
+  [/daftar referensi tumbuh kembang/i, ['referensi kpsp', 'daftar referensi', 'daftar pustaka', 'sumber ilmiah']],
+  [/apakah orang tua bisa melakukan kpsp sendiri di rumah/i, ['kpsp di rumah', 'kpsp sendiri', 'skrining sendiri di rumah']],
+  [/usia anak 10 bulan/i, ['di luar jadwal kpsp', 'usia 10 bulan', 'khawatir keterlambatan']],
 ];
 
 const ASSISTANT_SYNONYM_HINTS: [RegExp, string[]][] = [
@@ -427,9 +444,11 @@ function inferAction(file: string, title: string, _content: string, category?: s
   if (category === 'legal_and_safety') {
     return /batasan medis|disclaimer/.test(heading) ? 'open_consultation' : null;
   }
-  if (/tim pengembang|biaya layanan|berbayar|apa itu kindo|masalah yang diselesaikan|dwibahasa|ganti bahasa|mode gelap|dark mode|navigasi|keluar|logout|mendaftar|pendaftaran|kendala umum|peran pengguna/.test(heading)) {
+  if (/tim pengembang|biaya layanan|berbayar|apa itu kindo|masalah yang diselesaikan|dwibahasa|ganti bahasa|mode gelap|dark mode|navigasi|keluar|logout|mendaftar|pendaftaran|kendala umum|peran pengguna|jurnal ilmiah|daftar referensi/.test(heading)) {
     return null;
   }
+  if (/red flags|tanda bahaya/.test(heading)) return 'open_consultation';
+  if (/pertumbuhan dan perkembangan|1000 hpk|sdidtk|milestones|tahapan perkembangan/.test(heading)) return 'open_education';
   if (/tambah anak|menambahkan lebih dari satu anak|membuat profil anak|multi-profil|child switcher/.test(heading)) return 'open_onboarding';
   if (/puskesmas|rute berkendara|deteksi lokasi/.test(heading)) return 'open_puskesmas';
   if (/konsultasi|telekonsultasi|rujukan|chat ke dokter|klaim pasien|mengklai/.test(heading)) return 'open_consultation';

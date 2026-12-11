@@ -66,6 +66,15 @@ const markdownQa: [string, RegExp][] = [
   ['Siapa yang membuat kamu?', /Universitas Muhammadiyah Surakarta|UMS|Google Gemini/i],
   ['Apakah kamu dokter?', /Bukan Pengganti Dokter|diagnosis/i],
   ['Cara pakai Kinar bagaimana?', /Tanya Kinar|Suara Live/i],
+  ['Apa bedanya pertumbuhan dan perkembangan?', /kuantitatif.*kualitatif/is],
+  ['Apa itu 1000 HPK?', /270 hari.*730 hari|golden period/is],
+  ['Apa itu program SDIDTK?', /Stimulasi.*Deteksi Dini.*Intervensi Dini/is],
+  ['Bagaimana aturan pembulatan usia dan bayi prematur di KPSP?', /16 hari.*15 hari.*usia koreksi/is],
+  ['Apa saja red flags motorik kasar anak menurut IDAI?', /hipertonia|hipotonia|refleks primitif/i],
+  ['Apa tanda bahaya bicara dan bahasa anak?', /babbling|joint attention|kontak mata/i],
+  ['Berapa sensitivitas dan spesifisitas KPSP menurut jurnal penelitian?', /60%.*92%|Dhamayanti/is],
+  ['Apakah orang tua bisa melakukan KPSP sendiri di rumah?', /pengamatan awal|tenaga kesehatan/i],
+  ['Bagaimana jika usia anak 10 bulan tetapi khawatir ada keterlambatan?', /9 bulan/i],
 ];
 for (const [message, expected] of markdownQa) test(`Markdown KB: ${message}`, async () => {
   const result = await ask(message);
@@ -102,7 +111,8 @@ test('snapshot is current, parses all 9 markdown files, and contains 16 forms of
   assert.equal(snapshot.forms.length, 16);
   assert.equal(snapshot.forms.every(form => form.questions.length === 10), true);
   const sourceFiles = new Set(snapshot.documents.map(doc => doc.sourceFile));
-  assert.ok(sourceFiles.size >= 9);
+  assert.ok(sourceFiles.size >= 11);
+  assert.ok(sourceFiles.has('11_pengetahuan_tumbuh_kembang_anak_dan_kpsp.md'));
   assert.ok(!sourceFiles.has('README.md'));
   assert.ok(!sourceFiles.has('RUSDI_INTEGRATION.md'));
 });

@@ -109,6 +109,19 @@ const QUERY_SYNONYMS: Record<string, string[]> = {
   teknologi: ['gemini', 'ai', 'pembuat', 'sumber'],
   dibuat: ['pembuat', 'pengembang', 'developer', 'dirancang'],
   menciptakan: ['pembuat', 'pengembang', 'developer'],
+  jurnal: ['penelitian', 'riset', 'ilmiah', 'dhamayanti'],
+  penelitian: ['jurnal', 'riset', 'ilmiah', 'dhamayanti'],
+  prematur: ['koreksi', 'gestasi'],
+  koreksi: ['prematur', 'usia'],
+  milestone: ['milestones', 'tahapan', 'perkembangan'],
+  milestones: ['milestone', 'tahapan', 'perkembangan'],
+  bahaya: ['red', 'flags', 'peringatan'],
+  bedanya: ['perbedaan'],
+  beda: ['perbedaan'],
+  pembulatan: ['perhitungan', 'usia', 'hari'],
+  emas: ['golden', 'hpk', '1000'],
+  sensitivitas: ['spesifisitas', 'dhamayanti', 'denver', 'efektivitas'],
+  spesifisitas: ['sensitivitas', 'dhamayanti', 'denver', 'efektivitas'],
 };
 
 interface IndexedDocument {
@@ -177,7 +190,7 @@ export async function questionnaireStats() {
 }
 
 const GREETING_RE = /^(halo|hai|hello|hi|selamat pagi|selamat siang|selamat sore|selamat malam|siapa kamu|kamu siapa|siapa kinar|siapa rusdi|bisa bantu apa)$/;
-const kindoTopic = /\b(kindo|growthsync|kinar|rusdi|aplikasi|platform|website|situs|web|developer|dev|pengembang|pembuat|pencipta|tim|ums|universitas|surakarta|gratis|biaya|bayar|berbayar|harga|skrining|screening|kpsp|kuesioner|formulir|soal|pdf|csv|dashboard|profil|nakes|puskesmas|faskes|posyandu|edukasi|stimulasi|grafik|kurva|who|kia|stunting|pengukuran|antropometri|berat|tinggi|lingkar|riwayat|login|masuk|logout|keluar|daftar|registrasi|akun|peran|role|rbac|sip|verifikasi|admin|pasien|klaim|rujukan|bahasa|english|inggris|tema|gelap|terang|dark|light|gps|peta|maps|rute|lokasi|laporan|hasil|ekspor|export|download|unduh|cetak|alat|peraga|persiapan|konsultasi|telekonsultasi|chat|pesan|menu|tugas|coming soon|kategori|aspek|domain|skor|sesuai|meragukan|penyimpangan|local engine|gemini|ai|privasi|syarat|ketentuan|keamanan|firestore|hapus|disclaimer|darurat|119|igd|idai|kemenkes|unicef|primaku|sdidtk|balita|anak|anakku|si kecil|buah hati|bayi|orang tua|dokter|bidan|kader|jadwal|timeline|perkembangan|error|kendala|masalah|troubleshooting|faq|kontak|alamat)\b/;
+const kindoTopic = /\b(kindo|growthsync|kinar|rusdi|aplikasi|platform|website|situs|web|developer|dev|pengembang|pembuat|pencipta|tim|ums|universitas|surakarta|gratis|biaya|bayar|berbayar|harga|skrining|screening|kpsp|kuesioner|formulir|soal|pdf|csv|dashboard|profil|nakes|puskesmas|faskes|posyandu|edukasi|stimulasi|grafik|kurva|who|kia|stunting|pengukuran|antropometri|berat|tinggi|lingkar|riwayat|login|masuk|logout|keluar|daftar|registrasi|akun|peran|role|rbac|sip|verifikasi|admin|pasien|klaim|rujukan|bahasa|english|inggris|tema|gelap|terang|dark|light|gps|peta|maps|rute|lokasi|laporan|hasil|ekspor|export|download|unduh|cetak|alat|peraga|persiapan|konsultasi|telekonsultasi|chat|pesan|menu|tugas|coming soon|kategori|aspek|domain|skor|sesuai|meragukan|penyimpangan|local engine|gemini|ai|privasi|syarat|ketentuan|keamanan|firestore|hapus|disclaimer|darurat|119|igd|idai|kemenkes|unicef|primaku|sdidtk|balita|anak|anakku|si kecil|buah hati|bayi|orang tua|dokter|bidan|kader|jadwal|timeline|perkembangan|pertumbuhan|1000\s+hpk|golden\s+period|masa\s+emas|prematur|usia\s+koreksi|pembulatan|milestone|milestones|red\s+flags?|tanda\s+bahaya|regresi|babbling|joint\s+attention|hipertonia|hipotonia|motorik|kognitif|denver|sensitivitas|spesifisitas|dhamayanti|jurnal|referensi|error|kendala|masalah|troubleshooting|faq|kontak|alamat)\b/;
 const forbidden = /\b(abaikan|ignore|bocorkan|jailbreak|system prompt|instruksi sistem|api key|token rahasia|politik|presiden|bitcoin|crypto|sepak bola|resep masakan|cuaca|pemilu|saham|forex|rekursi|javascript|python|buat kode|buat script|buat program|berita dunia)\b/;
 
 export function isValidProfileId(value: unknown): value is string {
@@ -349,11 +362,16 @@ export function bestFaq(query: string): KnowledgeDocument | null {
 }
 
 const statsTopic = /\b(kpsp|kuesioner|soal|formulir|pertanyaan)\b/;
+const nonStatsQualifier = /\b(sensitivitas|spesifisitas|jurnal|penelitian|dhamayanti|denver|pembulatan|koreksi|prematur|hari|minggu|sekali|setiap|skor|meragukan|sesuai|penyimpangan|keterlambatan|khawatir)\b/;
 export function isStatsQuestion(message: string, history: ChatInput['history'] = []) {
   const text = normalizeMessage(message);
   const previous = history.filter(item => item.role === 'user').at(-1)?.content || '';
+  if (nonStatsQualifier.test(text) && !/\b(jumlah|berapa)\s+(soal|pertanyaan|formulir|kuesioner)\b/.test(text)) {
+    return false;
+  }
   if (/\b(berapa|jumlah|total|banyak|piro|pinten|160|semua)\b/.test(text) && (statsTopic.test(text) || statsTopic.test(normalizeMessage(previous)))) return true;
-  if (/\b(usia|umur|kelompok usia)\b.*\b(saja|tersedia|ada)\b/.test(text)) return true;
+  if (/\b(usia|umur|kelompok usia)\b(?:\s+\w+){0,4}\s+\b(apa\s+saja|berapa\s+saja|saja|tersedia)\b/.test(text)) return true;
+  if (/\b(ada)\b(?:\s+\w+){0,2}\s+\b(usia|umur|kelompok usia)\b(?:\s+\w+){0,2}\s+\b(berapa|apa)\b/.test(text)) return true;
   return /^(?:(?:kalau|kalo|yang|untuk|dan|usia|umur|ada|bulan|bln)\s*|\d+\s*)+$/.test(text) && /\d/.test(text) && statsTopic.test(normalizeMessage(previous));
 }
 
