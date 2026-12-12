@@ -62,8 +62,10 @@ export default function LandingView() {
   });
 
   const [activeSection, setActiveSection] = React.useState("beranda");
+  const [activeTocId, setActiveTocId] = React.useState("beranda");
   const [activeStepIdx, setActiveStepIdx] = React.useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const manualNavLockUntilRef = React.useRef<number>(0);
 
   const heroVideoRef = React.useRef<HTMLVideoElement>(null);
   const [isVideoPlaying, setIsVideoPlaying] = React.useState(
@@ -144,44 +146,155 @@ export default function LandingView() {
     [isEn],
   );
 
+  const tocSections: LandingSectionItem[] = React.useMemo(
+    () => [
+      { id: "beranda", label: isEn ? "Home" : "Beranda", depth: 0 },
+      { id: "fitur", label: isEn ? "Core Features" : "Fitur Utama", depth: 0 },
+      {
+        id: "fitur-kuisioner",
+        label: isEn ? "Accurate Questionnaire" : "Kuisioner Akurat",
+        depth: 1,
+      },
+      {
+        id: "fitur-analisis",
+        label: isEn ? "Smart Analysis" : "Analisis Cerdas",
+        depth: 1,
+      },
+      {
+        id: "fitur-konsultasi",
+        label: isEn ? "Health Consultation" : "Konsultasi Nakes",
+        depth: 1,
+      },
+      {
+        id: "cara-kerja",
+        label: isEn ? "How It Works" : "Cara Kerja",
+        depth: 0,
+      },
+      {
+        id: "langkah-1",
+        label: isEn ? "Create Child Profile" : "Buat Profil Anak",
+        depth: 1,
+      },
+      {
+        id: "langkah-2",
+        label: isEn ? "Answer Questionnaire" : "Jawab Kuisioner",
+        depth: 1,
+      },
+      {
+        id: "langkah-3",
+        label: isEn ? "Get Report" : "Dapatkan Laporan",
+        depth: 1,
+      },
+      {
+        id: "langkah-4",
+        label: isEn ? "Medical Action" : "Tindakan Medis",
+        depth: 1,
+      },
+      { id: "tim-kami", label: isEn ? "Our Team" : "Tim Kami", depth: 0 },
+      {
+        id: "didukung-oleh",
+        label: isEn ? "Supported By" : "Institusi Pendukung",
+        depth: 0,
+      },
+    ],
+    [isEn],
+  );
+
   // Apply landing page SEO metadata
   React.useEffect(() => {
     applySEO(PAGE_SEO.landing());
   }, []);
 
-  // Track active section with IntersectionObserver (zero main-thread reflow on scroll)
-  React.useEffect(() => {
-    const sections = ["beranda", "fitur", "cara-kerja", "tim-kami"];
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            setActiveSection((prev) =>
-              prev !== entry.target.id ? entry.target.id : prev,
-            );
-          }
-        }
-      },
-      {
-        rootMargin: "-35% 0px -35% 0px",
-        threshold: 0,
-      },
-    );
-
-    sections.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    });
-
-    return () => observer.disconnect();
+  const resolveTopSection = React.useCallback((tocId: string) => {
+    if (tocId.startsWith("fitur")) return "fitur";
+    if (tocId.startsWith("langkah-")) return "cara-kerja";
+    if (tocId === "didukung-oleh") return "tim-kami";
+    return tocId;
   }, []);
+
+  // Scroll-spy for both top nav section & hierarchical TOC rail (rAF-throttled)
+  React.useEffect(() => {
+    let rafId = 0;
+
+    const updateActiveFromScroll = () => {
+      rafId = 0;
+      if (Date.now() < manualNavLockUntilRef.current) return;
+
+      const docEl = document.documentElement;
+      const atBottom =
+        window.innerHeight + window.scrollY >= docEl.scrollHeight - 60;
+      if (atBottom && document.getElementById("didukung-oleh")) {
+        setActiveTocId((prev) =>
+          prev !== "didukung-oleh" ? "didukung-oleh" : prev,
+        );
+        setActiveSection((prev) => (prev !== "tim-kami" ? "tim-kami" : prev));
+        return;
+      }
+
+      const triggerY = window.innerHeight * 0.34;
+      const kuisionerEl = document.getElementById("fitur-kuisioner");
+      const analisisEl = document.getElementById("fitur-analisis");
+      const kuisionerRect = kuisionerEl?.getBoundingClientRect();
+      const analisisRect = analisisEl?.getBoundingClientRect();
+      const isSideBySideBento =
+        Boolean(kuisionerRect && analisisRect) &&
+        Math.abs((kuisionerRect?.top ?? 0) - (analisisRect?.top ?? 0)) < 40;
+
+      let nextTocId = tocSections[0]?.id ?? "beranda";
+      for (const item of tocSections) {
+        const el = document.getElementById(item.id);
+        if (!el) continue;
+
+        let effectiveTop = el.getBoundingClientRect().top;
+        if (item.id === "fitur-kuisioner") {
+          effectiveTop += 48;
+        } else if (
+          item.id === "fitur-analisis" &&
+          isSideBySideBento &&
+          kuisionerRect
+        ) {
+          effectiveTop = kuisionerRect.top + kuisionerRect.height * 0.42;
+        }
+
+        if (effectiveTop <= triggerY) {
+          nextTocId = item.id;
+        }
+      }
+
+      const nextTopSection = resolveTopSection(nextTocId);
+      setActiveTocId((prev) => (prev !== nextTocId ? nextTocId : prev));
+      setActiveSection((prev) =>
+        prev !== nextTopSection ? nextTopSection : prev,
+      );
+    };
+
+    const onScroll = () => {
+      if (rafId !== 0) return;
+      rafId = requestAnimationFrame(updateActiveFromScroll);
+    };
+
+    updateActiveFromScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+
+    return () => {
+      if (rafId !== 0) cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [tocSections, resolveTopSection]);
 
   const scrollToSection = (id: string) => {
     setMobileMenuOpen(false);
+    manualNavLockUntilRef.current = Date.now() + 700;
+    setActiveTocId(id);
+    setActiveSection(resolveTopSection(id));
+
     const element = document.getElementById(id);
     if (element) {
       element.scrollIntoView({
         behavior: prefersReducedMotion ? "auto" : "smooth",
+        block: "start",
       });
     }
   };
@@ -259,9 +372,10 @@ export default function LandingView() {
       <LandingScrollProgress
         progress={smoothProgress}
         rawProgress={scrollYProgress}
-        sections={landingSections}
-        activeSection={activeSection}
+        sections={tocSections}
+        activeSection={activeTocId}
         onNavigateSection={scrollToSection}
+        title={isEn ? "On this page" : "Di halaman ini"}
       />
 
       {/* Navigation (Floating Pill) */}
@@ -800,8 +914,9 @@ export default function LandingView() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
               {/* Featured Card 1: Kuisioner Akurat */}
               <article
+                id="fitur-kuisioner"
                 data-gsap="bento-card"
-                className="group relative overflow-hidden lg:col-span-7 flex flex-col justify-between gap-6 p-8 rounded-3xl bg-[#0E1612] border border-[#223029] hover:border-[#3A5245] transition-colors duration-300"
+                className="group relative overflow-hidden lg:col-span-7 flex flex-col justify-between gap-6 p-8 rounded-3xl bg-[#0E1612] border border-[#223029] hover:border-[#3A5245] transition-colors duration-300 scroll-mt-24"
               >
                 {/* Cursor-follow radial spotlight */}
                 <div
@@ -860,8 +975,9 @@ export default function LandingView() {
               <div className="lg:col-span-5 flex flex-col gap-6">
                 {/* Card 2: Analisis Cerdas */}
                 <article
+                  id="fitur-analisis"
                   data-gsap="bento-card"
-                  className="group relative overflow-hidden flex-1 flex flex-col justify-between gap-4 p-6 rounded-3xl bg-[#0E1612] border border-[#223029] hover:border-[#3A5245] transition-colors duration-300"
+                  className="group relative overflow-hidden flex-1 flex flex-col justify-between gap-4 p-6 rounded-3xl bg-[#0E1612] border border-[#223029] hover:border-[#3A5245] transition-colors duration-300 scroll-mt-24"
                 >
                   <div
                     data-gsap="bento-spotlight"
@@ -947,8 +1063,9 @@ export default function LandingView() {
 
                 {/* Card 3: Konsultasi Nakes */}
                 <article
+                  id="fitur-konsultasi"
                   data-gsap="bento-card"
-                  className="group relative overflow-hidden flex-1 flex flex-col justify-between gap-4 p-6 rounded-3xl bg-[#0E1612] border border-[#223029] hover:border-[#3A5245] transition-colors duration-300"
+                  className="group relative overflow-hidden flex-1 flex flex-col justify-between gap-4 p-6 rounded-3xl bg-[#0E1612] border border-[#223029] hover:border-[#3A5245] transition-colors duration-300 scroll-mt-24"
                 >
                   <div
                     data-gsap="bento-spotlight"
@@ -1075,9 +1192,10 @@ export default function LandingView() {
                 return (
                   <div
                     key={item.step}
+                    id={`langkah-${idx + 1}`}
                     data-gsap="step-card"
                     className={cn(
-                      "relative flex items-start gap-6 p-6 rounded-[20px] bg-[#0E1612] border transition-[background-color,border-color,box-shadow] duration-300 ease-out",
+                      "relative flex items-start gap-6 p-6 rounded-[20px] bg-[#0E1612] border transition-[background-color,border-color,box-shadow] duration-300 ease-out scroll-mt-28",
                       isActive
                         ? "bg-[#121C17] border-[#C3F266]/45 shadow-[0_12px_36px_rgba(0,0,0,0.45)]"
                         : "border-[#223029] hover:bg-[#121C17] hover:border-[#5E6E66]",
@@ -1218,8 +1336,9 @@ export default function LandingView() {
 
       {/* Footer */}
       <footer
+        id="didukung-oleh"
         data-gsap="landing-footer"
-        className="py-12 pb-[calc(3rem+env(safe-area-inset-bottom,0px))] border-t border-white/10 relative z-10 bg-black/30 text-center flex flex-col items-center"
+        className="py-12 pb-[calc(3rem+env(safe-area-inset-bottom,0px))] border-t border-white/10 relative z-10 bg-black/30 text-center flex flex-col items-center scroll-mt-24"
         aria-label={isEn ? "KINDO Footer" : "Footer Kindo"}
       >
         <p
