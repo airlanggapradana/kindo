@@ -252,7 +252,7 @@ flowchart LR
 ```text
 growthsync/
 ├── app_knowledge/                # Dokumen panduan Markdown & JSON terkurasi untuk Rusdi
-│   ├── 01_tentang_kindo.md ... 09_faq_dan_troubleshooting.md
+│   ├── 01_tentang_kindo.md ... 11_pengetahuan_tumbuh_kembang_anak_dan_kpsp.md
 │   ├── RUSDI_INTEGRATION.md
 │   └── rusdi-app.json
 ├── archive/                      # Skrip migrasi & patch historis (referensi)
