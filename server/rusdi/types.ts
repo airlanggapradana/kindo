@@ -3,6 +3,22 @@ export interface KnowledgeDocument { id: string; title: string; keywords: string
 export interface KnowledgeQuestion { number: number; text: string; appText: string; category: string; originalCategory: string; row: number }
 export interface KnowledgeForm { ageMonths: number; file: string; hash: string; sheet: string; questions: KnowledgeQuestion[] }
 export interface KnowledgeSnapshot { version: string; bankHash: string; sourceHash: string; documents: KnowledgeDocument[]; forms: KnowledgeForm[]; textDifferences: { ageMonths: number; number: number }[] }
+export type ChatThinkingStepId =
+  | 'analyzing_question'
+  | 'loading_child_profile'
+  | 'analyzing_child_screening'
+  | 'checking_equipment'
+  | 'checking_kpsp_stats'
+  | 'matching_child_profile'
+  | 'searching_knowledge_base'
+  | 'semantic_search'
+  | 'generating_answer';
+
+export interface ChatProgressEvent {
+  step: ChatThinkingStepId;
+  label: string;
+}
+
 export interface ChatInput { message: string; history: { role: 'user' | 'assistant'; content: string }[]; locale: 'id'; currentView?: string; activeProfileId?: string }
 export interface ChatAnswer { requestId: string; answer: string; mode: 'facts' | 'rag' | 'faq' | 'not_found' | 'restricted' | 'unavailable'; sources: { id: string; title: string }[]; actions: { id: ActionId; label: string }[]; knowledgeVersion: string }
 

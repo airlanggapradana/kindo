@@ -420,6 +420,46 @@ test('rusdiRouter exposes live endpoints with validation, mocked token minting, 
     assert.equal(userSourceBody.id, 'USER_SCREENING');
     assert.match(userSourceBody.content, /Michael William/);
 
+    // Chat endpoint streams progress events when Accept: text/event-stream is requested
+    const streamRes = await fetch(`${base}/chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+      },
+      body: JSON.stringify({
+        message: 'Kapan jadwal skrining anak saya?',
+        currentView: 'KINAR',
+        activeProfileId: 'child-michael',
+        history: [],
+      }),
+    });
+    assert.equal(streamRes.status, 200);
+    assert.match(streamRes.headers.get('content-type') || '', /text\/event-stream/);
+    const rawSse = await streamRes.text();
+    const events = rawSse
+      .split(/\r?\n\r?\n/)
+      .map((frame) => frame.trim())
+      .filter(Boolean)
+      .map((frame) => JSON.parse(frame.replace(/^data:\s*/, '')) as { type: string; step?: string; data?: { answer?: string } });
+    const progressSteps = events.filter((ev) => ev.type === 'progress').map((ev) => ev.step);
+    assert.ok(progressSteps.includes('analyzing_question'));
+    assert.ok(progressSteps.includes('loading_child_profile'));
+    assert.ok(progressSteps.includes('analyzing_child_screening'));
+    const resultEvent = events.find((ev) => ev.type === 'result');
+    assert.ok(resultEvent?.data?.answer);
+    assert.match(resultEvent!.data!.answer!, /Michael William/);
+
+    // Chat endpoint still returns plain JSON for non-streaming clients
+    const jsonChatRes = await fetch(`${base}/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Jumlah kuesioner?', history: [] }),
+    });
+    assert.equal(jsonChatRes.status, 200);
+    const jsonChatBody = (await jsonChatRes.json()) as { mode: string; answer: string };
+    assert.equal(jsonChatBody.mode, 'facts');
+
     // Runtime toggle off blocks live endpoints cleanly
     setRusdiRuntimeEnabled(false);
     const disabledCfg = (await (await fetch(`${base}/config`)).json()) as { enabled: boolean; liveVoiceReady: boolean };

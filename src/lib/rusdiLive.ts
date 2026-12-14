@@ -30,11 +30,17 @@ export interface CommittedLiveTurn {
   requestId?: string;
 }
 
+export interface LiveToolActivity {
+  step: 'live_child_data' | 'live_kpsp_info' | 'live_knowledge_lookup';
+  label: string;
+}
+
 export interface RusdiLiveCallbacks {
   getCurrentView: () => string;
   getActiveProfileId?: () => string | null | undefined;
   getRecentHistory: () => { role: 'user' | 'assistant'; content: string }[];
   onStateChange: (state: LiveConnectionState) => void;
+  onToolActivity?: (activity: LiveToolActivity | null) => void;
   onInputLevel: (level: number) => void;
   onOutputLevel: (level: number) => void;
   onUserTranscript: (text: string) => void;
@@ -177,6 +183,27 @@ function describeMicError(error: unknown): string {
   return error instanceof Error
     ? error.message
     : 'Gagal mengakses mikrofon perangkat. Silakan coba lagi.';
+}
+
+function describeLiveToolActivity(name: string): LiveToolActivity {
+  switch (name) {
+    case 'get_my_child_screening_data':
+      return {
+        step: 'live_child_data',
+        label: 'Mengakses profil anak & riwayat skrining KPSP…',
+      };
+    case 'get_kpsp_questionnaire_info':
+      return {
+        step: 'live_kpsp_info',
+        label: 'Memeriksa data formulir & alat skrining KPSP…',
+      };
+    case 'lookup_rusdi_knowledge':
+    default:
+      return {
+        step: 'live_knowledge_lookup',
+        label: 'Mencari jawaban di basis pengetahuan KINDO…',
+      };
+  }
 }
 
 export class RusdiLiveSession {
@@ -600,6 +627,7 @@ export class RusdiLiveSession {
         }
       }
       if (this.activeToolControllers.size === 0 && this.state === 'searching') {
+        this.callbacks.onToolActivity?.(null);
         this.setState(this.activeSources.size > 0 ? 'speaking' : 'listening');
       }
     }
@@ -668,6 +696,7 @@ export class RusdiLiveSession {
       const name = call.name || '';
       if (this.cancelledToolIds.has(id)) continue;
 
+      this.callbacks.onToolActivity?.(describeLiveToolActivity(name));
       const controller = new AbortController();
       this.activeToolControllers.set(id, controller);
 
@@ -750,6 +779,7 @@ export class RusdiLiveSession {
 
     if (this.closed || !this.session || !this.sessionReady || responses.length === 0) {
       if (!this.closed && this.activeToolControllers.size === 0 && this.state === 'searching') {
+        this.callbacks.onToolActivity?.(null);
         this.setState(this.activeSources.size > 0 ? 'speaking' : 'listening');
       }
       return;
@@ -762,6 +792,7 @@ export class RusdiLiveSession {
     }
 
     if (this.activeToolControllers.size === 0 && this.state === 'searching') {
+      this.callbacks.onToolActivity?.(null);
       this.setState(this.activeSources.size > 0 ? 'speaking' : 'listening');
     }
   }
@@ -983,6 +1014,7 @@ export class RusdiLiveSession {
       this.outputCtx = null;
     }
 
+    this.callbacks.onToolActivity?.(null);
     this.callbacks.onInputLevel(0);
     this.callbacks.onOutputLevel(0);
     this.callbacks.onNotice('');

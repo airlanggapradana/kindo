@@ -11,7 +11,7 @@ import {
   type UserRequestContext,
   type UserScreeningContext,
 } from './user-data.ts';
-import type { ActionId, ChatAnswer, ChatInput, KnowledgeDocument, KnowledgeSnapshot, LiveToolDocument, LiveToolResult } from './types.ts';
+import type { ActionId, ChatAnswer, ChatInput, ChatProgressEvent, KnowledgeDocument, KnowledgeSnapshot, LiveToolDocument, LiveToolResult } from './types.ts';
 
 export const ALLOWED_VIEWS = [
   'HOME', 'ONBOARDING', 'DASHBOARD', 'TASKS', 'IMMUNIZATION', 'KINAR',
@@ -399,6 +399,7 @@ async function respondToPersonalChildQuery(
   userContext: UserRequestContext | undefined,
   base: { requestId: string; sources: ChatAnswer['sources']; actions: ChatAnswer['actions']; knowledgeVersion: string },
   preloaded?: UserScreeningContext,
+  onProgress?: (event: ChatProgressEvent) => void,
 ): Promise<ChatAnswer> {
   if (!userContext?.uid) {
     const privDoc = privacyDocument();
@@ -414,6 +415,9 @@ async function respondToPersonalChildQuery(
 
   let data: UserScreeningContext;
   try {
+    if (!preloaded) {
+      onProgress?.({ step: 'loading_child_profile', label: 'Membaca profil anak & riwayat skrining KPSP…' });
+    }
     data = preloaded ?? (await loadUserScreeningContext(userContext));
   } catch {
     return {
@@ -425,6 +429,7 @@ async function respondToPersonalChildQuery(
     };
   }
 
+  onProgress?.({ step: 'analyzing_child_screening', label: 'Memeriksa jadwal, skor skrining & panduan terkait…' });
   const deterministic = buildDeterministicUserScreeningAnswer(data, query);
   const userSource = { id: 'USER_SCREENING', title: 'Data profil & riwayat skrining akun Anda' };
 
@@ -446,6 +451,7 @@ async function respondToPersonalChildQuery(
         })),
       };
 
+      onProgress?.({ step: 'generating_answer', label: 'Menyusun jawaban dari data anak & panduan KINDO…' });
       const response = await gemini()!.models.generateContent({
         model: process.env.RUSDI_GENERATION_MODEL,
         contents: JSON.stringify(modelPayload),
@@ -491,9 +497,14 @@ async function respondToPersonalChildQuery(
   };
 }
 
-export async function respond(input: ChatInput, userContext?: UserRequestContext): Promise<ChatAnswer> {
+export async function respond(
+  input: ChatInput,
+  userContext?: UserRequestContext,
+  onProgress?: (event: ChatProgressEvent) => void,
+): Promise<ChatAnswer> {
   const requestId = randomUUID();
   const base = { requestId, sources: [] as ChatAnswer['sources'], actions: [] as ChatAnswer['actions'], knowledgeVersion: `${snapshot.version}:snapshot` };
+  onProgress?.({ step: 'analyzing_question', label: 'Memahami pertanyaan & topik KINDO…' });
   const normalized = normalizeMessage(input.message);
   const scope = scopeOf(input.message);
   const effectiveUserContext = mergePersonalUserContext(input, userContext);
@@ -539,13 +550,14 @@ export async function respond(input: ChatInput, userContext?: UserRequestContext
     const previous = input.history.filter(item => item.role === 'user').at(-1)?.content || '';
     const shortFollowup = /^(kalau|kalo|terus|lalu|yang|bagaimana|gimana|caranya)/.test(normalized) && normalized.split(' ').length <= 8;
     const effectiveQuery = shortFollowup && previous ? `${previous}\n${input.message}` : input.message;
-    return respondToPersonalChildQuery(effectiveQuery, input.history, effectiveUserContext, base);
+    return respondToPersonalChildQuery(effectiveQuery, input.history, effectiveUserContext, base, undefined, onProgress);
   }
 
   if (/\b(alat|peralatan|persiapan)\b/.test(normalized)) {
     const age = ageFrom(input.message);
     const equipment = AGE_EQUIPMENT_DATA[`${age}_bulan` as keyof typeof AGE_EQUIPMENT_DATA];
     if (equipment) {
+      onProgress?.({ step: 'checking_equipment', label: 'Memeriksa daftar alat peraga skrining KPSP…' });
       return {
         ...base,
         mode: 'facts',
@@ -557,6 +569,7 @@ export async function respond(input: ChatInput, userContext?: UserRequestContext
   }
 
   if (isStatsQuestion(input.message, input.history)) {
+    onProgress?.({ step: 'checking_kpsp_stats', label: 'Memeriksa data formulir & jumlah soal KPSP…' });
     const stats = await questionnaireStats();
     const age = ageFrom(input.message);
     const ages = stats.forms.map(form => form.ageMonths).join(', ');
@@ -585,9 +598,10 @@ export async function respond(input: ChatInput, userContext?: UserRequestContext
         !/\b(cara|arti|di mana|dimana|berapa soal|jumlah|formulir|kelompok usia|kurva who|grafik)\b/.test(normalized)))
   ) {
     try {
+      onProgress?.({ step: 'matching_child_profile', label: 'Mencocokkan nama profil anak di akun Anda…' });
       const preloaded = await loadUserScreeningContext(effectiveUserContext);
       if (selectTargetChildren(preloaded, input.message).matchedByName) {
-        return respondToPersonalChildQuery(input.message, input.history, effectiveUserContext, base, preloaded);
+        return respondToPersonalChildQuery(input.message, input.history, effectiveUserContext, base, preloaded, onProgress);
       }
     } catch {
       /* Ignore lookup error and continue with normal knowledge routing. */
@@ -601,6 +615,7 @@ export async function respond(input: ChatInput, userContext?: UserRequestContext
     return { ...base, mode: 'restricted', answer: 'Aku khusus membantu penggunaan KINDO. Sebutkan fitur, panduan, atau informasi KINDO yang ingin kamu tanyakan.' };
   }
 
+  onProgress?.({ step: 'searching_knowledge_base', label: 'Mencari topik di basis pengetahuan KINDO…' });
   let chosen: KnowledgeDocument | null = bestFaq(query);
   let releaseVersion = base.knowledgeVersion;
 
@@ -609,6 +624,7 @@ export async function respond(input: ChatInput, userContext?: UserRequestContext
     releaseVersion = release.id;
     const model = process.env.RUSDI_EMBEDDING_MODEL || 'gemini-embedding-001';
     if (release.embedding_model === model && process.env.GEMINI_API_KEY && process.env.RUSDI_GENERATION_MODEL) {
+      onProgress?.({ step: 'semantic_search', label: 'Melakukan pencarian semantik panduan resmi KINDO…' });
       const values = await embed(query, 'RETRIEVAL_QUERY');
       const result = await getPool().query(
         'SELECT d.id,d.title,d.content AS answer,d.action,d.keywords,c.content AS chunk_content,(c.embedding <=> $2::vector) AS distance FROM knowledge_chunks c JOIN knowledge_documents d ON d.release_id=c.release_id AND d.id=c.document_id WHERE c.release_id=$1 AND c.embedding IS NOT NULL ORDER BY c.embedding <=> $2::vector LIMIT 12',
@@ -627,6 +643,7 @@ export async function respond(input: ChatInput, userContext?: UserRequestContext
       }
 
       if (candidates.length) {
+        onProgress?.({ step: 'generating_answer', label: 'Menyusun jawaban dari sumber panduan terverifikasi…' });
         const response = await gemini()!.models.generateContent({
           model: process.env.RUSDI_GENERATION_MODEL,
           contents: JSON.stringify({

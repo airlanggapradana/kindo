@@ -24,11 +24,20 @@ import {
 import { authorizedFetch } from '../lib/api';
 import { useLanguage } from '../contexts/LanguageContext';
 import ChatRichText from './ChatRichText';
+import KinarThinkingIndicator from './KinarThinkingIndicator';
 import type {
   CommittedLiveTurn,
   LiveConnectionState,
+  LiveToolActivity,
   RusdiLiveSession,
 } from '../lib/rusdiLive';
+import {
+  advanceThinkingSteps,
+  createInitialThinkingSteps,
+  getThinkingStepLabel,
+  sendKinarChatMessage,
+  type KinarThinkingStep,
+} from '../lib/kinarChatClient';
 
 export type RusdiAction =
   | 'open_screening'
@@ -90,6 +99,7 @@ export default function RusdiDock({
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [waiting, setWaiting] = useState(false);
+  const [thinkingSteps, setThinkingSteps] = useState<KinarThinkingStep[]>([]);
   const [error, setError] = useState('');
   const [lastPrompt, setLastPrompt] = useState('');
   const [source, setSource] = useState<{ title: string; content: string } | null>(null);
@@ -97,6 +107,7 @@ export default function RusdiDock({
 
   // Live voice state
   const [liveState, setLiveState] = useState<LiveConnectionState>('idle');
+  const [liveToolActivity, setLiveToolActivity] = useState<LiveToolActivity | null>(null);
   const [micMuted, setMicMuted] = useState(false);
   const [speakerMuted, setSpeakerMuted] = useState(false);
   const [inputLevel, setInputLevel] = useState(0);
@@ -130,6 +141,7 @@ export default function RusdiDock({
       active.stop();
     }
     setLiveState('idle');
+    setLiveToolActivity(null);
     setMicMuted(false);
     setSpeakerMuted(false);
     setInputLevel(0);
@@ -190,18 +202,20 @@ export default function RusdiDock({
       setOpen(false);
       controller.current?.abort();
       setWaiting(false);
+      setThinkingSteps([]);
     }
   }, [currentView, open, stopLiveSession]);
 
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: 'smooth' });
-  }, [messages, waiting, source, liveUserTranscript, liveAssistantTranscript, liveState]);
+  }, [messages, waiting, thinkingSteps, source, liveUserTranscript, liveAssistantTranscript, liveState]);
 
   const close = useCallback(() => {
     stopLiveSession();
     setOpen(false);
     controller.current?.abort();
     setWaiting(false);
+    setThinkingSteps([]);
     triggerRef.current?.focus();
   }, [stopLiveSession]);
 
@@ -257,6 +271,7 @@ export default function RusdiDock({
     if (liveSessionRef.current || !liveVoiceReady) return;
     controller.current?.abort();
     setWaiting(false);
+    setThinkingSteps([]);
     setError('');
     setLiveError('');
     setLiveNotice('');
@@ -278,6 +293,7 @@ export default function RusdiDock({
             content: item.content.slice(0, 2000),
           })),
         onStateChange: (next) => setLiveState(next),
+        onToolActivity: (activity) => setLiveToolActivity(activity),
         onInputLevel: (level) => setInputLevel(level),
         onOutputLevel: (level) => setOutputLevel(level),
         onUserTranscript: (text) => setLiveUserTranscript(text),
@@ -345,6 +361,7 @@ export default function RusdiDock({
     setLastPrompt(message);
     setInput('');
     setWaiting(true);
+    setThinkingSteps(createInitialThinkingSteps(isEn));
     controller.current?.abort();
     const abort = new AbortController();
     controller.current = abort;
@@ -353,25 +370,22 @@ export default function RusdiDock({
     const next = [...previous, outgoing];
     setMessages(next);
     try {
-      const response = await authorizedFetch('/api/rusdi/chat', {
-        method: 'POST',
+      const data = await sendKinarChatMessage<RusdiAction>({
+        message,
+        currentView,
+        activeProfileId,
+        history: previous.slice(-6).map((item) => ({
+          role: item.role,
+          content: item.content.slice(0, 2000),
+        })),
         signal: AbortSignal.any([abort.signal, AbortSignal.timeout(15000)]),
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message,
-          locale: 'id',
-          currentView,
-          ...(activeProfileId ? { activeProfileId } : {}),
-          history: previous.slice(-6).map((item) => ({
-            role: item.role,
-            content: item.content.slice(0, 2000),
-          })),
-        }),
+        isEn,
+        onProgress: (progress) => {
+          if (!abort.signal.aborted) {
+            setThinkingSteps((prev) => advanceThinkingSteps(prev, progress, isEn));
+          }
+        },
       });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || data.answer || 'Kinar belum bisa menjawab. Silakan coba lagi.');
-      }
       if (!abort.signal.aborted) {
         setMessages([
           ...next,
@@ -390,7 +404,10 @@ export default function RusdiDock({
         setError(failure instanceof Error ? failure.message : 'Koneksi belum berhasil. Silakan coba lagi.');
       }
     } finally {
-      if (controller.current === abort) setWaiting(false);
+      if (controller.current === abort) {
+        setWaiting(false);
+        setThinkingSteps([]);
+      }
     }
   };
 
@@ -447,7 +464,9 @@ export default function RusdiDock({
       : liveState === 'reconnecting'
         ? isEn ? 'Reconnecting session…' : 'Menyambung ulang sesi…'
         : liveState === 'searching'
-          ? isEn ? 'Checking KINDO guides…' : 'Memeriksa panduan KINDO…'
+          ? liveToolActivity
+            ? getThinkingStepLabel(liveToolActivity.step, liveToolActivity.label, isEn)
+            : isEn ? 'Searching verified KINDO data…' : 'Mencari data terverifikasi KINDO…'
           : liveState === 'speaking'
             ? isEn ? 'Kinar is speaking' : 'Kinar sedang berbicara'
             : micMuted
@@ -784,15 +803,7 @@ export default function RusdiDock({
             )}
 
             {waiting && (
-              <div
-                role="status"
-                className="mr-8 flex items-center gap-2.5 rounded-2xl rounded-tl-sm border border-slate-200/80 bg-white px-3.5 py-3 text-sm text-teal-700 shadow-2xs dark:border-slate-700/80 dark:bg-slate-800/90 dark:text-teal-300"
-              >
-                <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
-                <span className="font-medium">
-                  {isEn ? 'Kinar is preparing a guide…' : 'Kinar sedang menyiapkan panduan…'}
-                </span>
-              </div>
+              <KinarThinkingIndicator steps={thinkingSteps} isEn={isEn} compact />
             )}
 
             {source && (

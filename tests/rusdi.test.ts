@@ -304,3 +304,66 @@ test('parseChatInput accepts valid activeProfileId and rejects malformed activeP
   assert.equal(parseChatInput({ message: 'Halo', activeProfileId: 'child_123-abc' })?.activeProfileId, 'child_123-abc');
   assert.equal(parseChatInput({ message: 'Halo', activeProfileId: '../evil' }), null);
 });
+
+test('respond emits contextual thinking progress steps matching what Kinar is doing', async () => {
+  const personalSteps: string[] = [];
+  await respond(
+    { message: 'Kapan jadwal skrining anak saya?', history: [], locale: 'id' },
+    parentCtx,
+    (ev) => personalSteps.push(ev.step),
+  );
+  assert.deepEqual(personalSteps.slice(0, 3), [
+    'analyzing_question',
+    'loading_child_profile',
+    'analyzing_child_screening',
+  ]);
+
+  const statsSteps: string[] = [];
+  await respond(
+    { message: 'Jumlah kuesionernya berapa?', history: [], locale: 'id' },
+    undefined,
+    (ev) => statsSteps.push(ev.step),
+  );
+  assert.deepEqual(statsSteps, ['analyzing_question', 'checking_kpsp_stats']);
+
+  const equipSteps: string[] = [];
+  await respond(
+    { message: 'Alat untuk skrining usia 12 bulan?', history: [], locale: 'id' },
+    undefined,
+    (ev) => equipSteps.push(ev.step),
+  );
+  assert.deepEqual(equipSteps, ['analyzing_question', 'checking_equipment']);
+
+  const kbSteps: string[] = [];
+  await respond(
+    { message: 'Bagaimana cara download PDF?', history: [], locale: 'id' },
+    undefined,
+    (ev) => kbSteps.push(ev.step),
+  );
+  assert.ok(kbSteps.includes('analyzing_question'));
+  assert.ok(kbSteps.includes('searching_knowledge_base'));
+});
+
+test('thinking step helpers advance active/done state cleanly in both ID and EN', async () => {
+  const {
+    createInitialThinkingSteps,
+    advanceThinkingSteps,
+    getThinkingStepLabel,
+  } = await import('../src/lib/kinarChatClient.ts');
+
+  let steps = createInitialThinkingSteps(false);
+  assert.equal(steps.length, 1);
+  assert.equal(steps[0].status, 'active');
+
+  steps = advanceThinkingSteps(steps, { step: 'analyzing_question', label: '' }, false);
+  assert.equal(steps.length, 1);
+
+  steps = advanceThinkingSteps(steps, { step: 'loading_child_profile', label: '' }, false);
+  assert.equal(steps.length, 2);
+  assert.equal(steps[0].status, 'done');
+  assert.equal(steps[1].status, 'active');
+  assert.match(steps[1].label, /profil anak/i);
+
+  const enLabel = getThinkingStepLabel('semantic_search', '', true);
+  assert.match(enLabel, /semantic search/i);
+});

@@ -69,6 +69,41 @@ export function rusdiRouter(deps: RusdiRouterDeps = {}) {
     const input = parseChatInput(req.body);
     if (!input) { res.status(400).json({ error: 'Pesan atau konteks percakapan tidak valid.' }); return; }
     const start = performance.now();
+    const wantsStream = typeof req.headers.accept === 'string' && req.headers.accept.includes('text/event-stream');
+
+    if (wantsStream) {
+      let streamClosed = false;
+      req.on('close', () => {
+        streamClosed = true;
+      });
+      res.status(200);
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no');
+      res.flushHeaders();
+
+      const writeEvent = (payload: Record<string, unknown>) => {
+        if (streamClosed || res.writableEnded) return;
+        res.write(`data: ${JSON.stringify(payload)}\n\n`);
+      };
+
+      try {
+        const userContext = buildUserContext(req, res.locals.uid, input.activeProfileId);
+        const answer = await respond(input, userContext, (progress) => {
+          writeEvent({ type: 'progress', step: progress.step, label: progress.label });
+        });
+        rememberIssued(answer.requestId, res.locals.uid, answer.knowledgeVersion);
+        console.info(JSON.stringify({ tag: 'RUSDI', requestId: answer.requestId, mode: answer.mode, version: answer.knowledgeVersion, durationMs: Math.round(performance.now() - start) }));
+        writeEvent({ type: 'result', status: answer.mode === 'unavailable' ? 503 : 200, data: answer });
+      } catch {
+        writeEvent({ type: 'error', status: 503, error: 'Kinar belum dapat menjawab. Silakan coba lagi.' });
+      } finally {
+        if (!res.writableEnded) res.end();
+      }
+      return;
+    }
+
     try {
       const userContext = buildUserContext(req, res.locals.uid, input.activeProfileId);
       const answer = await respond(input, userContext);

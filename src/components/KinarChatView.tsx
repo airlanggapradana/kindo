@@ -12,7 +12,6 @@ import {
   ClipboardCheck,
   Copy,
   HelpCircle,
-  Loader2,
   MessageSquare,
   Mic,
   MicOff,
@@ -38,13 +37,22 @@ import { authorizedFetch } from "../lib/api";
 import { cn, formatIndonesianName } from "../lib/utils";
 import { useLanguage } from "../contexts/LanguageContext";
 import ChatRichText from "./ChatRichText";
+import KinarThinkingIndicator from "./KinarThinkingIndicator";
 import type { RusdiAction } from "./RusdiDock";
 import type { UserProfile } from "../types";
 import type {
   CommittedLiveTurn,
   LiveConnectionState,
+  LiveToolActivity,
   RusdiLiveSession,
 } from "../lib/rusdiLive";
+import {
+  advanceThinkingSteps,
+  createInitialThinkingSteps,
+  getThinkingStepLabel,
+  sendKinarChatMessage,
+  type KinarThinkingStep,
+} from "../lib/kinarChatClient";
 import {
   deleteKinarSession,
   filterKinarSessions,
@@ -283,6 +291,7 @@ export default function KinarChatView({
   const [messages, setMessages] = useState<KinarMessage[]>([]);
   const [input, setInput] = useState("");
   const [waiting, setWaiting] = useState(false);
+  const [thinkingSteps, setThinkingSteps] = useState<KinarThinkingStep[]>([]);
   const [error, setError] = useState("");
   const [lastPrompt, setLastPrompt] = useState("");
   const [source, setSource] = useState<{
@@ -293,6 +302,8 @@ export default function KinarChatView({
 
   // Live voice state
   const [liveState, setLiveState] = useState<LiveConnectionState>("idle");
+  const [liveToolActivity, setLiveToolActivity] =
+    useState<LiveToolActivity | null>(null);
   const [micMuted, setMicMuted] = useState(false);
   const [speakerMuted, setSpeakerMuted] = useState(false);
   const [inputLevel, setInputLevel] = useState(0);
@@ -424,6 +435,7 @@ export default function KinarChatView({
       active.stop();
     }
     setLiveState("idle");
+    setLiveToolActivity(null);
     setMicMuted(false);
     setSpeakerMuted(false);
     setInputLevel(0);
@@ -760,6 +772,7 @@ export default function KinarChatView({
   }, [
     messages,
     waiting,
+    thinkingSteps,
     source,
     liveUserTranscript,
     liveAssistantTranscript,
@@ -807,6 +820,7 @@ export default function KinarChatView({
     stopSpeechReplay();
     controllerRef.current?.abort();
     setWaiting(false);
+    setThinkingSteps([]);
     setError("");
     setLiveError("");
     setLiveNotice("");
@@ -828,6 +842,7 @@ export default function KinarChatView({
             content: item.content.slice(0, 2000),
           })),
         onStateChange: (next) => setLiveState(next),
+        onToolActivity: (activity) => setLiveToolActivity(activity),
         onInputLevel: (level) => setInputLevel(level),
         onOutputLevel: (level) => setOutputLevel(level),
         onUserTranscript: (text) => setLiveUserTranscript(text),
@@ -945,6 +960,7 @@ export default function KinarChatView({
     setLastPrompt(message);
     setInput("");
     setWaiting(true);
+    setThinkingSteps(createInitialThinkingSteps(isEn));
     controllerRef.current?.abort();
     const abort = new AbortController();
     controllerRef.current = abort;
@@ -970,31 +986,24 @@ export default function KinarChatView({
     persistConversation(next, targetSessionId);
 
     try {
-      const response = await authorizedFetch("/api/rusdi/chat", {
-        method: "POST",
+      const data = await sendKinarChatMessage<RusdiAction>({
+        message,
+        currentView: "KINAR",
+        activeProfileId,
+        history: previous.slice(-6).map((item) => ({
+          role: item.role,
+          content: item.content.slice(0, 2000),
+        })),
         signal: AbortSignal.any([abort.signal, AbortSignal.timeout(15000)]),
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message,
-          locale: isEn ? "en" : "id",
-          currentView: "KINAR",
-          ...(activeProfileId ? { activeProfileId } : {}),
-          history: previous.slice(-6).map((item) => ({
-            role: item.role,
-            content: item.content.slice(0, 2000),
-          })),
-        }),
+        isEn,
+        onProgress: (progress) => {
+          if (!abort.signal.aborted) {
+            setThinkingSteps((prev) =>
+              advanceThinkingSteps(prev, progress, isEn),
+            );
+          }
+        },
       });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(
-          data.error ||
-            data.answer ||
-            (isEn
-              ? "Kinar could not respond yet. Please try again."
-              : "Kinar belum bisa menjawab. Silakan coba lagi."),
-        );
-      }
       if (!abort.signal.aborted) {
         const assistantMsg: KinarMessage = {
           id: crypto.randomUUID(),
@@ -1020,7 +1029,10 @@ export default function KinarChatView({
         );
       }
     } finally {
-      if (controllerRef.current === abort) setWaiting(false);
+      if (controllerRef.current === abort) {
+        setWaiting(false);
+        setThinkingSteps([]);
+      }
     }
   };
 
@@ -1141,6 +1153,31 @@ export default function KinarChatView({
     [filteredSessions],
   );
 
+  const activeThinkingLabel = useMemo(() => {
+    if (liveState === "searching") {
+      if (liveToolActivity) {
+        return getThinkingStepLabel(
+          liveToolActivity.step,
+          liveToolActivity.label,
+          isEn,
+        );
+      }
+      return isEn
+        ? "Searching verified KINDO data…"
+        : "Mencari data terverifikasi KINDO…";
+    }
+    if (waiting) {
+      const current =
+        thinkingSteps.find((item) => item.status === "active") ??
+        thinkingSteps[thinkingSteps.length - 1];
+      if (current) return current.label;
+      return isEn
+        ? "Understanding your question…"
+        : "Memahami pertanyaan Anda…";
+    }
+    return "";
+  }, [liveState, liveToolActivity, waiting, thinkingSteps, isEn]);
+
   // Derived voice status labels
   const voiceStatusPillText = useMemo(() => {
     if (liveState === "connecting")
@@ -1148,7 +1185,7 @@ export default function KinarChatView({
     if (liveState === "reconnecting")
       return isEn ? "Reconnecting…" : "Menyambung…";
     if (liveState === "searching" || waiting)
-      return isEn ? "Checking…" : "Memeriksa…";
+      return isEn ? "Processing…" : "Memproses…";
     if (waveMode === "ai") return isEn ? "Kinar Speaking" : "Kinar Berbicara";
     if (waveMode === "user") return isEn ? "Listening" : "Mendengarkan";
     if (waveMode === "both") return isEn ? "Active Dialog" : "Dialog Aktif";
@@ -1166,10 +1203,7 @@ export default function KinarChatView({
       return isEn
         ? "Reconnecting voice session…"
         : "Menyambung ulang sesi suara…";
-    if (liveState === "searching" || waiting)
-      return isEn
-        ? "Kinar is checking KINDO guides…"
-        : "Kinar sedang memeriksa panduan…";
+    if (liveState === "searching" || waiting) return activeThinkingLabel;
     if (waveMode === "ai")
       return isEn ? "Kinar is speaking…" : "Kinar sedang berbicara...";
     if (waveMode === "user")
@@ -1187,6 +1221,7 @@ export default function KinarChatView({
     liveNotice,
     liveState,
     waiting,
+    activeThinkingLabel,
     waveMode,
     firstName,
     isLiveActive,
@@ -1686,22 +1721,9 @@ export default function KinarChatView({
               </div>
             )}
 
-            {/* Indikator Kinar sedang menyiapkan jawaban */}
+            {/* Indikator aktivitas Kinar saat berpikir menyiapkan jawaban */}
             {waiting && (
-              <div
-                role="status"
-                className="max-w-md flex items-center gap-2.5 rounded-[20px] rounded-tl-sm border border-slate-200/80 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-800/75 px-4 py-3 text-sm text-[#0F766E] dark:text-[#5EEAD4]"
-              >
-                <Loader2
-                  className="w-4 h-4 animate-spin shrink-0"
-                  aria-hidden="true"
-                />
-                <span className="font-medium">
-                  {isEn
-                    ? "Kinar is preparing a guide…"
-                    : "Kinar sedang menyiapkan panduan…"}
-                </span>
-              </div>
+              <KinarThinkingIndicator steps={thinkingSteps} isEn={isEn} />
             )}
 
             {/* Kartu Pratinjau Sumber Panduan */}
