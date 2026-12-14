@@ -42,7 +42,6 @@ import {
   Search,
   Settings,
   Bell,
-  Download,
   WifiOff,
   Info,
 } from "lucide-react";
@@ -75,7 +74,7 @@ import {
   saveScreeningDraft,
 } from "./lib/screeningDraft";
 import { computeChildAgeInMonths } from "./lib/childAge";
-import type { BeforeInstallPromptEvent } from "./lib/pwa";
+import PwaInstallButton from "./components/PwaInstallButton";
 import BottomNav from "./components/domain/BottomNav";
 import {
   KindoTransitionCurtain,
@@ -201,8 +200,6 @@ export default function App() {
   const [isOffline, setIsOffline] = useState(() =>
     typeof navigator !== "undefined" ? !navigator.onLine : false,
   );
-  const [pwaInstallPrompt, setPwaInstallPrompt] =
-    useState<BeforeInstallPromptEvent | null>(null);
   const [verifyBannerDismissed, setVerifyBannerDismissed] = useState(false);
   const [rusdiOpenSignal, setRusdiOpenSignal] = useState(0);
   const mobileMenuBtnRef = useRef<HTMLButtonElement>(null);
@@ -740,30 +737,17 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [user, accountActive]);
 
-  // Offline/Online & PWA Install Prompt listeners (#18)
+  // Keep the dashboard connectivity banner in sync with the browser.
   useEffect(() => {
     const goOffline = () => setIsOffline(true);
     const goOnline = () => setIsOffline(false);
-    const onInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      setPwaInstallPrompt(e as BeforeInstallPromptEvent);
-    };
     window.addEventListener("offline", goOffline);
     window.addEventListener("online", goOnline);
-    window.addEventListener("beforeinstallprompt", onInstallPrompt);
     return () => {
       window.removeEventListener("offline", goOffline);
       window.removeEventListener("online", goOnline);
-      window.removeEventListener("beforeinstallprompt", onInstallPrompt);
     };
   }, []);
-
-  const handleInstallPwa = async () => {
-    if (!pwaInstallPrompt) return;
-    await pwaInstallPrompt.prompt();
-    await pwaInstallPrompt.userChoice.catch(() => {});
-    setPwaInstallPrompt(null);
-  };
 
   const isLoadingState = loadingUser || loadingAccount || loadingProfile;
   const currentPageKey = isLoadingState
@@ -2531,6 +2515,10 @@ export default function App() {
             </div>
           </header>
 
+          <div className="lg:hidden flex justify-end px-4 bg-white dark:bg-slate-900">
+            <PwaInstallButton />
+          </div>
+
           {/* Desktop Topbar */}
           <header className="hidden lg:flex h-[88px] items-center justify-between px-8 xl:px-10 shrink-0 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800/50 z-30">
             {/* Sidebar Toggle & Search */}
@@ -2598,18 +2586,7 @@ export default function App() {
                 </button>
               )}
 
-              {pwaInstallPrompt && (
-                <button
-                  type="button"
-                  onClick={() => void handleInstallPwa()}
-                  className="min-h-10 px-3.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-[#0F766E] dark:text-[#5EEAD4] text-xs font-bold inline-flex items-center gap-1.5 hover:bg-teal-100 transition-colors cursor-pointer"
-                >
-                  <Download className="w-4 h-4" aria-hidden="true" />
-                  <span>
-                    {language === "en" ? "Install App" : "Pasang Aplikasi"}
-                  </span>
-                </button>
-              )}
+              <PwaInstallButton />
 
               <button
                 type="button"
@@ -2693,8 +2670,8 @@ export default function App() {
                 />
                 <span>
                   {language === "en"
-                    ? "Offline Mode — Cached records stay readable and changes will sync automatically once reconnected."
-                    : "Mode Offline — Data tersimpan tetap dapat diakses dan perubahan akan tersinkronisasi otomatis saat kembali online."}
+                    ? "You are offline. Reconnect to send screening results or open a consultation."
+                    : "Anda sedang offline. Sambungkan kembali untuk mengirim hasil skrining atau membuka konsultasi."}
                 </span>
               </div>
             )}
