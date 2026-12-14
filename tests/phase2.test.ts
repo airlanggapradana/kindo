@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   assessChildAnthropometry,
+  calculateBmiForAge,
   calculateHeadCircumferenceForAge,
   calculateHeightForAge,
   calculateWeightForAge,
@@ -51,7 +52,7 @@ test('WHO LMS Z-score engine computes median 0 and classifies Permenkes nutritio
   assert.ok(macroHc.zScore > 2);
   assert.ok(macroHc.tone === 'warning' || macroHc.tone === 'danger');
 
-  // Full 4-indicator anthropometry assessment
+  // Full 4-indicator anthropometry assessment with universal values & normal ranges
   const full = assessChildAnthropometry({
     gender: 'Perempuan',
     month: 18,
@@ -63,6 +64,40 @@ test('WHO LMS Z-score engine computes median 0 and classifies Permenkes nutritio
   assert.equal(full.lhfa.tone, 'normal');
   assert.equal(full.wflh?.tone, 'normal');
   assert.equal(full.hcfa?.tone, 'normal');
+
+  assert.equal(full.wfa.actualValue, 10.2);
+  assert.equal(full.wfa.unit, 'kg');
+  assert.ok(full.wfa.normalMin <= 10.2 && 10.2 <= full.wfa.normalMax);
+
+  assert.equal(full.lhfa.actualValue, 80.7);
+  assert.equal(full.lhfa.unit, 'cm');
+  assert.ok(full.lhfa.normalMin <= 80.7 && 80.7 <= full.lhfa.normalMax);
+
+  assert.equal(full.wflh?.actualValue, 10.2);
+  assert.equal(full.wflh?.unit, 'kg');
+  assert.ok(full.wflh && full.wflh.normalMin <= 10.2 && 10.2 <= full.wflh.normalMax);
+
+  assert.equal(full.hcfa?.actualValue, 46.2);
+  assert.equal(full.hcfa?.unit, 'cm');
+  assert.ok(full.hcfa && full.hcfa.normalMin <= 46.2 && 46.2 <= full.hcfa.normalMax);
+  assert.ok(!/\bSD\b/.test(macroHc.labelId));
+  assert.ok(!/\bSD\b/.test(macroHc.labelEn));
+
+  // BMI-for-Age (IMT/U) in universal kg/m² units for 0–60 mo and >60 mo
+  assert.ok(full.bmifa !== null);
+  assert.equal(full.bmifa?.tone, 'normal');
+  assert.equal(full.bmifa?.unit, 'kg/m²');
+  assert.ok(full.bmifa && full.bmifa.normalMin <= full.bmifa.actualValue && full.bmifa.actualValue <= full.bmifa.normalMax);
+
+  const highBmiToddler = calculateBmiForAge(15, 76, 12, 'Laki-laki');
+  assert.ok(highBmiToddler !== null);
+  assert.equal(highBmiToddler?.tone, 'danger');
+  assert.equal(highBmiToddler?.labelId, 'Obesitas');
+
+  const normalBmiOlder = calculateBmiForAge(20.5, 116, 72, 'Laki-laki');
+  assert.ok(normalBmiOlder !== null);
+  assert.equal(normalBmiOlder?.tone, 'normal');
+  assert.equal(normalBmiOlder?.unit, 'kg/m²');
 });
 
 test('getWhoSdBands returns monotonically ordered -3SD..-2SD..0SD..+2SD..+3SD curves', () => {

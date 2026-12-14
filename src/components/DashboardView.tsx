@@ -21,6 +21,7 @@ import {
   getWhoSdBands,
   isEstimatedGrowthRecord,
   type NutritionalTone,
+  type WhoIndicator,
 } from '../lib/whoGrowth';
 import PuskesmasMapModal from './DeferredPuskesmasMapModal';
 import StatusBadge from './domain/StatusBadge';
@@ -38,6 +39,42 @@ const NUTRITIONAL_TONE_CLASSES: Record<NutritionalTone, string> = {
   info: 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/70',
   warning: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/70',
   danger: 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/70',
+};
+
+const INDICATOR_UNIVERSAL_LABELS: Record<
+  WhoIndicator,
+  { titleId: string; titleEn: string; rangeId: string; rangeEn: string }
+> = {
+  bb_u: {
+    titleId: 'Berat Badan (Usia)',
+    titleEn: 'Weight (for Age)',
+    rangeId: 'Normal seusianya',
+    rangeEn: 'Normal for age',
+  },
+  tb_u: {
+    titleId: 'Tinggi Badan (Usia)',
+    titleEn: 'Height (for Age)',
+    rangeId: 'Normal seusianya',
+    rangeEn: 'Normal for age',
+  },
+  bb_tb: {
+    titleId: 'Berat vs Tinggi',
+    titleEn: 'Weight for Height',
+    rangeId: 'Normal utk tingginya',
+    rangeEn: 'Normal for height',
+  },
+  lk_u: {
+    titleId: 'Lingkar Kepala (Usia)',
+    titleEn: 'Head Circ. (for Age)',
+    rangeId: 'Normal seusianya',
+    rangeEn: 'Normal for age',
+  },
+  imt_u: {
+    titleId: 'Indeks Massa Tubuh (IMT)',
+    titleEn: 'Body Mass Index (BMI)',
+    rangeId: 'Normal seusianya',
+    rangeEn: 'Normal for age',
+  },
 };
 
 export default function DashboardView({ 
@@ -1446,13 +1483,13 @@ export default function DashboardView({
               </div>
             )}
             
-            {/* WHO Z-Score Nutritional Status Summary Cards (Permenkes RI No. 2/2020) */}
+            {/* WHO Nutritional Status Summary Cards in Universal Units (Permenkes RI No. 2/2020) */}
             {anthropometryAssessment && (
               <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4]" aria-hidden="true" />
-                    <span>{isEn ? 'WHO Z-Score Status (Permenkes No. 2/2020)' : 'Status Antropometri Z-Score WHO (Permenkes No. 2/2020)'}</span>
+                    <span>{isEn ? 'WHO Anthropometry Status (Permenkes No. 2/2020)' : 'Status Antropometri WHO (Permenkes No. 2/2020)'}</span>
                   </h3>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
@@ -1463,29 +1500,68 @@ export default function DashboardView({
                     anthropometryAssessment.hcfa,
                   ]
                     .filter((item): item is NonNullable<typeof item> => item !== null)
-                    .map((item) => (
-                      <div
-                        key={item.indicator}
-                        className={cn('p-3 rounded-2xl border space-y-1', NUTRITIONAL_TONE_CLASSES[item.tone])}
-                      >
-                        <div className="flex items-center justify-between gap-1 text-[11px] font-extrabold uppercase tracking-wider">
-                          <span>{item.shortCode}</span>
-                          <span className="tabular-nums">
-                            {item.zScore > 0 ? `+${item.zScore}` : item.zScore} SD
-                          </span>
+                    .map((item) => {
+                      const meta = INDICATOR_UNIVERSAL_LABELS[item.indicator];
+                      return (
+                        <div
+                          key={item.indicator}
+                          className={cn('p-3 rounded-2xl border space-y-1', NUTRITIONAL_TONE_CLASSES[item.tone])}
+                        >
+                          <div className="flex items-center justify-between gap-1 text-[11px] font-extrabold tracking-wide">
+                            <span>{isEn ? meta.titleEn : meta.titleId}</span>
+                            <span className="tabular-nums font-black text-xs">
+                              {item.actualValue} {item.unit}
+                            </span>
+                          </div>
+                          <div className="text-xs font-bold leading-snug">
+                            {isEn ? item.labelEn : item.labelId}
+                          </div>
+                          <div className="text-[11px] opacity-85 tabular-nums">
+                            {isEn ? meta.rangeEn : meta.rangeId}: {item.normalMin}–{item.normalMax} {item.unit}
+                          </div>
                         </div>
-                        <div className="text-xs font-bold leading-snug">
-                          {isEn ? item.labelEn : item.labelId}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                 </div>
+                {anthropometryAssessment.bmifa && (
+                  <div
+                    className={cn(
+                      'p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5',
+                      NUTRITIONAL_TONE_CLASSES[anthropometryAssessment.bmifa.tone],
+                    )}
+                  >
+                    <div className="space-y-0.5">
+                      <div className="text-[11px] font-extrabold uppercase tracking-wider opacity-90">
+                        {isEn
+                          ? INDICATOR_UNIVERSAL_LABELS.imt_u.titleEn
+                          : `Status ${INDICATOR_UNIVERSAL_LABELS.imt_u.titleId}`}
+                      </div>
+                      <div className="text-xs sm:text-sm font-bold leading-snug">
+                        {isEn
+                          ? anthropometryAssessment.bmifa.labelEn
+                          : anthropometryAssessment.bmifa.labelId}
+                      </div>
+                    </div>
+                    <div className="sm:text-right space-y-0.5 tabular-nums shrink-0">
+                      <div className="text-sm sm:text-base font-black">
+                        {anthropometryAssessment.bmifa.actualValue} {anthropometryAssessment.bmifa.unit}
+                      </div>
+                      <div className="text-[11px] opacity-85">
+                        {isEn
+                          ? INDICATOR_UNIVERSAL_LABELS.imt_u.rangeEn
+                          : INDICATOR_UNIVERSAL_LABELS.imt_u.rangeId}:{' '}
+                        {anthropometryAssessment.bmifa.normalMin}–{anthropometryAssessment.bmifa.normalMax}{' '}
+                        {anthropometryAssessment.bmifa.unit}
+                      </div>
+                    </div>
+                  </div>
+                )}
                 <DisclaimerNote
                   compact
                   text={
                     isEn
-                      ? 'Z-Score classifications follow WHO Child Growth Standards & Permenkes RI No. 2/2020 for early home monitoring, not a medical diagnosis. Confirm borderline or abnormal values with a pediatrician or Puskesmas.'
-                      : 'Klasifikasi Z-Score mengacu pada Standar Antropometri WHO & Permenkes RI No. 2/2020 sebagai alat pantau awal, bukan diagnosis klinis. Konfirmasikan hasil di luar rentang normal ke dokter anak atau Puskesmas.'
+                      ? 'Status classifications and normal ranges follow WHO Child Growth Standards & Permenkes RI No. 2/2020 for early home monitoring, not a medical diagnosis. Confirm out-of-range values with a pediatrician or Puskesmas.'
+                      : 'Status dan rentang normal mengacu pada Standar Antropometri WHO & Permenkes RI No. 2/2020 sebagai alat pantau awal, bukan diagnosis klinis. Konfirmasikan hasil di luar rentang normal ke dokter anak atau Puskesmas.'
                   }
                 />
               </div>

@@ -7,11 +7,12 @@
  * - TB/U  (Length/Height-for-Age, 0–72 months)
  * - BB/TB (Weight-for-Length/Height, 45–120 cm)
  * - LK/U  (Head Circumference-for-Age, 0–72 months)
+ * - IMT/U (BMI-for-Age, 0–72 months)
  */
 
 export type WhoGender = 'Laki-laki' | 'Perempuan';
 export type WhoAgeMetric = 'weight' | 'height' | 'head';
-export type WhoIndicator = 'bb_u' | 'tb_u' | 'bb_tb' | 'lk_u';
+export type WhoIndicator = 'bb_u' | 'tb_u' | 'bb_tb' | 'lk_u' | 'imt_u';
 export type NutritionalTone = 'normal' | 'info' | 'warning' | 'danger';
 
 interface LmsPoint {
@@ -38,6 +39,11 @@ export interface NutritionalStatusResult {
   labelEn: string;
   tone: NutritionalTone;
   shortCode: string;
+  actualValue: number;
+  unit: 'kg' | 'cm' | 'kg/m²';
+  normalMin: number;
+  normalMax: number;
+  medianValue: number;
 }
 
 // ── WHO LMS Reference Anchor Tables (Boys & Girls) ────────────────────────────
@@ -218,6 +224,45 @@ const WFLH_GIRLS: LmsPoint[] = [
   { x: 120, L: -0.3833, M: 22.6400, S: 0.10180 },
 ];
 
+// BMI-for-Age (IMT/U) LMS anchors by month (0–72 months: WHO 2006 0–60 mo + WHO 2007 61–72 mo)
+const BMIFA_BOYS: LmsPoint[] = [
+  { x: 0, L: -0.3053, M: 13.4069, S: 0.09560 },
+  { x: 1, L: 0.2708, M: 14.9441, S: 0.09027 },
+  { x: 2, L: 0.1118, M: 16.3195, S: 0.08677 },
+  { x: 3, L: 0.0068, M: 16.8987, S: 0.08495 },
+  { x: 4, L: -0.0727, M: 17.1579, S: 0.08378 },
+  { x: 5, L: -0.1370, M: 17.2919, S: 0.08296 },
+  { x: 6, L: -0.1913, M: 17.3422, S: 0.08234 },
+  { x: 9, L: -0.3176, M: 17.1662, S: 0.08102 },
+  { x: 12, L: -0.4068, M: 16.8375, S: 0.08010 },
+  { x: 18, L: -0.5213, M: 16.2234, S: 0.07897 },
+  { x: 24, L: -0.6187, M: 16.0189, S: 0.07785 },
+  { x: 36, L: -0.3101, M: 15.5988, S: 0.07931 },
+  { x: 48, L: -0.3622, M: 15.3326, S: 0.08238 },
+  { x: 60, L: -0.6892, M: 15.1916, S: 0.08700 },
+  { x: 66, L: -0.8554, M: 15.2645, S: 0.08516 },
+  { x: 72, L: -0.9921, M: 15.3062, S: 0.08682 },
+];
+
+const BMIFA_GIRLS: LmsPoint[] = [
+  { x: 0, L: -0.0631, M: 13.3363, S: 0.09272 },
+  { x: 1, L: 0.3448, M: 14.5679, S: 0.09556 },
+  { x: 2, L: 0.1749, M: 15.7679, S: 0.09371 },
+  { x: 3, L: 0.0643, M: 16.3574, S: 0.09254 },
+  { x: 4, L: -0.0191, M: 16.6703, S: 0.09166 },
+  { x: 5, L: -0.0864, M: 16.8386, S: 0.09096 },
+  { x: 6, L: -0.1429, M: 16.9083, S: 0.09036 },
+  { x: 9, L: -0.2725, M: 16.7406, S: 0.08898 },
+  { x: 12, L: -0.3809, M: 16.3541, S: 0.08801 },
+  { x: 18, L: -0.5180, M: 15.7337, S: 0.08645 },
+  { x: 24, L: -0.5684, M: 15.6881, S: 0.08454 },
+  { x: 36, L: -0.5684, M: 15.3968, S: 0.08535 },
+  { x: 48, L: -0.4908, M: 15.4187, S: 0.08940 },
+  { x: 60, L: -0.5684, M: 15.2747, S: 0.09789 },
+  { x: 66, L: -0.9780, M: 15.2464, S: 0.09920 },
+  { x: 72, L: -1.0794, M: 15.2697, S: 0.10195 },
+];
+
 function interpolateLms(table: LmsPoint[], x: number): { L: number; M: number; S: number } {
   if (x <= table[0].x) return { L: table[0].L, M: table[0].M, S: table[0].S };
   const last = table[table.length - 1];
@@ -296,76 +341,171 @@ export function getWhoSdBands(month: number, gender: WhoGender, metric: WhoAgeMe
   };
 }
 
+function buildUniversalBounds(
+  lms: { L: number; M: number; S: number },
+  minSd: number,
+  maxSd: number,
+  actualValue: number,
+  unit: 'kg' | 'cm' | 'kg/m²',
+) {
+  return {
+    actualValue: +actualValue.toFixed(1),
+    unit,
+    normalMin: +valueAtSd(lms.L, lms.M, lms.S, minSd).toFixed(1),
+    normalMax: +valueAtSd(lms.L, lms.M, lms.S, maxSd).toFixed(1),
+    medianValue: +lms.M.toFixed(1),
+  };
+}
+
+function classifyByThresholds(
+  z: number,
+  bands: Array<{ maxZ: number; labelId: string; labelEn: string; tone: NutritionalTone }>,
+  fallback: { labelId: string; labelEn: string; tone: NutritionalTone },
+): { labelId: string; labelEn: string; tone: NutritionalTone } {
+  for (const band of bands) {
+    if (z <= band.maxZ) return { labelId: band.labelId, labelEn: band.labelEn, tone: band.tone };
+  }
+  return fallback;
+}
+
 export function calculateWeightForAge(weightKg: number, month: number, gender: WhoGender): NutritionalStatusResult {
-  const { L, M, S } = interpolateLms(getAgeTable(gender, 'weight'), Math.max(0, Math.min(72, month)));
-  const z = computeLmsZScore(weightKg, L, M, S);
-  if (z < -3) {
-    return { indicator: 'bb_u', zScore: z, labelId: 'Berat Badan Sangat Kurang', labelEn: 'Severely Underweight', tone: 'danger', shortCode: 'BB/U' };
-  }
-  if (z < -2) {
-    return { indicator: 'bb_u', zScore: z, labelId: 'Berat Badan Kurang', labelEn: 'Underweight', tone: 'warning', shortCode: 'BB/U' };
-  }
-  if (z <= 1) {
-    return { indicator: 'bb_u', zScore: z, labelId: 'Berat Badan Normal', labelEn: 'Normal Weight', tone: 'normal', shortCode: 'BB/U' };
-  }
-  return { indicator: 'bb_u', zScore: z, labelId: 'Risiko Berat Badan Lebih', labelEn: 'Risk of Overweight', tone: 'info', shortCode: 'BB/U' };
+  const lms = interpolateLms(getAgeTable(gender, 'weight'), Math.max(0, Math.min(72, month)));
+  const z = computeLmsZScore(weightKg, lms.L, lms.M, lms.S);
+  const status = z < -3
+    ? { labelId: 'Berat Badan Sangat Kurang', labelEn: 'Severely Underweight', tone: 'danger' as const }
+    : z < -2
+      ? { labelId: 'Berat Badan Kurang', labelEn: 'Underweight', tone: 'warning' as const }
+      : classifyByThresholds(
+          z,
+          [{ maxZ: 1, labelId: 'Berat Badan Normal', labelEn: 'Normal Weight', tone: 'normal' }],
+          { labelId: 'Risiko Berat Badan Lebih', labelEn: 'Risk of Overweight', tone: 'info' },
+        );
+  return {
+    indicator: 'bb_u',
+    zScore: z,
+    shortCode: 'BB/U',
+    ...status,
+    ...buildUniversalBounds(lms, -2, 1, weightKg, 'kg'),
+  };
 }
 
 export function calculateHeightForAge(heightCm: number, month: number, gender: WhoGender): NutritionalStatusResult {
-  const { L, M, S } = interpolateLms(getAgeTable(gender, 'height'), Math.max(0, Math.min(72, month)));
-  const z = computeLmsZScore(heightCm, L, M, S);
-  if (z < -3) {
-    return { indicator: 'tb_u', zScore: z, labelId: 'Sangat Pendek (Severely Stunted)', labelEn: 'Severely Stunted', tone: 'danger', shortCode: 'TB/U' };
-  }
-  if (z < -2) {
-    return { indicator: 'tb_u', zScore: z, labelId: 'Pendek (Stunted)', labelEn: 'Stunted', tone: 'warning', shortCode: 'TB/U' };
-  }
-  if (z <= 3) {
-    return { indicator: 'tb_u', zScore: z, labelId: 'Tinggi Badan Normal', labelEn: 'Normal Height', tone: 'normal', shortCode: 'TB/U' };
-  }
-  return { indicator: 'tb_u', zScore: z, labelId: 'Tinggi', labelEn: 'Tall', tone: 'info', shortCode: 'TB/U' };
+  const lms = interpolateLms(getAgeTable(gender, 'height'), Math.max(0, Math.min(72, month)));
+  const z = computeLmsZScore(heightCm, lms.L, lms.M, lms.S);
+  const status = z < -3
+    ? { labelId: 'Sangat Pendek (Severely Stunted)', labelEn: 'Severely Stunted', tone: 'danger' as const }
+    : z < -2
+      ? { labelId: 'Pendek (Stunted)', labelEn: 'Stunted', tone: 'warning' as const }
+      : classifyByThresholds(
+          z,
+          [{ maxZ: 3, labelId: 'Tinggi Badan Normal', labelEn: 'Normal Height', tone: 'normal' }],
+          { labelId: 'Tinggi', labelEn: 'Tall', tone: 'info' },
+        );
+  return {
+    indicator: 'tb_u',
+    zScore: z,
+    shortCode: 'TB/U',
+    ...status,
+    ...buildUniversalBounds(lms, -2, 3, heightCm, 'cm'),
+  };
 }
 
 export function calculateWeightForHeight(weightKg: number, heightCm: number, gender: WhoGender): NutritionalStatusResult | null {
   if (!Number.isFinite(heightCm) || heightCm < 45 || heightCm > 120) return null;
   const table = gender === 'Laki-laki' ? WFLH_BOYS : WFLH_GIRLS;
-  const { L, M, S } = interpolateLms(table, heightCm);
-  const z = computeLmsZScore(weightKg, L, M, S);
-  if (z < -3) {
-    return { indicator: 'bb_tb', zScore: z, labelId: 'Gizi Buruk (Severely Wasted)', labelEn: 'Severely Wasted', tone: 'danger', shortCode: 'BB/TB' };
-  }
-  if (z < -2) {
-    return { indicator: 'bb_tb', zScore: z, labelId: 'Gizi Kurang (Wasted)', labelEn: 'Wasted', tone: 'warning', shortCode: 'BB/TB' };
-  }
-  if (z <= 1) {
-    return { indicator: 'bb_tb', zScore: z, labelId: 'Gizi Baik (Normal)', labelEn: 'Normal Nutrition', tone: 'normal', shortCode: 'BB/TB' };
-  }
-  if (z <= 2) {
-    return { indicator: 'bb_tb', zScore: z, labelId: 'Berisiko Gizi Lebih', labelEn: 'Risk of Overweight', tone: 'info', shortCode: 'BB/TB' };
-  }
-  if (z <= 3) {
-    return { indicator: 'bb_tb', zScore: z, labelId: 'Gizi Lebih (Overweight)', labelEn: 'Overweight', tone: 'warning', shortCode: 'BB/TB' };
-  }
-  return { indicator: 'bb_tb', zScore: z, labelId: 'Obesitas', labelEn: 'Obese', tone: 'danger', shortCode: 'BB/TB' };
+  const lms = interpolateLms(table, heightCm);
+  const z = computeLmsZScore(weightKg, lms.L, lms.M, lms.S);
+  const status = z < -3
+    ? { labelId: 'Gizi Buruk (Severely Wasted)', labelEn: 'Severely Wasted', tone: 'danger' as const }
+    : z < -2
+      ? { labelId: 'Gizi Kurang (Wasted)', labelEn: 'Wasted', tone: 'warning' as const }
+      : classifyByThresholds(
+          z,
+          [
+            { maxZ: 1, labelId: 'Gizi Baik (Normal)', labelEn: 'Normal Nutrition', tone: 'normal' },
+            { maxZ: 2, labelId: 'Berisiko Gizi Lebih', labelEn: 'Risk of Overweight', tone: 'info' },
+            { maxZ: 3, labelId: 'Gizi Lebih (Overweight)', labelEn: 'Overweight', tone: 'warning' },
+          ],
+          { labelId: 'Obesitas', labelEn: 'Obese', tone: 'danger' },
+        );
+  return {
+    indicator: 'bb_tb',
+    zScore: z,
+    shortCode: 'BB/TB',
+    ...status,
+    ...buildUniversalBounds(lms, -2, 1, weightKg, 'kg'),
+  };
 }
 
 export function calculateHeadCircumferenceForAge(headCm: number, month: number, gender: WhoGender): NutritionalStatusResult | null {
   if (!Number.isFinite(headCm) || headCm <= 0) return null;
-  const { L, M, S } = interpolateLms(getAgeTable(gender, 'head'), Math.max(0, Math.min(72, month)));
-  const z = computeLmsZScore(headCm, L, M, S);
-  if (z < -3) {
-    return { indicator: 'lk_u', zScore: z, labelId: 'Sangat Kecil (< -3 SD)', labelEn: 'Severely Small (< -3 SD)', tone: 'danger', shortCode: 'LK/U' };
+  const lms = interpolateLms(getAgeTable(gender, 'head'), Math.max(0, Math.min(72, month)));
+  const z = computeLmsZScore(headCm, lms.L, lms.M, lms.S);
+  const status = z < -3
+    ? { labelId: 'Lingkar Kepala Sangat Kecil', labelEn: 'Severely Small Head Circ.', tone: 'danger' as const }
+    : z < -2
+      ? { labelId: 'Lingkar Kepala Di Bawah Normal', labelEn: 'Below Normal Head Circ.', tone: 'warning' as const }
+      : classifyByThresholds(
+          z,
+          [
+            { maxZ: 2, labelId: 'Lingkar Kepala Normal', labelEn: 'Normal Head Circ.', tone: 'normal' },
+            { maxZ: 3, labelId: 'Lingkar Kepala Di Atas Normal', labelEn: 'Above Normal Head Circ.', tone: 'warning' },
+          ],
+          { labelId: 'Lingkar Kepala Sangat Besar', labelEn: 'Severely Large Head Circ.', tone: 'danger' },
+        );
+  return {
+    indicator: 'lk_u',
+    zScore: z,
+    shortCode: 'LK/U',
+    ...status,
+    ...buildUniversalBounds(lms, -2, 2, headCm, 'cm'),
+  };
+}
+
+export function calculateBmiForAge(
+  weightKg: number,
+  heightCm: number,
+  month: number,
+  gender: WhoGender,
+): NutritionalStatusResult | null {
+  if (!Number.isFinite(weightKg) || weightKg <= 0 || !Number.isFinite(heightCm) || heightCm <= 0) {
+    return null;
   }
-  if (z < -2) {
-    return { indicator: 'lk_u', zScore: z, labelId: 'Di Bawah Normal (< -2 SD)', labelEn: 'Below Normal (< -2 SD)', tone: 'warning', shortCode: 'LK/U' };
-  }
-  if (z <= 2) {
-    return { indicator: 'lk_u', zScore: z, labelId: 'Lingkar Kepala Normal', labelEn: 'Normal Head Circ.', tone: 'normal', shortCode: 'LK/U' };
-  }
-  if (z <= 3) {
-    return { indicator: 'lk_u', zScore: z, labelId: 'Di Atas Normal (> +2 SD)', labelEn: 'Above Normal (> +2 SD)', tone: 'warning', shortCode: 'LK/U' };
-  }
-  return { indicator: 'lk_u', zScore: z, labelId: 'Sangat Besar (> +3 SD)', labelEn: 'Severely Large (> +3 SD)', tone: 'danger', shortCode: 'LK/U' };
+  const heightM = heightCm / 100;
+  const bmi = weightKg / (heightM * heightM);
+  const clampedMonth = Math.max(0, Math.min(72, month));
+  const table = gender === 'Laki-laki' ? BMIFA_BOYS : BMIFA_GIRLS;
+  const lms = interpolateLms(table, clampedMonth);
+  const z = computeLmsZScore(bmi, lms.L, lms.M, lms.S);
+
+  // Permenkes RI No. 2/2020 differentiates >60 mo thresholds (+1..+2 Overweight, >+2 Obese)
+  const over60 = clampedMonth > 60;
+  const status = z < -3
+    ? { labelId: 'Gizi Buruk', labelEn: 'Severely Thin', tone: 'danger' as const }
+    : z < -2
+      ? { labelId: 'Gizi Kurang', labelEn: 'Underweight / Thin', tone: 'warning' as const }
+      : classifyByThresholds(
+          z,
+          over60
+            ? [
+                { maxZ: 1, labelId: 'Gizi Baik (Normal)', labelEn: 'Normal BMI', tone: 'normal' },
+                { maxZ: 2, labelId: 'Gizi Lebih (Overweight)', labelEn: 'Overweight', tone: 'warning' },
+              ]
+            : [
+                { maxZ: 1, labelId: 'Gizi Baik (Normal)', labelEn: 'Normal BMI', tone: 'normal' },
+                { maxZ: 2, labelId: 'Berisiko Gizi Lebih', labelEn: 'Risk of Overweight', tone: 'info' },
+                { maxZ: 3, labelId: 'Gizi Lebih (Overweight)', labelEn: 'Overweight', tone: 'warning' },
+              ],
+          { labelId: 'Obesitas', labelEn: 'Obese', tone: 'danger' },
+        );
+
+  return {
+    indicator: 'imt_u',
+    zScore: z,
+    shortCode: 'IMT/U',
+    ...status,
+    ...buildUniversalBounds(lms, -2, 1, bmi, 'kg/m²'),
+  };
 }
 
 export interface FullAnthropometryAssessment {
@@ -373,6 +513,7 @@ export interface FullAnthropometryAssessment {
   lhfa: NutritionalStatusResult;
   wflh: NutritionalStatusResult | null;
   hcfa: NutritionalStatusResult | null;
+  bmifa: NutritionalStatusResult | null;
 }
 
 export function assessChildAnthropometry(params: {
@@ -390,6 +531,7 @@ export function assessChildAnthropometry(params: {
       params.headCircumferenceCm && params.headCircumferenceCm > 0
         ? calculateHeadCircumferenceForAge(params.headCircumferenceCm, params.month, params.gender)
         : null,
+    bmifa: calculateBmiForAge(params.weightKg, params.heightCm, params.month, params.gender),
   };
 }
 
