@@ -271,7 +271,7 @@ export async function dispatchLocalNotification(title: string, body: string, url
       if (reg && reg.showNotification) {
         await reg.showNotification(title, {
           body,
-          icon: 'https://res.cloudinary.com/airlanggapradana/image/upload/w_192,h_192,c_fit/v1793887621/Smiling_Child_Growth_Healthcare_Logo_bwwi6q.png',
+          icon: '/icons/kindo-192.png',
           data: { url },
           tag: 'kindo-reminder',
         });

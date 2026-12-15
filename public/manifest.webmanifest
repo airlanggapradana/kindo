@@ -9,19 +9,30 @@
   "theme_color": "#0F766E",
   "background_color": "#F8FAFC",
   "lang": "id",
-  "categories": ["health", "medical", "education", "parenting"],
+  "categories": [
+    "health",
+    "medical",
+    "education",
+    "parenting"
+  ],
   "icons": [
     {
-      "src": "https://res.cloudinary.com/airlanggapradana/image/upload/w_192,h_192,c_fit/v1793887621/Smiling_Child_Growth_Healthcare_Logo_bwwi6q.png",
+      "src": "/icons/kindo-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "https://res.cloudinary.com/airlanggapradana/image/upload/w_512,h_512,c_fit/v1793887621/Smiling_Child_Growth_Healthcare_Logo_bwwi6q.png",
+      "src": "/icons/kindo-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/kindo-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "shortcuts": [
@@ -37,5 +48,6 @@
       "description": "Buka dashboard pemantauan anak",
       "url": "/auth/login"
     }
-  ]
+  ],
+  "id": "/"
 }

@@ -22,6 +22,7 @@ import LandingScrollProgress, {
   LandingSectionItem,
 } from "./LandingScrollProgress";
 import { useLanguage } from "../contexts/LanguageContext";
+import PwaInstallButton from "./PwaInstallButton";
 import ModalSheet from "./ui/ModalSheet";
 import { useLandingAnimations } from "../hooks/useLandingAnimations";
 
@@ -1399,6 +1400,7 @@ export default function LandingView() {
             aria-label={isEn ? "Footer links" : "Tautan footer"}
             className="flex flex-wrap justify-center items-center gap-x-5 gap-y-1"
           >
+            <PwaInstallButton />
             <Link
               to="/panduan"
               className="min-h-11 inline-flex items-center text-sm font-semibold text-white/90 hover:text-white transition-colors"

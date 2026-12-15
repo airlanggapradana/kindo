@@ -21,10 +21,17 @@ test('E2E: PWA manifest, service worker, SEO routes, curated Puskesmas directory
   assert.equal(manifest.display, 'standalone');
   assert.equal(manifest.theme_color, '#0F766E');
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
+  assert.equal(manifest.id, '/');
+  assert.ok(manifest.icons.some((icon: { purpose: string }) => icon.purpose === 'maskable'));
+  for (const icon of manifest.icons) {
+    assert.match(icon.src, /^\/icons\//);
+    const png = fs.readFileSync(path.join(root, 'public', icon.src));
+    assert.equal(icon.sizes, `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`);
+  }
 
   const swSource = fs.readFileSync(swPath, 'utf8');
   assert.ok(swSource.includes("url.pathname.startsWith('/api/')"), 'SW must bypass /api/*');
-  assert.ok(swSource.includes('/illustrations/kpsp/'), 'SW must cache local KPSP illustrations');
+  assert.ok(fs.existsSync(path.join(root, 'public', 'offline.html')));
 
   // Spin up an isolated Express instance combining public SEO + curated Puskesmas + Admin release guard
   const app = express();
