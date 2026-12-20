@@ -11,23 +11,32 @@ import {
 } from './live.ts';
 import { getPool } from './database.ts';
 import {
+  formatNakesPatientsSource,
   formatUserScreeningSource,
+  loadNakesPatientsContext,
+  loadUserProfileMeta,
   loadUserScreeningContext,
+  type RawNakesPatientsData,
   type RawUserScreeningData,
   type UserRequestContext,
 } from './user-data.ts';
 import type { LiveTokenInput, LiveTokenPayload } from './types.ts';
+import type { UserRole } from '../../src/types.ts';
 
 export interface RusdiRouterDeps {
-  createLiveToken?: (input: LiveTokenInput) => Promise<LiveTokenPayload>;
+  createLiveToken?: (input: LiveTokenInput, verifiedRole?: UserRole) => Promise<LiveTokenPayload>;
   loadUserData?: (uid: string, bearerToken?: string) => Promise<RawUserScreeningData>;
+  loadNakesData?: (uid: string, bearerToken?: string) => Promise<RawNakesPatientsData>;
 }
 
 export function rusdiRouter(deps: RusdiRouterDeps = {}) {
   const router = Router();
   const issued = new Map<string, { uid: string; version: string; time: number }>();
   const enabled = () => isRusdiRuntimeEnabled();
-  const createToken = deps.createLiveToken ?? ((input: LiveTokenInput) => createLiveEphemeralToken(input));
+  const createToken =
+    deps.createLiveToken ??
+    ((input: LiveTokenInput, verifiedRole?: UserRole) =>
+      createLiveEphemeralToken(input, undefined, verifiedRole));
 
   const buildUserContext = (
     req: { headers: { authorization?: string } },
@@ -41,6 +50,7 @@ export function rusdiRouter(deps: RusdiRouterDeps = {}) {
       bearerToken,
       activeProfileId,
       loadUserData: deps.loadUserData,
+      loadNakesData: deps.loadNakesData,
     };
   };
 
@@ -121,7 +131,17 @@ export function rusdiRouter(deps: RusdiRouterDeps = {}) {
     }
     const start = performance.now();
     try {
-      const payload = await createToken(input);
+      const userContext = buildUserContext(req, res.locals.uid, input.activeProfileId);
+      let verifiedRole: UserRole | undefined;
+      if (userContext?.uid) {
+        try {
+          const meta = await loadUserProfileMeta(userContext);
+          verifiedRole = meta.role;
+        } catch {
+          verifiedRole = undefined;
+        }
+      }
+      const payload = await createToken(input, verifiedRole);
       res.locals.logSource = 'Gemini Live';
       console.info(JSON.stringify({ tag: 'RUSDI_LIVE', action: 'token', model: payload.model, apiVersion: payload.apiVersion, version: payload.knowledgeVersion, durationMs: Math.round(performance.now() - start) }));
       res.json(payload);
@@ -164,6 +184,21 @@ export function rusdiRouter(deps: RusdiRouterDeps = {}) {
         res.json({ ...formatUserScreeningSource(data), version: snapshot.version });
       } catch {
         res.status(503).json({ error: 'Ringkasan data skrining belum dapat dibuka.' });
+      }
+      return;
+    }
+    if (id === 'NAKES_PATIENTS') {
+      const userContext = buildUserContext(req, res.locals.uid);
+      if (!userContext) { res.status(401).json({ error: 'Autentikasi diperlukan.' }); return; }
+      try {
+        const data = await loadNakesPatientsContext(userContext);
+        if (data.role !== 'nakes') {
+          res.status(403).json({ error: 'Sumber ini khusus untuk Tenaga Kesehatan.' });
+          return;
+        }
+        res.json({ ...formatNakesPatientsSource(data), version: snapshot.version });
+      } catch {
+        res.status(503).json({ error: 'Ringkasan pasien dampingan belum dapat dibuka.' });
       }
       return;
     }

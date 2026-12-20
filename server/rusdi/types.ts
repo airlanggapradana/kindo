@@ -7,6 +7,8 @@ export type ChatThinkingStepId =
   | 'analyzing_question'
   | 'loading_child_profile'
   | 'analyzing_child_screening'
+  | 'loading_nakes_patients'
+  | 'analyzing_nakes_patients'
   | 'checking_equipment'
   | 'checking_kpsp_stats'
   | 'matching_child_profile'
@@ -19,10 +21,22 @@ export interface ChatProgressEvent {
   label: string;
 }
 
-export interface ChatInput { message: string; history: { role: 'user' | 'assistant'; content: string }[]; locale: 'id'; currentView?: string; activeProfileId?: string }
+export interface ChatInput {
+  message: string;
+  history: { role: 'user' | 'assistant'; content: string }[];
+  locale: 'id';
+  currentView?: string;
+  activeProfileId?: string;
+  /** Non-authoritative display hint only; server always verifies real role from Firestore. */
+  userRole?: 'orang_tua' | 'nakes' | 'admin';
+}
 export interface ChatAnswer { requestId: string; answer: string; mode: 'facts' | 'rag' | 'faq' | 'not_found' | 'restricted' | 'unavailable'; sources: { id: string; title: string }[]; actions: { id: ActionId; label: string }[]; knowledgeVersion: string }
 
-export type LiveToolName = 'lookup_rusdi_knowledge' | 'get_kpsp_questionnaire_info' | 'get_my_child_screening_data';
+export type LiveToolName =
+  | 'lookup_rusdi_knowledge'
+  | 'get_kpsp_questionnaire_info'
+  | 'get_my_child_screening_data'
+  | 'get_nakes_patients_data';
 export interface LiveTokenInput { currentView?: string; resumptionHandle?: string; activeProfileId?: string }
 export interface LiveTokenPayload {
   token: string;
