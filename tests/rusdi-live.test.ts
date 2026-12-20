@@ -484,3 +484,85 @@ test('rusdiRouter exposes live endpoints with validation, mocked token minting, 
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+test('nakes live voice config, tool execution, and NAKES_PATIENTS source work securely', async () => {
+  const nakesInstruction = buildLiveSystemInstruction('NAKES_DASHBOARD', 'nakes');
+  assert.match(nakesInstruction, /Tenaga Kesehatan/);
+  assert.match(nakesInstruction, /get_nakes_patients_data/);
+  assert.doesNotMatch(nakesInstruction, /anakmu/i);
+
+  const nakesConfig = buildLiveConnectConfig({ currentView: 'NAKES_DASHBOARD' }, 'nakes');
+  const decls = (nakesConfig.tools?.[0] as { functionDeclarations?: { name?: string }[] })?.functionDeclarations ?? [];
+  assert.deepEqual(
+    decls.map((d) => d.name),
+    ['lookup_rusdi_knowledge', 'get_kpsp_questionnaire_info', 'get_nakes_patients_data'],
+  );
+
+  const mockNakesData = {
+    nakes: { uid: 'nakes-1', name: 'dr. Reja', role: 'nakes' as const, isVerified: true },
+    parents: [
+      { uid: 'p-1', name: 'Ibu Sari', approvedNakesId: 'nakes-1', regency: 'Sukoharjo' },
+    ],
+    profiles: [
+      { id: 'c-1', userId: 'p-1', name: 'Raka', ageInMonths: 18, heightCm: 80, weightKg: 10, gender: 'Laki-laki' as const },
+    ],
+    results: [
+      { id: 'r-1', userId: 'p-1', profileId: 'c-1', ageCategory: '18_bulan' as const, answers: { '18_1': 1 }, totalScore: 5, createdAt: '2026-11-10T08:00:00.000Z' },
+    ],
+  };
+
+  const nakesTool = await executeLiveTool(
+    { name: 'get_nakes_patients_data', args: { topic: 'priority' }, history: [] },
+    { uid: 'nakes-1', now: new Date('2026-12-01T00:00:00Z'), loadNakesData: async () => mockNakesData },
+  );
+  assert.equal(nakesTool.mode, 'facts');
+  assert.equal(nakesTool.sources[0]?.id, 'NAKES_PATIENTS');
+  assert.match(nakesTool.answer, /Raka/);
+  assert.match(nakesTool.answer, /5\/10/);
+
+  const prevEnabled = isRusdiRuntimeEnabled();
+  const app = express();
+  app.use(express.json());
+  app.use((_req, res, next) => {
+    res.locals.uid = 'nakes-1';
+    next();
+  });
+  app.use(
+    '/api/rusdi',
+    rusdiRouter({
+      createLiveToken: async (_input, verifiedRole) => ({
+        token: `auth_tokens/role-${verifiedRole ?? 'none'}`,
+        model: DEFAULT_LIVE_MODEL,
+        apiVersion: 'v1alpha',
+        voiceName: 'Puck',
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        knowledgeVersion: 'test',
+      }),
+      loadNakesData: async () => mockNakesData,
+    }),
+  );
+
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${(server.address() as any).port}/api/rusdi`;
+  try {
+    setRusdiRuntimeEnabled(true);
+    const tokenRes = await fetch(`${base}/live/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentView: 'KINAR' }),
+    });
+    assert.equal(tokenRes.status, 200);
+    const tokenJson = (await tokenRes.json()) as { token: string };
+    assert.equal(tokenJson.token, 'auth_tokens/role-nakes');
+
+    const srcRes = await fetch(`${base}/sources/NAKES_PATIENTS`);
+    assert.equal(srcRes.status, 200);
+    const srcJson = (await srcRes.json()) as { id: string; content: string };
+    assert.equal(srcJson.id, 'NAKES_PATIENTS');
+    assert.match(srcJson.content, /Raka/);
+  } finally {
+    setRusdiRuntimeEnabled(prevEnabled);
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

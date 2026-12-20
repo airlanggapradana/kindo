@@ -4,6 +4,7 @@ import { respond, parseChatInput, publicSource, snapshotIsCurrent, snapshot } fr
 import {
   computeScreeningSchedule,
   decodeFirestoreDoc,
+  type RawNakesPatientsData,
   type RawUserScreeningData,
   type UserRequestContext,
 } from '../server/rusdi/user-data.ts';
@@ -366,4 +367,379 @@ test('thinking step helpers advance active/done state cleanly in both ID and EN'
 
   const enLabel = getThinkingStepLabel('semantic_search', '', true);
   assert.match(enLabel, /semantic search/i);
+});
+
+const sampleNakesData: RawNakesPatientsData = {
+  nakes: {
+    uid: 'nakes-reja',
+    name: 'dr. Reja',
+    role: 'nakes' as const,
+    isVerified: true,
+    sip: 'SIP-123/2026',
+    facility: 'Puskesmas Kartasura',
+  },
+  parents: [
+    {
+      uid: 'parent-a',
+      name: 'Ibu Sari',
+      email: 'sari@example.com',
+      regency: 'Sukoharjo',
+      approvedNakesId: 'nakes-reja',
+      isOnline: true,
+    },
+    {
+      uid: 'parent-b',
+      name: 'Bapak Andi',
+      email: 'andi@example.com',
+      regency: 'Surakarta',
+      approvedNakesId: 'nakes-reja',
+      isOnline: false,
+    },
+    // Foreign parent assigned to another nakes — must NEVER leak
+    {
+      uid: 'parent-other',
+      name: 'Ibu Rahasia',
+      email: 'rahasia@example.com',
+      regency: 'Bandung',
+      approvedNakesId: 'nakes-other',
+      isOnline: false,
+    },
+  ],
+  profiles: [
+    {
+      id: 'child-sari-1',
+      userId: 'parent-a',
+      name: 'Raka Pratama',
+      ageInMonths: 18,
+      heightCm: 80,
+      weightKg: 10,
+      gender: 'Laki-laki' as const,
+    },
+    {
+      id: 'child-andi-1',
+      userId: 'parent-b',
+      name: 'Nadia Putri',
+      ageInMonths: 24,
+      heightCm: 86,
+      weightKg: 12,
+      gender: 'Perempuan' as const,
+    },
+    {
+      id: 'child-foreign-nakes',
+      userId: 'parent-other',
+      name: 'Anak Nakes Lain',
+      ageInMonths: 12,
+      heightCm: 74,
+      weightKg: 9,
+      gender: 'Laki-laki' as const,
+    },
+  ],
+  results: [
+    {
+      id: 'n-res-1',
+      userId: 'parent-a',
+      profileId: 'child-sari-1',
+      ageCategory: '18_bulan' as const,
+      answers: { '18_1': 1, '18_2': 1, '18_3': 1, '18_4': 1, '18_5': 1, '18_6': 0, '18_7': 0, '18_8': 0, '18_9': 0, '18_10': 0 },
+      totalScore: 5,
+      createdAt: '2026-11-10T08:00:00.000Z',
+    },
+    {
+      id: 'n-res-2',
+      userId: 'parent-b',
+      profileId: 'child-andi-1',
+      ageCategory: '24_bulan' as const,
+      answers: { '24_1': 1, '24_2': 1, '24_3': 1, '24_4': 1, '24_5': 1, '24_6': 1, '24_7': 1, '24_8': 1, '24_9': 0, '24_10': 0 },
+      totalScore: 8,
+      createdAt: '2026-08-01T08:00:00.000Z',
+    },
+  ],
+};
+
+const nakesCtx: UserRequestContext = {
+  uid: 'nakes-reja',
+  now: new Date('2026-12-01T02:00:00.000Z'),
+  loadNakesData: async () => sampleNakesData,
+};
+
+test('verified nakes gets priority triage, KPI summary, and never sees foreign patients', async () => {
+  const greeting = await respond(
+    { message: 'Halo', history: [], locale: 'id', userRole: 'nakes' },
+    nakesCtx,
+  );
+  assert.match(greeting.answer, /Tenaga Kesehatan/);
+  assert.doesNotMatch(greeting.answer, /anakmu/i);
+
+  const steps: string[] = [];
+  const priority = await respond(
+    { message: 'Pasien mana yang butuh perhatian khusus?', history: [], locale: 'id', userRole: 'nakes' },
+    nakesCtx,
+    (ev) => steps.push(ev.step),
+  );
+  assert.equal(priority.mode, 'facts');
+  assert.equal(priority.sources[0]?.id, 'NAKES_PATIENTS');
+  assert.ok(steps.includes('loading_nakes_patients'));
+  assert.ok(steps.includes('analyzing_nakes_patients'));
+  assert.match(priority.answer, /Raka Pratama/);
+  assert.match(priority.answer, /5\/10/);
+  assert.match(priority.answer, /Nadia Putri/);
+  assert.match(priority.answer, /8\/10/);
+  assert.ok(priority.answer.indexOf('Raka Pratama') < priority.answer.indexOf('Nadia Putri'));
+  assert.doesNotMatch(priority.answer, /Anak Nakes Lain|Ibu Rahasia/);
+  assert.ok(priority.actions.some((a) => a.id === 'open_consultation' && a.label === 'Konsultasi pasien'));
+
+  const summary = await respond(
+    { message: 'Ringkasan pasien dampingan saya?', history: [], locale: 'id', userRole: 'nakes' },
+    nakesCtx,
+  );
+  assert.equal(summary.mode, 'facts');
+  assert.match(summary.answer, /Total orang tua dampingan:\s*\*\*2\*\*/);
+  assert.match(summary.answer, /Total profil anak terpantau:\s*\*\*2\*\*/);
+  assert.doesNotMatch(summary.answer, /Anak Nakes Lain/);
+
+  const detail = await respond(
+    { message: 'Detail hasil KPSP Raka Pratama', history: [], locale: 'id', userRole: 'nakes' },
+    nakesCtx,
+  );
+  assert.equal(detail.mode, 'facts');
+  assert.match(detail.answer, /Ibu Sari/);
+  assert.match(detail.answer, /Raka Pratama/);
+  assert.match(detail.answer, /5\/10/);
+});
+
+test('all nakes suggested knowledge prompts return verified answers', async () => {
+  const consult = await respond(
+    { message: 'Bagaimana cara memulai konsultasi pasien?', history: [], locale: 'id', userRole: 'nakes' },
+    nakesCtx,
+  );
+  assert.equal(consult.mode, 'faq');
+  assert.ok(consult.sources.length >= 1);
+  assert.match(consult.answer, /Konsultasi|Pasien Saya|Chat Orang Tua/i);
+
+  const scoring = await respond(
+    { message: 'Aturan interpretasi skor KPSP & rujukan?', history: [], locale: 'id', userRole: 'nakes' },
+    nakesCtx,
+  );
+  assert.equal(scoring.mode, 'faq');
+  assert.ok(scoring.sources.length >= 1);
+  assert.match(scoring.answer, /Sesuai|Meragukan|Penyimpangan|9|7/i);
+});
+
+test('unverified nakes and spoofing parent cannot access assigned patient data', async () => {
+  const unverifiedCtx: UserRequestContext = {
+    uid: 'nakes-pending',
+    now: new Date('2026-12-01T02:00:00.000Z'),
+    loadNakesData: async () => ({
+      ...sampleNakesData,
+      nakes: { ...sampleNakesData.nakes, uid: 'nakes-pending', isVerified: false },
+    }),
+  };
+  const unverifiedRes = await respond(
+    { message: 'Ringkasan pasien dampingan saya?', history: [], locale: 'id', userRole: 'nakes' },
+    unverifiedCtx,
+  );
+  assert.match(unverifiedRes.answer, /belum terverifikasi SIP/i);
+  assert.doesNotMatch(unverifiedRes.answer, /Raka Pratama|Nadia Putri/);
+
+  const spoofRes = await respond(
+    { message: 'Pasien mana yang butuh perhatian khusus?', history: [], locale: 'id', userRole: 'nakes' },
+    parentCtx,
+  );
+  assert.match(spoofRes.answer, /hanya dapat membaca data.*akunmu sendiri|tidak dapat mengakses data/i);
+  assert.doesNotMatch(spoofRes.answer, /Raka Pratama|Nadia Putri/);
+});
+
+test('verified nakes can access complete patient details (WHO, birth, KPSP, immunization, SOAP, tasks, appointments)', async () => {
+  const fullNakesData: RawNakesPatientsData = {
+    ...sampleNakesData,
+    profiles: [
+      {
+        id: 'child-sari-1',
+        userId: 'parent-a',
+        name: 'Raka Pratama',
+        birthDate: '2025-05-15',
+        ageInMonths: 18,
+        heightCm: 76,
+        weightKg: 8.4,
+        headCircumferenceCm: 45,
+        birthWeightKg: 2.3,
+        birthHeightCm: 46,
+        gestationalAgeWeeks: 35,
+        gender: 'Laki-laki',
+        growthHistory: [
+          { month: 0, heightCm: 46, weightKg: 2.3, date: '2025-05-15', note: 'Lahir' },
+          { month: 6, heightCm: 67.6, weightKg: 7.9, date: 'Bulan ke-6', isEstimated: true },
+          { month: 18, heightCm: 76, weightKg: 8.4, date: '2026-11-10', note: 'Posyandu' },
+        ],
+      },
+      sampleNakesData.profiles[1],
+      sampleNakesData.profiles[2],
+    ],
+    immunizations: [
+      {
+        id: 'imm-1',
+        userId: 'parent-a',
+        profileId: 'child-sari-1',
+        vaccineCode: 'HB0',
+        vaccineName: 'Hepatitis B (HB-0)',
+        category: 'dasar',
+        administeredDate: '2025-05-15',
+        facility: 'Puskesmas Kartasura',
+      },
+      {
+        id: 'imm-foreign',
+        userId: 'parent-other',
+        profileId: 'child-foreign-nakes',
+        vaccineCode: 'BCG',
+        category: 'dasar',
+        administeredDate: '2025-12-01',
+      },
+    ],
+    soapNotes: [
+      {
+        id: 'soap-1',
+        userId: 'parent-a',
+        profileId: 'child-sari-1',
+        childName: 'Raka Pratama',
+        nakesId: 'nakes-reja',
+        nakesName: 'dr. Reja',
+        subjective: 'Ibu mengeluh bicara belum lancar',
+        objective: 'BB 8.4 kg, TB 76 cm, KPSP 5/10',
+        assessment: 'Suspek keterlambatan bicara & motorik',
+        plan: 'Rujuk evaluasi SDIDTK & konseling MPASI',
+        sharedWithParent: true,
+        createdAt: '2026-11-12T08:00:00.000Z',
+      },
+      {
+        id: 'soap-other-nakes',
+        userId: 'parent-a',
+        profileId: 'child-sari-1',
+        childName: 'Raka Pratama',
+        nakesId: 'nakes-other',
+        nakesName: 'dr. Lain',
+        subjective: 'Rahasia dokter lain',
+        objective: '-',
+        assessment: 'CATATAN_NAKES_LAIN',
+        plan: '-',
+        sharedWithParent: false,
+        createdAt: '2026-11-13T08:00:00.000Z',
+      },
+    ],
+    tasks: [
+      {
+        id: 'task-1',
+        userId: 'parent-a',
+        profileId: 'child-sari-1',
+        title: 'Latihan menyebut 2 kata bermakna',
+        description: 'Ulangi setiap pagi',
+        category: 'bicara_bahasa',
+        frequency: 'harian',
+        source: 'auto_kpsp',
+        completed: false,
+      },
+      {
+        id: 'task-2',
+        userId: 'parent-a',
+        profileId: 'child-sari-1',
+        title: 'Timbang berat badan bulanan',
+        description: 'Di Posyandu',
+        category: 'antropometri',
+        frequency: 'mingguan',
+        source: 'auto_schedule',
+        completed: true,
+      },
+    ],
+    appointments: [
+      {
+        id: 'appt-1',
+        parentId: 'parent-a',
+        parentName: 'Ibu Sari',
+        nakesId: 'nakes-reja',
+        childName: 'Raka Pratama',
+        scheduledDate: '2026-12-05',
+        timeSlot: '09:30',
+        mode: 'video',
+        topic: 'Evaluasi KPSP & status gizi',
+        status: 'confirmed',
+      },
+      {
+        id: 'appt-other',
+        parentId: 'parent-other',
+        parentName: 'Ibu Rahasia',
+        nakesId: 'nakes-other',
+        scheduledDate: '2026-12-06',
+        timeSlot: '10:00',
+        mode: 'chat',
+        topic: 'JANJI_NAKES_LAIN',
+        status: 'confirmed',
+      },
+    ],
+  };
+
+  const fullCtx: UserRequestContext = {
+    uid: 'nakes-reja',
+    now: new Date('2026-12-01T02:00:00.000Z'),
+    loadNakesData: async () => fullNakesData,
+  };
+
+  // Full patient profile detail
+  const detail = await respond(
+    { message: 'Detail lengkap pasien Raka Pratama', history: [], locale: 'id', userRole: 'nakes' },
+    fullCtx,
+  );
+  assert.equal(detail.mode, 'facts');
+  assert.match(detail.answer, /Prematur/);
+  assert.match(detail.answer, /BB\/U:.*Z:/);
+  assert.match(detail.answer, /TB\/U:.*Z:/);
+  assert.match(detail.answer, /Hepatitis B \(HB-0\)/);
+  assert.match(detail.answer, /Suspek keterlambatan bicara & motorik/);
+  assert.match(detail.answer, /Latihan menyebut 2 kata bermakna/);
+  assert.match(detail.answer, /2026-12-05 09:30/);
+  assert.doesNotMatch(detail.answer, /CATATAN_NAKES_LAIN|JANJI_NAKES_LAIN|Bulan ke-6/);
+
+  // Focused topic queries
+  const imm = await respond(
+    { message: 'Status imunisasi Raka Pratama?', history: [], locale: 'id', userRole: 'nakes' },
+    fullCtx,
+  );
+  assert.match(imm.answer, /Imunisasi & Vitamin A/i);
+  assert.match(imm.answer, /Hepatitis B \(HB-0\)/);
+
+  const growth = await respond(
+    { message: 'Antropometri dan status gizi Raka Pratama?', history: [], locale: 'id', userRole: 'nakes' },
+    fullCtx,
+  );
+  assert.match(growth.answer, /Z-score|Z:/i);
+  assert.match(growth.answer, /8\.4 kg/);
+  assert.match(growth.answer, /Prematur/);
+
+  const soap = await respond(
+    { message: 'Catatan SOAP pasien Raka Pratama?', history: [], locale: 'id', userRole: 'nakes' },
+    fullCtx,
+  );
+  assert.match(soap.answer, /Suspek keterlambatan bicara & motorik/);
+  assert.doesNotMatch(soap.answer, /CATATAN_NAKES_LAIN/);
+
+  const appts = await respond(
+    { message: 'Ada janji temu konsultasi mendatang?', history: [], locale: 'id', userRole: 'nakes' },
+    fullCtx,
+  );
+  assert.match(appts.answer, /2026-12-05 09:30/);
+  assert.match(appts.answer, /Evaluasi KPSP & status gizi/);
+  assert.doesNotMatch(appts.answer, /JANJI_NAKES_LAIN/);
+
+  // Transient backend failure returns unavailable instead of false privacy denial
+  const failCtx: UserRequestContext = {
+    uid: 'nakes-reja',
+    loadNakesData: async () => {
+      throw new Error('simulated firestore timeout');
+    },
+  };
+  const failRes = await respond(
+    { message: 'Pasien mana yang butuh perhatian khusus?', history: [], locale: 'id', userRole: 'nakes' },
+    failCtx,
+  );
+  assert.equal(failRes.mode, 'unavailable');
+  assert.match(failRes.answer, /belum dapat memverifikasi akun Tenaga Kesehatan|Dashboard Nakes/i);
+  assert.doesNotMatch(failRes.answer, /hanya dapat membaca data.*akunmu sendiri/i);
 });
