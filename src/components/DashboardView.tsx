@@ -70,8 +70,8 @@ const INDICATOR_UNIVERSAL_LABELS: Record<
     rangeEn: 'Normal for age',
   },
   imt_u: {
-    titleId: 'Indeks Massa Tubuh (IMT)',
-    titleEn: 'Body Mass Index (BMI)',
+    titleId: 'IMT (Usia)',
+    titleEn: 'BMI (for Age)',
     rangeId: 'Normal seusianya',
     rangeEn: 'Normal for age',
   },
@@ -720,24 +720,36 @@ export default function DashboardView({
         header: isEn ? 'Age (Mo)' : 'Usia (Bln)',
         render: (row) => <span className="font-bold">{row.rawMonth} {isEn ? 'mo' : 'bln'}</span>,
       },
-      {
-        key: 'weight',
-        header: isEn ? 'Weight (kg)' : 'Berat (kg)',
-        align: 'right',
-        render: (row) => (row.weight !== null ? `${row.weight} kg` : '-'),
-      },
-      {
-        key: 'height',
-        header: isEn ? 'Height (cm)' : 'Tinggi (cm)',
-        align: 'right',
-        render: (row) => (row.height !== null ? `${row.height} cm` : '-'),
-      },
-      {
-        key: 'head',
-        header: isEn ? 'Head (cm)' : 'LK (cm)',
-        align: 'right',
-        render: (row) => (row.head ? `${row.head} cm` : '-'),
-      },
+      ...(selectedMetric === 'weight' || selectedMetric === 'all'
+        ? [
+            {
+              key: 'weight',
+              header: isEn ? 'Weight (kg)' : 'Berat (kg)',
+              align: 'right' as const,
+              render: (row: (typeof chartData)[number]) => (row.weight !== null ? `${row.weight} kg` : '-'),
+            },
+          ]
+        : []),
+      ...(selectedMetric === 'height' || selectedMetric === 'all'
+        ? [
+            {
+              key: 'height',
+              header: isEn ? 'Height (cm)' : 'Tinggi (cm)',
+              align: 'right' as const,
+              render: (row: (typeof chartData)[number]) => (row.height !== null ? `${row.height} cm` : '-'),
+            },
+          ]
+        : []),
+      ...(selectedMetric === 'head' || selectedMetric === 'all'
+        ? [
+            {
+              key: 'head',
+              header: isEn ? 'Head (cm)' : 'LK (cm)',
+              align: 'right' as const,
+              render: (row: (typeof chartData)[number]) => (row.head ? `${row.head} cm` : '-'),
+            },
+          ]
+        : []),
       {
         key: 'who',
         header: isEn ? 'WHO Median (-2/+2 SD)' : 'Median WHO (-2/+2 SD)',
@@ -1212,12 +1224,21 @@ export default function DashboardView({
                  )}
                  {latestGrowthRecord && (
                    <>
-                     <span className="px-2.5 py-1 rounded-lg bg-[#F0FDFA] dark:bg-teal-950/40 text-[#0F766E] dark:text-[#5EEAD4] border border-[#CCFBF1] dark:border-teal-800/60 tabular-nums">
-                        <span aria-hidden="true">⚖️ </span>{latestGrowthRecord.weightKg} kg
-                     </span>
-                     <span className="px-2.5 py-1 rounded-lg bg-[#F0F9FF] dark:bg-sky-950/40 text-[#0369A1] dark:text-sky-300 border border-[#BAE6FD] dark:border-sky-800/60 tabular-nums">
-                        <span aria-hidden="true">📏 </span>{latestGrowthRecord.heightCm} cm
-                     </span>
+                     {(selectedMetric === 'weight' || selectedMetric === 'all') && (
+                       <span className="px-2.5 py-1 rounded-lg bg-[#F0FDFA] dark:bg-teal-950/40 text-[#0F766E] dark:text-[#5EEAD4] border border-[#CCFBF1] dark:border-teal-800/60 tabular-nums">
+                          <span aria-hidden="true">⚖️ </span>{latestGrowthRecord.weightKg} kg
+                       </span>
+                     )}
+                     {(selectedMetric === 'height' || selectedMetric === 'all') && (
+                       <span className="px-2.5 py-1 rounded-lg bg-[#F0F9FF] dark:bg-sky-950/40 text-[#0369A1] dark:text-sky-300 border border-[#BAE6FD] dark:border-sky-800/60 tabular-nums">
+                          <span aria-hidden="true">📏 </span>{latestGrowthRecord.heightCm} cm
+                       </span>
+                     )}
+                     {(selectedMetric === 'head' || selectedMetric === 'all') && Boolean(latestGrowthRecord.headCircumferenceCm) && (
+                       <span className="px-2.5 py-1 rounded-lg bg-[#F5F3FF] dark:bg-purple-950/40 text-[#6D28D9] dark:text-purple-300 border border-[#DDD6FE] dark:border-purple-800/60 tabular-nums">
+                          <span aria-hidden="true">◉ </span>{latestGrowthRecord.headCircumferenceCm} cm
+                       </span>
+                     )}
                    </>
                  )}
                </div>
@@ -1295,27 +1316,33 @@ export default function DashboardView({
                                      <div className="space-y-1.5 tabular-nums">
                                         {d.hasMeasurement ? (
                                           <>
-                                            <div className="flex items-center justify-between">
-                                               <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                                                  <span className="w-2.5 h-2.5 rounded-full bg-[#0D9488]" aria-hidden="true"></span>
-                                                  {isEn ? 'Weight:' : 'Berat Badan:'}
-                                               </span>
-                                               <span className="font-bold text-slate-900 dark:text-white">{d.weight !== null ? `${d.weight} kg` : '-'}</span>
-                                            </div>
-                                            <div className="flex items-center justify-between">
-                                               <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                                                  <span className="w-2.5 h-2.5 rounded-xs bg-[#0284C7]" aria-hidden="true"></span>
-                                                  {isEn ? 'Height:' : 'Tinggi Badan:'}
-                                               </span>
-                                               <span className="font-bold text-slate-900 dark:text-white">{d.height !== null ? `${d.height} cm` : '-'}</span>
-                                            </div>
-                                            <div className="flex items-center justify-between">
-                                               <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                                                  <span className="w-2.5 h-2.5 rounded-full border-2 border-[#7C3AED]" aria-hidden="true"></span>
-                                                  {isEn ? 'Head Circ.:' : 'Lingkar Kepala:'}
-                                               </span>
-                                               <span className="font-bold text-slate-900 dark:text-white">{d.head ? `${d.head} cm` : '-'}</span>
-                                            </div>
+                                            {(selectedMetric === 'weight' || selectedMetric === 'all') && (
+                                              <div className="flex items-center justify-between">
+                                                 <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                                                    <span className="w-2.5 h-2.5 rounded-full bg-[#0D9488]" aria-hidden="true"></span>
+                                                    {isEn ? 'Weight:' : 'Berat Badan:'}
+                                                 </span>
+                                                 <span className="font-bold text-slate-900 dark:text-white">{d.weight !== null ? `${d.weight} kg` : '-'}</span>
+                                              </div>
+                                            )}
+                                            {(selectedMetric === 'height' || selectedMetric === 'all') && (
+                                              <div className="flex items-center justify-between">
+                                                 <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                                                    <span className="w-2.5 h-2.5 rounded-xs bg-[#0284C7]" aria-hidden="true"></span>
+                                                    {isEn ? 'Height:' : 'Tinggi Badan:'}
+                                                 </span>
+                                                 <span className="font-bold text-slate-900 dark:text-white">{d.height !== null ? `${d.height} cm` : '-'}</span>
+                                              </div>
+                                            )}
+                                            {(selectedMetric === 'head' || selectedMetric === 'all') && (
+                                              <div className="flex items-center justify-between">
+                                                 <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                                                    <span className="w-2.5 h-2.5 rounded-full border-2 border-[#7C3AED]" aria-hidden="true"></span>
+                                                    {isEn ? 'Head Circ.:' : 'Lingkar Kepala:'}
+                                                 </span>
+                                                 <span className="font-bold text-slate-900 dark:text-white">{d.head ? `${d.head} cm` : '-'}</span>
+                                              </div>
+                                            )}
                                           </>
                                         ) : (
                                           <div className="text-[11px] italic text-slate-500 dark:text-slate-400">
@@ -1434,9 +1461,15 @@ export default function DashboardView({
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-slate-600 dark:text-slate-300 tabular-nums">
                     {selectedPointDetail.hasMeasurement ? (
                       <>
-                        <span>{isEn ? 'Weight' : 'Berat'}: <strong>{selectedPointDetail.weight !== null ? `${selectedPointDetail.weight} kg` : '-'}</strong></span>
-                        <span>{isEn ? 'Height' : 'Tinggi'}: <strong>{selectedPointDetail.height !== null ? `${selectedPointDetail.height} cm` : '-'}</strong></span>
-                        <span>{isEn ? 'Head' : 'LK'}: <strong>{selectedPointDetail.head ? `${selectedPointDetail.head} cm` : '-'}</strong></span>
+                        {(selectedMetric === 'weight' || selectedMetric === 'all') && (
+                          <span>{isEn ? 'Weight' : 'Berat'}: <strong>{selectedPointDetail.weight !== null ? `${selectedPointDetail.weight} kg` : '-'}</strong></span>
+                        )}
+                        {(selectedMetric === 'height' || selectedMetric === 'all') && (
+                          <span>{isEn ? 'Height' : 'Tinggi'}: <strong>{selectedPointDetail.height !== null ? `${selectedPointDetail.height} cm` : '-'}</strong></span>
+                        )}
+                        {(selectedMetric === 'head' || selectedMetric === 'all') && (
+                          <span>{isEn ? 'Head' : 'LK'}: <strong>{selectedPointDetail.head ? `${selectedPointDetail.head} cm` : '-'}</strong></span>
+                        )}
                       </>
                     ) : (
                       <span className="italic">{isEn ? 'WHO reference point (no measurement recorded)' : 'Titik acuan WHO (belum ada pengukuran tercatat)'}</span>
@@ -1496,7 +1529,7 @@ export default function DashboardView({
                   {[
                     anthropometryAssessment.wfa,
                     anthropometryAssessment.lhfa,
-                    anthropometryAssessment.wflh,
+                    anthropometryAssessment.bmifa,
                     anthropometryAssessment.hcfa,
                   ]
                     .filter((item): item is NonNullable<typeof item> => item !== null)
@@ -1509,7 +1542,7 @@ export default function DashboardView({
                         >
                           <div className="flex items-center justify-between gap-1 text-[11px] font-extrabold tracking-wide">
                             <span>{isEn ? meta.titleEn : meta.titleId}</span>
-                            <span className="tabular-nums font-black text-xs">
+                            <span className="tabular-nums font-black text-xs whitespace-nowrap shrink-0">
                               {item.actualValue} {item.unit}
                             </span>
                           </div>
@@ -1523,39 +1556,6 @@ export default function DashboardView({
                       );
                     })}
                 </div>
-                {anthropometryAssessment.bmifa && (
-                  <div
-                    className={cn(
-                      'p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5',
-                      NUTRITIONAL_TONE_CLASSES[anthropometryAssessment.bmifa.tone],
-                    )}
-                  >
-                    <div className="space-y-0.5">
-                      <div className="text-[11px] font-extrabold uppercase tracking-wider opacity-90">
-                        {isEn
-                          ? INDICATOR_UNIVERSAL_LABELS.imt_u.titleEn
-                          : `Status ${INDICATOR_UNIVERSAL_LABELS.imt_u.titleId}`}
-                      </div>
-                      <div className="text-xs sm:text-sm font-bold leading-snug">
-                        {isEn
-                          ? anthropometryAssessment.bmifa.labelEn
-                          : anthropometryAssessment.bmifa.labelId}
-                      </div>
-                    </div>
-                    <div className="sm:text-right space-y-0.5 tabular-nums shrink-0">
-                      <div className="text-sm sm:text-base font-black">
-                        {anthropometryAssessment.bmifa.actualValue} {anthropometryAssessment.bmifa.unit}
-                      </div>
-                      <div className="text-[11px] opacity-85">
-                        {isEn
-                          ? INDICATOR_UNIVERSAL_LABELS.imt_u.rangeEn
-                          : INDICATOR_UNIVERSAL_LABELS.imt_u.rangeId}:{' '}
-                        {anthropometryAssessment.bmifa.normalMin}–{anthropometryAssessment.bmifa.normalMax}{' '}
-                        {anthropometryAssessment.bmifa.unit}
-                      </div>
-                    </div>
-                  </div>
-                )}
                 <DisclaimerNote
                   compact
                   text={
