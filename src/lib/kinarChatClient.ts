@@ -37,6 +37,14 @@ const STEP_LABELS: Record<string, { id: string; en: string }> = {
     id: "Memeriksa jadwal, skor skrining & panduan terkait…",
     en: "Checking screening schedule, scores & related guides…",
   },
+  loading_nakes_patients: {
+    id: "Membaca daftar pasien dampingan & skor KPSP…",
+    en: "Reading assigned patients & KPSP scores…",
+  },
+  analyzing_nakes_patients: {
+    id: "Menganalisis prioritas kasus & jadwal skrining pasien…",
+    en: "Analyzing priority cases & patient screening schedules…",
+  },
   checking_equipment: {
     id: "Memeriksa daftar alat peraga skrining KPSP…",
     en: "Checking KPSP screening equipment list…",
@@ -64,6 +72,10 @@ const STEP_LABELS: Record<string, { id: string; en: string }> = {
   live_child_data: {
     id: "Mengakses profil anak & riwayat skrining KPSP…",
     en: "Accessing child profile & KPSP screening history…",
+  },
+  live_nakes_patients: {
+    id: "Mengakses ringkasan pasien dampingan & prioritas KPSP…",
+    en: "Accessing assigned patients & KPSP priorities…",
   },
   live_kpsp_info: {
     id: "Memeriksa data formulir & alat skrining KPSP…",
@@ -123,6 +135,7 @@ export interface SendKinarChatParams {
   message: string;
   currentView: string;
   activeProfileId?: string | null;
+  userRole?: "orang_tua" | "nakes" | "admin";
   history: { role: "user" | "assistant"; content: string }[];
   signal: AbortSignal;
   isEn: boolean;
@@ -133,6 +146,7 @@ export async function sendKinarChatMessage<TAction extends string = string>({
   message,
   currentView,
   activeProfileId,
+  userRole,
   history,
   signal,
   isEn,
@@ -150,6 +164,7 @@ export async function sendKinarChatMessage<TAction extends string = string>({
       locale: "id",
       currentView,
       ...(activeProfileId ? { activeProfileId } : {}),
+      ...(userRole ? { userRole } : {}),
       history,
     }),
   });

@@ -3072,6 +3072,7 @@ export default function App() {
             key={user.uid}
             currentView={view}
             activeProfileId={activeProfileId}
+            userRole={userProfile?.role}
             hideFloatingTrigger={hideRusdiFab}
             openSignal={rusdiOpenSignal}
             onAction={handleRusdiAction}

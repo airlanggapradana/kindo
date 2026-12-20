@@ -31,7 +31,7 @@ export interface CommittedLiveTurn {
 }
 
 export interface LiveToolActivity {
-  step: 'live_child_data' | 'live_kpsp_info' | 'live_knowledge_lookup';
+  step: 'live_child_data' | 'live_nakes_patients' | 'live_kpsp_info' | 'live_knowledge_lookup';
   label: string;
 }
 
@@ -187,6 +187,11 @@ function describeMicError(error: unknown): string {
 
 function describeLiveToolActivity(name: string): LiveToolActivity {
   switch (name) {
+    case 'get_nakes_patients_data':
+      return {
+        step: 'live_nakes_patients',
+        label: 'Mengakses ringkasan pasien dampingan & prioritas KPSP…',
+      };
     case 'get_my_child_screening_data':
       return {
         step: 'live_child_data',

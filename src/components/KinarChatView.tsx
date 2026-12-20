@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
+  AlertCircle,
   ArrowRight,
   AudioLines,
   BookOpen,
@@ -29,6 +30,7 @@ import {
   ThumbsDown,
   ThumbsUp,
   Trash2,
+  Users,
   Volume2,
   VolumeX,
   X,
@@ -107,6 +109,44 @@ const SUGGESTED_CARDS_EN = [
   {
     prompt: "How do I start a screening?",
     icon: PlayCircle,
+  },
+];
+
+const SUGGESTED_CARDS_NAKES_ID = [
+  {
+    prompt: "Pasien mana yang butuh perhatian khusus?",
+    icon: AlertCircle,
+  },
+  {
+    prompt: "Ringkasan pasien dampingan saya?",
+    icon: Users,
+  },
+  {
+    prompt: "Bagaimana cara memulai konsultasi pasien?",
+    icon: MessageSquare,
+  },
+  {
+    prompt: "Aturan interpretasi skor KPSP & rujukan?",
+    icon: ClipboardCheck,
+  },
+];
+
+const SUGGESTED_CARDS_NAKES_EN = [
+  {
+    prompt: "Which patients need priority attention?",
+    icon: AlertCircle,
+  },
+  {
+    prompt: "Summary of my assigned patients?",
+    icon: Users,
+  },
+  {
+    prompt: "How do I start a patient consultation?",
+    icon: MessageSquare,
+  },
+  {
+    prompt: "KPSP score interpretation & referral rules?",
+    icon: ClipboardCheck,
   },
 ];
 
@@ -260,7 +300,14 @@ export default function KinarChatView({
 }: KinarChatViewProps) {
   const { language } = useLanguage();
   const isEn = language === "en";
-  const suggestedCards = isEn ? SUGGESTED_CARDS_EN : SUGGESTED_CARDS_ID;
+  const isNakes = userProfile?.role === "nakes";
+  const suggestedCards = isNakes
+    ? isEn
+      ? SUGGESTED_CARDS_NAKES_EN
+      : SUGGESTED_CARDS_NAKES_ID
+    : isEn
+      ? SUGGESTED_CARDS_EN
+      : SUGGESTED_CARDS_ID;
 
   const storageUserKey = useMemo(
     () => uid || userProfile?.uid || userEmail || "local_user",
@@ -990,6 +1037,7 @@ export default function KinarChatView({
         message,
         currentView: "KINAR",
         activeProfileId,
+        userRole: userProfile?.role,
         history: previous.slice(-6).map((item) => ({
           role: item.role,
           content: item.content.slice(0, 2000),
@@ -1273,9 +1321,13 @@ export default function KinarChatView({
                 : "Kinar AI Sementara Tidak Tersedia"}
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              {isEn
-                ? "The Kinar AI assistant is currently disabled by the administrator. Please check back later or consult a health worker directly."
-                : "Asisten AI Kinar sedang dinonaktifkan sementara oleh administrator. Silakan coba lagi nanti atau hubungi tenaga kesehatan langsung."}
+              {isNakes
+                ? isEn
+                  ? "The Kinar AI assistant is currently disabled by the administrator. Please check back later or manage patients directly from your dashboard."
+                  : "Asisten AI Kinar sedang dinonaktifkan sementara oleh administrator. Silakan coba lagi nanti atau pantau pasien langsung melalui Dashboard Nakes."
+                : isEn
+                  ? "The Kinar AI assistant is currently disabled by the administrator. Please check back later or consult a health worker directly."
+                  : "Asisten AI Kinar sedang dinonaktifkan sementara oleh administrator. Silakan coba lagi nanti atau hubungi tenaga kesehatan langsung."}
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
@@ -1291,7 +1343,13 @@ export default function KinarChatView({
               onClick={() => onAction("open_consultation")}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
             >
-              {isEn ? "Consult Nakes" : "Konsultasi Nakes"}
+              {isNakes
+                ? isEn
+                  ? "Patient Consultations"
+                  : "Konsultasi Pasien"
+                : isEn
+                  ? "Consult Nakes"
+                  : "Konsultasi Nakes"}
             </button>
           </div>
         </div>
@@ -1325,9 +1383,13 @@ export default function KinarChatView({
                 {isEn ? "Ask Kinar Live" : "Tanya Kinar Secara Live"}
               </h1>
               <p className="text-[14px] leading-[22px] text-slate-600 dark:text-slate-400">
-                {isEn
-                  ? "Real-time voice & text consultation on child growth and development"
-                  : "Konsultasi suara & teks langsung seputar tumbuh kembang anak"}
+                {isNakes
+                  ? isEn
+                    ? "Real-time voice & text clinical assistant for patient monitoring & KPSP guidelines"
+                    : "Asisten suara & teks klinis untuk pemantauan pasien dampingan & panduan KPSP"
+                  : isEn
+                    ? "Real-time voice & text consultation on child growth and development"
+                    : "Konsultasi suara & teks langsung seputar tumbuh kembang anak"}
               </p>
             </div>
 
@@ -1387,7 +1449,49 @@ export default function KinarChatView({
               <div className="flex flex-col gap-2 max-w-[560px]">
                 <div className="p-4 rounded-[20px] bg-slate-50 dark:bg-slate-800/75 border border-slate-200/80 dark:border-slate-700/80">
                   <p className="text-[14px] leading-[22px] text-slate-800 dark:text-slate-100 text-pretty">
-                    {liveVoiceReady ? (
+                    {isNakes ? (
+                      liveVoiceReady ? (
+                        isEn ? (
+                          <>
+                          Hi {firstName}, I’m <strong>Kinar</strong>, KINDO’s
+                          AI assistant for <strong>Healthcare Workers</strong>.
+                          Ask via <strong>text</strong> or{" "}
+                          <strong>live voice</strong> about assigned patient
+                          data &amp; full details (WHO anthropometry, KPSP,
+                          immunization, SOAP notes, appointments), priority
+                          triage, SIP verification, and SDIDTK/KPSP guidelines.
+                        </>
+                        ) : (
+                          <>
+                          Halo {firstName}, aku <strong>Kinar</strong>, asisten
+                          AI KINDO untuk <strong>Tenaga Kesehatan</strong>. Kamu
+                          bisa bertanya lewat <strong>teks</strong> maupun{" "}
+                          <strong>suara live</strong> seputar data &amp; detail
+                          pasien dampingan (antropometri WHO, KPSP, imunisasi,
+                          catatan SOAP, janji temu), prioritas kasus, panduan
+                          verifikasi SIP, hingga protokol SDIDTK/KPSP.
+                        </>
+                        )
+                      ) : isEn ? (
+                        <>
+                          Hi {firstName}, I’m <strong>Kinar</strong>, KINDO’s AI
+                          assistant for <strong>Healthcare Workers</strong>. Ask
+                          about assigned patient data &amp; full details (WHO
+                          anthropometry, KPSP, immunization, SOAP notes,
+                          appointments), priority triage, SIP verification, and
+                          SDIDTK/KPSP guidelines.
+                        </>
+                      ) : (
+                        <>
+                          Halo {firstName}, aku <strong>Kinar</strong>, asisten
+                          AI KINDO untuk <strong>Tenaga Kesehatan</strong>. Kamu
+                          bisa bertanya seputar data &amp; detail pasien
+                          dampingan (antropometri WHO, KPSP, imunisasi, catatan
+                          SOAP, janji temu), prioritas kasus, panduan verifikasi
+                          SIP, hingga protokol SDIDTK/KPSP.
+                        </>
+                      )
+                    ) : liveVoiceReady ? (
                       isEn ? (
                         <>
                           Hi {firstName}, I’m <strong>Kinar</strong>, KINDO’s AI
@@ -1424,16 +1528,33 @@ export default function KinarChatView({
                   </p>
                 </div>
 
-                {/* Security Notice */}
+                {/* Security / Verification Notice */}
+                {isNakes && !userProfile?.isVerified && (
+                  <div className="px-4 py-2.5 rounded-[16px] bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/70 flex items-center gap-2">
+                    <AlertCircle
+                      className="w-4 h-4 text-amber-700 dark:text-amber-300 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="text-[12px] leading-[16px] tracking-[0.4px] font-medium text-amber-900 dark:text-amber-200">
+                      {isEn
+                        ? "SIP pending verification: Patient data summaries unlock after Admin approval."
+                        : "SIP menunggu verifikasi: Ringkasan data pasien terbuka setelah akun disetujui Admin."}
+                    </span>
+                  </div>
+                )}
                 <div className="px-4 py-2.5 rounded-[16px] bg-slate-100/80 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 flex items-center gap-2">
                   <ShieldCheck
                     className="w-4 h-4 text-[#0F766E] dark:text-[#5EEAD4] shrink-0"
                     aria-hidden="true"
                   />
                   <span className="text-[12px] leading-[16px] tracking-[0.4px] font-medium text-slate-600 dark:text-slate-400">
-                    {isEn
-                      ? "Info: For account security, please do not share passwords here."
-                      : "Info: Demi keamanan akun, jangan kirim kata sandi di sini ya."}
+                    {isNakes
+                      ? isEn
+                        ? "Info: Never share account passwords or external patient identifiers outside assigned cases."
+                        : "Info: Demi keamanan & kerahasiaan medis, jangan kirim kata sandi di sini ya."
+                      : isEn
+                        ? "Info: For account security, please do not share passwords here."
+                        : "Info: Demi keamanan akun, jangan kirim kata sandi di sini ya."}
                   </span>
                 </div>
               </div>
@@ -1922,13 +2043,21 @@ export default function KinarChatView({
 
             <div className="flex flex-wrap items-center justify-between gap-2 px-2">
               <span className="text-[12px] leading-[16px] tracking-[0.4px] text-slate-500 dark:text-slate-400">
-                {isLiveActive
-                  ? isEn
-                    ? "KINDO Live Voice. Use a headset for best audio quality. Not a medical diagnosis."
-                    : "Suara Live KINDO. Gunakan headset untuk kualitas terbaik. Bukan diagnosis medis."
-                  : isEn
-                    ? "KINDO guide — not a medical diagnosis. Always consult health professionals."
-                    : "Panduan KINDO — bukan diagnosis medis. Selalu konsultasikan ke tenaga kesehatan."}
+                {isNakes
+                  ? isLiveActive
+                    ? isEn
+                      ? "KINDO Live Voice for Health Workers. Use a headset for best audio. Not a substitute for clinical judgment."
+                      : "Suara Live KINDO untuk Nakes. Gunakan headset untuk kualitas terbaik. Bukan pengganti penilaian klinis."
+                    : isEn
+                      ? "KINDO clinical reference assistant — not a substitute for professional clinical judgment."
+                      : "Asisten referensi KINDO untuk Nakes — bukan pengganti penilaian klinis profesional."
+                  : isLiveActive
+                    ? isEn
+                      ? "KINDO Live Voice. Use a headset for best audio quality. Not a medical diagnosis."
+                      : "Suara Live KINDO. Gunakan headset untuk kualitas terbaik. Bukan diagnosis medis."
+                    : isEn
+                      ? "KINDO guide — not a medical diagnosis. Always consult health professionals."
+                      : "Panduan KINDO — bukan diagnosis medis. Selalu konsultasikan ke tenaga kesehatan."}
               </span>
               <a
                 href="tel:119"

@@ -74,24 +74,47 @@ const suggestedEn = [
   'How do I start a screening?',
 ];
 
+const suggestedNakesId = [
+  'Pasien mana yang butuh perhatian khusus?',
+  'Ringkasan pasien dampingan saya?',
+  'Bagaimana cara memulai konsultasi pasien?',
+  'Aturan interpretasi skor KPSP & rujukan?',
+];
+
+const suggestedNakesEn = [
+  'Which patients need priority attention?',
+  'Summary of my assigned patients?',
+  'How do I start a patient consultation?',
+  'KPSP score interpretation & referral rules?',
+];
+
 const VISUALIZER_WEIGHTS = [0.45, 0.8, 1, 0.78, 0.5];
 
 export default function RusdiDock({
   currentView,
   activeProfileId,
+  userRole,
   onAction,
   hideFloatingTrigger = false,
   openSignal = 0,
 }: {
   currentView: string;
   activeProfileId?: string | null;
+  userRole?: 'orang_tua' | 'nakes' | 'admin';
   onAction: (action: RusdiAction) => void;
   hideFloatingTrigger?: boolean;
   openSignal?: number;
 }) {
   const { language } = useLanguage();
   const isEn = language === 'en';
-  const suggested = isEn ? suggestedEn : suggestedId;
+  const isNakes = userRole === 'nakes';
+  const suggested = isNakes
+    ? isEn
+      ? suggestedNakesEn
+      : suggestedNakesId
+    : isEn
+      ? suggestedEn
+      : suggestedId;
   const [enabled, setEnabled] = useState(false);
   const [liveVoiceReady, setLiveVoiceReady] = useState(false);
   const [open, setOpen] = useState(false);
@@ -551,8 +574,12 @@ export default function RusdiDock({
                 </div>
                 <p className="text-xs sm:text-sm text-teal-100 truncate">
                   {isLiveActive
-                    ? isEn ? 'Live Voice • KINDO Guide' : 'Suara Live • Panduan KINDO'
-                    : isEn ? 'KINDO AI Assistant' : 'Asisten AI khusus KINDO'}
+                    ? isNakes
+                      ? isEn ? 'Live Voice • Nakes Assistant' : 'Suara Live • Asisten Nakes'
+                      : isEn ? 'Live Voice • KINDO Guide' : 'Suara Live • Panduan KINDO'
+                    : isNakes
+                      ? isEn ? 'KINDO AI Assistant for Nakes' : 'Asisten AI KINDO untuk Nakes'
+                      : isEn ? 'KINDO AI Assistant' : 'Asisten AI khusus KINDO'}
                 </p>
               </div>
             </div>
@@ -600,13 +627,21 @@ export default function RusdiDock({
               </div>
               <ChatRichText
                 content={
-                  liveVoiceReady
-                    ? isEn
-                      ? 'Hi! I am **Kinar**, KINDO’s AI assistant. Ask via **text** or **live voice** about your child’s screening history, next schedule, KPSP results, or how to use KINDO.\n\n> **Info:** Please do not share account passwords here.'
-                      : 'Halo! Aku **Kinar**, asisten AI KINDO. Kamu bisa bertanya lewat **teks** maupun **suara live** seputar riwayat & jadwal skrining anakmu, hasil KPSP, hingga cara memakai fitur KINDO.\n\n> **Info:** Demi keamanan akun, jangan kirim kata sandi di sini ya.'
-                    : isEn
-                      ? 'Hi! I am **Kinar**, KINDO’s AI assistant. Ask about your child’s screening history, next schedule, KPSP results, or how to use KINDO.\n\n> **Info:** Please do not share account passwords here.'
-                      : 'Halo! Aku **Kinar**, asisten AI KINDO. Kamu bisa bertanya seputar riwayat & jadwal skrining anakmu, hasil KPSP, hingga cara memakai fitur KINDO.\n\n> **Info:** Demi keamanan akun, jangan kirim kata sandi di sini ya.'
+                  isNakes
+                    ? liveVoiceReady
+                      ? isEn
+                        ? 'Hi! I am **Kinar**, KINDO’s AI assistant for **Healthcare Workers**. Ask via **text** or **live voice** about assigned patient data & full details (WHO anthropometry, KPSP, immunization, SOAP notes, appointments), priority cases, SIP verification, or SDIDTK guidelines.\n\n> **Info:** Please do not share account passwords here.'
+                        : 'Halo! Aku **Kinar**, asisten AI KINDO untuk **Tenaga Kesehatan**. Kamu bisa bertanya lewat **teks** maupun **suara live** seputar data & detail pasien dampingan (antropometri WHO, KPSP, imunisasi, catatan SOAP, janji temu), prioritas kasus, verifikasi SIP, hingga protokol SDIDTK.\n\n> **Info:** Demi keamanan akun, jangan kirim kata sandi di sini ya.'
+                      : isEn
+                        ? 'Hi! I am **Kinar**, KINDO’s AI assistant for **Healthcare Workers**. Ask about assigned patient data & full details (WHO anthropometry, KPSP, immunization, SOAP notes, appointments), priority cases, SIP verification, or SDIDTK guidelines.\n\n> **Info:** Please do not share account passwords here.'
+                        : 'Halo! Aku **Kinar**, asisten AI KINDO untuk **Tenaga Kesehatan**. Kamu bisa bertanya seputar data & detail pasien dampingan (antropometri WHO, KPSP, imunisasi, catatan SOAP, janji temu), prioritas kasus, verifikasi SIP, hingga protokol SDIDTK.\n\n> **Info:** Demi keamanan akun, jangan kirim kata sandi di sini ya.'
+                    : liveVoiceReady
+                      ? isEn
+                        ? 'Hi! I am **Kinar**, KINDO’s AI assistant. Ask via **text** or **live voice** about your child’s screening history, next schedule, KPSP results, or how to use KINDO.\n\n> **Info:** Please do not share account passwords here.'
+                        : 'Halo! Aku **Kinar**, asisten AI KINDO. Kamu bisa bertanya lewat **teks** maupun **suara live** seputar riwayat & jadwal skrining anakmu, hasil KPSP, hingga cara memakai fitur KINDO.\n\n> **Info:** Demi keamanan akun, jangan kirim kata sandi di sini ya.'
+                      : isEn
+                        ? 'Hi! I am **Kinar**, KINDO’s AI assistant. Ask about your child’s screening history, next schedule, KPSP results, or how to use KINDO.\n\n> **Info:** Please do not share account passwords here.'
+                        : 'Halo! Aku **Kinar**, asisten AI KINDO. Kamu bisa bertanya seputar riwayat & jadwal skrining anakmu, hasil KPSP, hingga cara memakai fitur KINDO.\n\n> **Info:** Demi keamanan akun, jangan kirim kata sandi di sini ya.'
                 }
               />
             </div>
@@ -1031,13 +1066,21 @@ export default function RusdiDock({
             </div>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
               <span>
-                {isLiveActive
-                  ? isEn
-                    ? 'KINDO Live Voice. Use headset for best quality. Not for medical diagnosis.'
-                    : 'Suara Live KINDO. Gunakan headset. Bukan diagnosis medis.'
-                  : isEn
-                    ? 'KINDO assistant — not a medical diagnosis. Consult health workers.'
-                    : 'Panduan KINDO — bukan diagnosis medis. Konsultasi melalui nakes.'}
+                {isNakes
+                  ? isLiveActive
+                    ? isEn
+                      ? 'KINDO Live Voice for Nakes. Use headset. Not a substitute for clinical judgment.'
+                      : 'Suara Live KINDO untuk Nakes. Gunakan headset. Bukan pengganti penilaian klinis.'
+                    : isEn
+                      ? 'KINDO reference assistant — not a substitute for clinical judgment.'
+                      : 'Asisten referensi KINDO untuk Nakes — bukan pengganti penilaian klinis.'
+                  : isLiveActive
+                    ? isEn
+                      ? 'KINDO Live Voice. Use headset for best quality. Not for medical diagnosis.'
+                      : 'Suara Live KINDO. Gunakan headset. Bukan diagnosis medis.'
+                    : isEn
+                      ? 'KINDO assistant — not a medical diagnosis. Consult health workers.'
+                      : 'Panduan KINDO — bukan diagnosis medis. Konsultasi melalui nakes.'}
               </span>
               <a
                 href="tel:119"
