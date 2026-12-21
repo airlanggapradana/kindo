@@ -213,7 +213,7 @@ export default function UserGuideView({ userRole, isSignedIn, theme, onToggleThe
           <div className="guide-hero-copy">
             <p className="guide-eyebrow"><span />{en ? 'THE KINDO HANDBOOK' : 'PANDUAN PENGGUNA KINDO'}</p>
             <h1 id="guide-title" aria-label={en ? 'KINDO User Guide' : 'Buku Panduan KINDO'}>{en ? <>KINDO<br /><span className="guide-title-accent">User Guide</span></> : <>Buku Panduan<br /><span className="guide-title-accent">KINDO</span></>}</h1>
-            <img src="/illustrations/guide-family-v1.webp" alt="" aria-hidden="true" className="guide-mobile-family" width={1312} height={1199} />
+            <img src="/illustrations/guide-family-v1.webp" alt="" aria-hidden="true" className="guide-mobile-family" width={1312} height={1199} decoding="async" />
             <p className="guide-hero-description">{en ? 'A little guidance for every step. Get to know KINDO, keep your child’s records, and find the help you need.' : 'Sedikit panduan untuk setiap langkah. Kenali KINDO, catat tumbuh kembang si kecil, dan temukan bantuan yang Anda perlukan.'}</p>
             <div className="guide-hero-meta"><BookOpen size={16} aria-hidden="true" /><span>{en ? `${GUIDE_CHAPTERS.length} chapters, at your own pace` : `${GUIDE_CHAPTERS.length} bab, pelajari sesuai kebutuhan`}</span><span className="guide-meta-divider" /><span>{en ? 'For families & professionals' : 'Untuk keluarga & tenaga kesehatan'}</span></div>
           </div>
@@ -225,7 +225,7 @@ export default function UserGuideView({ userRole, isSignedIn, theme, onToggleThe
                 <div className="guide-book-brand"><span className="guide-book-logo"><img src={KINDO_LOGO_URL} alt="" width={28} height={28} referrerPolicy="no-referrer" /></span>KINDO</div>
                 <p className="guide-book-kicker">{en ? 'A GUIDE TO' : 'BUKU PANDUAN'}</p>
                 <p className="guide-book-title">{en ? <>Growing<br />together<span>.</span></> : <>Tumbuh<br />bersama<span>.</span></>}</p>
-                <img src="/illustrations/guide-family-v1.webp" alt="" className="guide-book-art" width={1312} height={1199} />
+                <img src="/illustrations/guide-family-v1.webp" alt="" className="guide-book-art" width={1312} height={1199} decoding="async" />
                 <div className="guide-book-footer"><span>{en ? 'GROWTH & DEVELOPMENT' : 'TUMBUH KEMBANG ANAK'}</span><BookOpen size={18} /></div>
               </div>
             </div>

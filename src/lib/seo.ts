@@ -57,6 +57,9 @@ export function applySEO(meta: SEOMeta): void {
     ogTitle,
     ogDescription,
     ogImage = DEFAULT_OG_IMAGE,
+    ogImageAlt,
+    ogImageType,
+    ogLocale = 'id_ID',
     ogType = 'website',
     jsonLd,
   } = meta;
@@ -101,17 +104,35 @@ export function applySEO(meta: SEOMeta): void {
   setMeta('meta[property="og:title"]', 'content', ogTitle ?? title);
   setMeta('meta[property="og:description"]', 'content', ogDescription ?? description);
   setMeta('meta[property="og:image"]', 'content', ogImage);
+  if (ogImageType ?? (ogImage.endsWith('.webp') ? 'image/webp' : undefined)) {
+    setMeta(
+      'meta[property="og:image:type"]',
+      'content',
+      ogImageType ?? 'image/webp',
+    );
+  }
+  if (ogImageAlt) {
+    setMeta('meta[property="og:image:alt"]', 'content', ogImageAlt);
+  }
+  setMeta('meta[property="og:locale"]', 'content', ogLocale);
   setMeta('meta[property="og:type"]', 'content', ogType);
   if (canonical) {
     setMeta('meta[property="og:url"]', 'content', canonical);
+  } else {
+    document.querySelector('meta[property="og:url"]')?.remove();
   }
 
   // --- Twitter Card ---
   setMeta('meta[name="twitter:title"]', 'content', ogTitle ?? title);
   setMeta('meta[name="twitter:description"]', 'content', ogDescription ?? description);
   setMeta('meta[name="twitter:image"]', 'content', ogImage);
+  if (ogImageAlt) {
+    setMeta('meta[name="twitter:image:alt"]', 'content', ogImageAlt);
+  }
   if (canonical) {
     setMeta('meta[name="twitter:url"]', 'content', canonical);
+  } else {
+    document.querySelector('meta[name="twitter:url"]')?.remove();
   }
 
   // --- JSON-LD Rich Results ---

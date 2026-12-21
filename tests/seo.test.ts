@@ -5,7 +5,7 @@ import path from 'node:path';
 import express from 'express';
 import { once } from 'node:events';
 import { buildRobotsTxt, buildSitemapXml, injectRouteSEO } from '../server/seo.ts';
-import { resolveRouteSEO } from '../src/lib/seoConfig.ts';
+import { isKnownRoute, resolveRouteSEO, resolveSiteUrl } from '../src/lib/seoConfig.ts';
 
 const indexHtml = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf-8');
 
@@ -31,9 +31,18 @@ test('injectRouteSEO renders clean homepage metadata, Kindo UMS branding, SSR fa
   const types = graph.map((node) => node['@type']);
   assert.deepEqual(types, ['Organization', 'WebSite', 'SoftwareApplication', 'WebPage']);
 
-  const org = graph[0] as { name: string; alternateName: string[] };
+  const org = graph[0] as { name: string; alternateName: string[]; address?: { addressCountry: string } };
   assert.equal(org.name, 'Kindo UMS');
   assert.ok(org.alternateName.includes('KINDO UMS'));
+  assert.equal(org.address?.addressCountry, 'ID');
+
+  const appNode = graph[2] as { isAccessibleForFree?: boolean; browserRequirements?: string; screenshot?: string };
+  assert.equal(appNode.isAccessibleForFree, true);
+  assert.ok(appNode.browserRequirements);
+  assert.ok(appNode.screenshot?.startsWith('https://'));
+
+  assert.match(html, /<meta property="og:image:type" content="image\/webp" \/>/);
+  assert.match(html, /<meta property="og:locale" content="id_ID" \/>/);
 
   const serialized = JSON.stringify(blocks[0]);
   assert.doesNotMatch(serialized, /FAQPage/);
@@ -76,14 +85,33 @@ test('injectRouteSEO injects exact canonical, SSR fallback body, and 2-level Bre
   }
 });
 
-test('injectRouteSEO sets noindex and strips canonical, JSON-LD, and SSR fallback on private routes', () => {
+test('injectRouteSEO sets noindex and strips canonical, og:url, twitter:url, JSON-LD, and SSR fallback on private routes', () => {
   for (const privatePath of ['/dashboard', '/admin', '/nakes', '/unknown-route']) {
     const html = injectRouteSEO(indexHtml, privatePath, 'https://kindo.fun');
     assert.match(html, /<meta name="robots" content="noindex, nofollow" \/>/);
     assert.doesNotMatch(html, /rel="canonical"/);
+    assert.doesNotMatch(html, /property="og:url"/);
+    assert.doesNotMatch(html, /name="twitter:url"/);
     assert.equal(extractJsonLdBlocks(html).length, 0);
     assert.match(html, /<div id="root"><!--seo-ssr-start--><!--seo-ssr-end--><\/div>/);
   }
+});
+
+test('isKnownRoute and resolveSiteUrl handle routes and env placeholders safely', () => {
+  assert.equal(isKnownRoute('/'), true);
+  assert.equal(isKnownRoute('/panduan'), true);
+  assert.equal(isKnownRoute('/panduan/'), true);
+  assert.equal(isKnownRoute('/dashboard'), true);
+  assert.equal(isKnownRoute('/admin'), true);
+  assert.equal(isKnownRoute('/does-not-exist'), false);
+
+  assert.equal(resolveSiteUrl(undefined), 'https://kindo.fun');
+  assert.equal(resolveSiteUrl('MY_APP_URL'), 'https://kindo.fun');
+  assert.equal(resolveSiteUrl('http://localhost:3000/'), 'https://kindo.fun');
+  assert.equal(resolveSiteUrl('http://127.0.0.1:8080'), 'https://kindo.fun');
+  assert.equal(resolveSiteUrl('not-a-url'), 'https://kindo.fun');
+  assert.equal(resolveSiteUrl('https://kindo.fun/'), 'https://kindo.fun');
+  assert.equal(resolveSiteUrl('https://staging.kindo.fun/'), 'https://staging.kindo.fun');
 });
 
 test('sitemap.xml and robots.txt stay in sync between server generator and public static files', () => {
@@ -109,6 +137,17 @@ test('Express production HTML handler injects per-route SEO metadata into built 
     : indexHtml;
 
   const app = express();
+  app.use((req, res, next) => {
+    if (
+      req.path.length > 1 &&
+      req.path.endsWith('/') &&
+      !req.path.startsWith('/api/') &&
+      !path.extname(req.path)
+    ) {
+      return res.redirect(301, req.path.replace(/\/+$/, '') || '/');
+    }
+    next();
+  });
   app.get('/sitemap.xml', (_req, res) => {
     res.set('Content-Type', 'application/xml; charset=utf-8').send(buildSitemapXml('https://kindo.fun'));
   });
@@ -116,8 +155,14 @@ test('Express production HTML handler injects per-route SEO metadata into built 
     res.set('Content-Type', 'text/plain; charset=utf-8').send(buildRobotsTxt('https://kindo.fun'));
   });
   app.use((req, res) => {
+    if (/\.(js|mjs|css|png|jpe?g|webp|svg|ico|map|woff2?|json|xml|txt)$/i.test(req.path)) {
+      res.status(404).end();
+      return;
+    }
+    const known = isKnownRoute(req.path);
     const routeMeta = resolveRouteSEO(req.path, 'https://kindo.fun');
     res
+      .status(known ? 200 : 404)
       .set('Content-Type', 'text/html; charset=utf-8')
       .set('X-Robots-Tag', routeMeta.robots ?? 'index, follow')
       .send(injectRouteSEO(template, req.path, 'https://kindo.fun', routeMeta));
@@ -142,6 +187,21 @@ test('Express production HTML handler injects per-route SEO metadata into built 
       assert.match(html, new RegExp(`rel="canonical" href="https://kindo\\.fun${routePath}"`));
       assert.match(JSON.stringify(blocks[0]), new RegExp(expectedCrumb));
     }
+
+    const redirectRes = await fetch(`${base}/panduan/`, { redirect: 'manual' });
+    assert.equal(redirectRes.status, 301);
+    assert.equal(redirectRes.headers.get('location'), '/panduan');
+
+    const privateRes = await fetch(`${base}/dashboard`);
+    assert.equal(privateRes.status, 200);
+    assert.equal(privateRes.headers.get('x-robots-tag'), 'noindex, nofollow');
+
+    const notFoundRes = await fetch(`${base}/halaman-tidak-ada`);
+    assert.equal(notFoundRes.status, 404);
+    assert.equal(notFoundRes.headers.get('x-robots-tag'), 'noindex, nofollow');
+
+    const missingAssetRes = await fetch(`${base}/assets/missing.js`);
+    assert.equal(missingAssetRes.status, 404);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

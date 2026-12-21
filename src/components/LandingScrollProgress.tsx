@@ -234,9 +234,9 @@ export default function LandingScrollProgress({
         aria-label={title}
         className="hidden xl:flex fixed right-4 2xl:right-7 top-1/2 -translate-y-1/2 z-40 w-[216px] 2xl:w-[204px] max-h-[calc(100vh-11rem)] flex-col select-none rounded-2xl p-3 bg-[#050A07]/85 backdrop-blur-md border border-[#C3F266]/15 shadow-[0_16px_40px_rgba(0,0,0,0.45)] 2xl:bg-transparent 2xl:backdrop-blur-none 2xl:border-transparent 2xl:shadow-none 2xl:p-0"
       >
-        <h2 className="text-[13px] leading-[18px] font-semibold text-[#E8EEEA] tracking-[-0.01em] mb-2.5 px-0.5">
+        <p className="text-[13px] leading-[18px] font-semibold text-[#E8EEEA] tracking-[-0.01em] mb-2.5 px-0.5">
           {title}
-        </h2>
+        </p>
 
         <nav
           aria-label={`Navigasi ${title}`}

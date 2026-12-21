@@ -6,6 +6,9 @@ export interface SEOMeta {
   ogTitle?: string;
   ogDescription?: string;
   ogImage?: string;
+  ogImageAlt?: string;
+  ogImageType?: string;
+  ogLocale?: string;
   ogType?: string;
   /** JSON-LD structured data object (Rich Results). Injected into the single #kindo-jsonld script tag. */
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
@@ -42,7 +45,7 @@ export const NOINDEX_ROBOTS = 'noindex, nofollow';
 export const PUBLIC_SITEMAP_ENTRIES: readonly SitemapEntry[] = [
   {
     path: '/',
-    lastmod: '2026-12-10',
+    lastmod: '2026-12-20',
     changefreq: 'weekly',
     priority: '1.0',
     alternates: [
@@ -58,35 +61,79 @@ export const PUBLIC_SITEMAP_ENTRIES: readonly SitemapEntry[] = [
   },
   {
     path: '/panduan',
-    lastmod: '2026-12-10',
+    lastmod: '2026-11-28',
     changefreq: 'monthly',
     priority: '0.9',
   },
   {
     path: '/auth/login',
-    lastmod: '2026-12-10',
+    lastmod: '2026-12-20',
     changefreq: 'monthly',
     priority: '0.8',
   },
   {
     path: '/auth/register',
-    lastmod: '2026-12-10',
+    lastmod: '2026-12-20',
     changefreq: 'monthly',
     priority: '0.8',
   },
   {
     path: '/privacy-policy',
-    lastmod: '2026-12-10',
+    lastmod: '2026-11-07',
     changefreq: 'monthly',
     priority: '0.5',
   },
   {
     path: '/terms-of-service',
-    lastmod: '2026-12-10',
+    lastmod: '2026-11-07',
     changefreq: 'monthly',
     priority: '0.5',
   },
 ] as const;
+
+export const PUBLIC_ROUTES = new Set<string>(PUBLIC_SITEMAP_ENTRIES.map((entry) => entry.path));
+
+export const KNOWN_PRIVATE_ROUTES = new Set<string>([
+  '/dashboard',
+  '/onboarding',
+  '/questionnaire',
+  '/result',
+  '/nakes',
+  '/admin',
+  '/chat',
+]);
+
+export function isKnownRoute(pathname: string): boolean {
+  const normalized = normalizePathname(pathname);
+  return PUBLIC_ROUTES.has(normalized) || KNOWN_PRIVATE_ROUTES.has(normalized);
+}
+
+/**
+ * Safely resolve the canonical site origin from environment variables.
+ * Ignores placeholder values (e.g. "MY_APP_URL"), invalid URLs, and loopback hosts
+ * so canonical URLs and sitemaps never leak localhost origins into production HTML.
+ */
+export function resolveSiteUrl(rawUrl?: string): string {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed || trimmed === 'MY_APP_URL') return DEFAULT_BASE_URL;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return DEFAULT_BASE_URL;
+    }
+    if (
+      parsed.hostname === 'localhost' ||
+      parsed.hostname === '127.0.0.1' ||
+      parsed.hostname === '0.0.0.0' ||
+      parsed.hostname === '::1'
+    ) {
+      return DEFAULT_BASE_URL;
+    }
+    return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, '');
+  } catch {
+    return DEFAULT_BASE_URL;
+  }
+}
 
 function normalizeBaseUrl(baseUrl: string): string {
   return baseUrl.replace(/\/+$/, '');
@@ -114,6 +161,14 @@ export function buildOrganizationNode(baseUrl: string = DEFAULT_BASE_URL): Recor
     },
     description:
       'Kindo UMS adalah platform digital pemantauan tumbuh kembang anak berbasis KPSP dari Universitas Muhammadiyah Surakarta (UMS).',
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: 'Jl. A. Yani, Pabelan, Kartasura',
+      addressLocality: 'Sukoharjo',
+      addressRegion: 'Jawa Tengah',
+      postalCode: '57169',
+      addressCountry: 'ID',
+    },
     foundingOrganization: {
       '@type': 'EducationalOrganization',
       name: 'Universitas Muhammadiyah Surakarta',
@@ -157,6 +212,9 @@ export function buildSoftwareApplicationNode(
     url: homeUrl,
     applicationCategory: 'HealthApplication',
     operatingSystem: 'Web, Android, iOS',
+    browserRequirements: 'Requires JavaScript. Requires HTML5.',
+    isAccessibleForFree: true,
+    screenshot: DEFAULT_OG_IMAGE,
     description:
       'Aplikasi web Kindo UMS dari Universitas Muhammadiyah Surakarta untuk pemantauan tumbuh kembang anak usia 0-72 bulan berbasis kuisioner KPSP. Dilengkapi analisis AI dan konsultasi tenaga kesehatan.',
     offers: {
@@ -206,6 +264,7 @@ function buildSubpageGraph(
     name: string;
     description: string;
     inLanguage?: string;
+    dateModified?: string;
     breadcrumbs: readonly BreadcrumbItem[];
   },
 ): Record<string, unknown> {
@@ -229,6 +288,7 @@ function buildSubpageGraph(
           '@id': `${homeUrl}#organization`,
         },
         inLanguage: options.inLanguage ?? 'id-ID',
+        ...(options.dateModified ? { dateModified: options.dateModified } : {}),
         breadcrumb: {
           '@id': `${pageUrl}#breadcrumb`,
         },
@@ -293,12 +353,14 @@ export function createPageSEO(baseUrl: string = DEFAULT_BASE_URL) {
         description,
         canonical: buildUrl(base, '/panduan'),
         robots: INDEX_ROBOTS,
+        ogLocale: isEn ? 'en_US' : 'id_ID',
         ogType: 'article',
         jsonLd: buildSubpageGraph(base, {
           path: '/panduan',
           name: isEn ? 'KINDO User Guide' : 'Buku Panduan KINDO',
           description,
           inLanguage: isEn ? 'en-US' : 'id-ID',
+          dateModified: '2026-11-28',
           breadcrumbs: [
             { name: isEn ? 'Home' : 'Beranda', path: '/' },
             { name: isEn ? 'User Guide' : 'Buku Panduan', path: '/panduan' },
@@ -362,6 +424,7 @@ export function createPageSEO(baseUrl: string = DEFAULT_BASE_URL) {
           path: '/privacy-policy',
           name: 'Kebijakan Privasi - Kindo UMS',
           description,
+          dateModified: '2026-11-07',
           breadcrumbs: [
             { name: 'Beranda', path: '/' },
             { name: 'Kebijakan Privasi', path: '/privacy-policy' },
@@ -383,6 +446,7 @@ export function createPageSEO(baseUrl: string = DEFAULT_BASE_URL) {
           path: '/terms-of-service',
           name: 'Syarat dan Ketentuan Layanan - Kindo UMS',
           description,
+          dateModified: '2026-11-07',
           breadcrumbs: [
             { name: 'Beranda', path: '/' },
             { name: 'Syarat dan Ketentuan', path: '/terms-of-service' },

@@ -15,7 +15,7 @@ import { adminRouter } from "./server/admin/router.ts";
 import { metricsMiddleware } from "./server/admin/metrics.ts";
 import { closeAdminRusdiPool } from "./server/admin/rusdi.ts";
 import { buildRobotsTxt, buildSitemapXml, injectRouteSEO } from "./server/seo.ts";
-import { resolveRouteSEO } from "./src/lib/seoConfig.ts";
+import { isKnownRoute, resolveRouteSEO, resolveSiteUrl } from "./src/lib/seoConfig.ts";
 import { INTERVENSI_KNOWLEDGE } from "./src/data/knowledge.ts";
 import {
   buildLongitudinalTrendReport,
@@ -502,7 +502,23 @@ async function startServer() {
   const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
   const isProd = process.env.NODE_ENV === "production";
 
-  const SITE_URL = "https://kindo.fun";
+  // Use explicit SITE_URL for SEO canonicals & sitemap so dev/Cloud Run APP_URL never hijacks SEO tags.
+  const SITE_URL = resolveSiteUrl(process.env.SITE_URL);
+
+  // ── Security headers (safe for Firebase Auth popups, Maps, & Voice Live) ────
+  app.use((req, res, next) => {
+    res.set("X-Content-Type-Options", "nosniff");
+    res.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.set("X-Frame-Options", "SAMEORIGIN");
+    res.set(
+      "Permissions-Policy",
+      "camera=(self), microphone=(self), geolocation=(self), payment=()",
+    );
+    if (isProd && (req.secure || req.headers["x-forwarded-proto"] === "https")) {
+      res.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    }
+    next();
+  });
 
   // ── Canonical domain redirect: www → non-www ────────────────────────────────
   // Ensures Google always sees kindo.fun (non-www) as the canonical domain.
@@ -512,6 +528,23 @@ async function startServer() {
     if (host && host.startsWith("www.")) {
       const nonWwwHost = host.slice(4);
       return res.redirect(301, `https://${nonWwwHost}${req.originalUrl}`);
+    }
+    next();
+  });
+
+  // ── Normalize trailing slashes on non-root HTML routes (301 redirect) ───────
+  app.use((req, res, next) => {
+    if (req.method !== "GET" && req.method !== "HEAD") return next();
+    if (
+      req.path.length > 1 &&
+      req.path.endsWith("/") &&
+      !req.path.startsWith("/api/") &&
+      !path.extname(req.path)
+    ) {
+      const cleanPath = req.path.replace(/\/+$/, "") || "/";
+      const queryIndex = req.originalUrl.indexOf("?");
+      const queryString = queryIndex >= 0 ? req.originalUrl.slice(queryIndex) : "";
+      return res.redirect(301, `${cleanPath}${queryString}`);
     }
     next();
   });
@@ -799,13 +832,41 @@ ${text}`;
       if (/(?:^|[\\/])server\.cjs(?:\.map)?$/i.test(pathname)) { res.status(404).end(); return; }
       next();
     });
-    app.use(express.static(distPath, { index: false }));
+    app.use(
+      express.static(distPath, {
+        index: false,
+        setHeaders(res, filePath) {
+          const normalizedFile = filePath.replace(/\\/g, "/");
+          if (normalizedFile.includes("/assets/")) {
+            res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+          } else if (normalizedFile.endsWith("/sw.js")) {
+            res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+          } else if (
+            normalizedFile.endsWith("/manifest.webmanifest") ||
+            normalizedFile.endsWith("/offline.html")
+          ) {
+            res.setHeader("Cache-Control", "public, max-age=3600");
+          } else if (/\.(webp|png|jpe?g|svg|ico|woff2?)$/i.test(normalizedFile)) {
+            res.setHeader(
+              "Cache-Control",
+              "public, max-age=604800, stale-while-revalidate=86400",
+            );
+          }
+        },
+      }),
+    );
     app.use((req, res, next) => {
       if (req.method !== "GET" && req.method !== "HEAD") return next();
       if (req.path.startsWith("/api/")) return next();
+      if (/\.(js|mjs|css|png|jpe?g|webp|svg|ico|map|woff2?|json|xml|txt)$/i.test(req.path)) {
+        res.status(404).end();
+        return;
+      }
+      const known = isKnownRoute(req.path);
       const routeMeta = resolveRouteSEO(req.path, SITE_URL);
       const html = injectRouteSEO(indexHtmlTemplate, req.path, SITE_URL, routeMeta);
       const robotsHeader = routeMeta.robots ?? "index, follow";
+      res.status(known ? 200 : 404);
       res.set("Content-Type", "text/html; charset=utf-8");
       res.set("X-Robots-Tag", robotsHeader);
       res.set("Cache-Control", "public, max-age=0, must-revalidate");

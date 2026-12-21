@@ -39,6 +39,7 @@
       property="og:image"
       content="https://res.cloudinary.com/airlanggapradana/image/upload/v1780069902/landing-page_z1k25e.webp"
     />
+    <meta property="og:image:type" content="image/webp" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
@@ -74,10 +75,13 @@
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
     <link rel="canonical" href="https://kindo.fun/" />
 
-    <!-- Fonts for Landing Typography -->
+    <!-- Fonts for Landing & App Typography (single consolidated request, eliminates CSS @import waterfall) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Alata&family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Alata&family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
 
     <!-- Google Search Console Verification -->
     <meta name="google-site-verification" content="7a529e106c03a0e9" />
@@ -127,6 +131,14 @@
             "height": 512
           },
           "description": "Kindo UMS adalah platform digital pemantauan tumbuh kembang anak berbasis KPSP dari Universitas Muhammadiyah Surakarta (UMS).",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Jl. A. Yani, Pabelan, Kartasura",
+            "addressLocality": "Sukoharjo",
+            "addressRegion": "Jawa Tengah",
+            "postalCode": "57169",
+            "addressCountry": "ID"
+          },
           "foundingOrganization": {
             "@type": "EducationalOrganization",
             "name": "Universitas Muhammadiyah Surakarta",
@@ -159,6 +171,9 @@
           "url": "https://kindo.fun/",
           "applicationCategory": "HealthApplication",
           "operatingSystem": "Web, Android, iOS",
+          "browserRequirements": "Requires JavaScript. Requires HTML5.",
+          "isAccessibleForFree": true,
+          "screenshot": "https://res.cloudinary.com/airlanggapradana/image/upload/v1780069902/landing-page_z1k25e.webp",
           "description": "Aplikasi web Kindo UMS dari Universitas Muhammadiyah Surakarta untuk pemantauan tumbuh kembang anak usia 0-72 bulan berbasis kuisioner KPSP. Dilengkapi analisis AI dan konsultasi tenaga kesehatan.",
           "offers": {
             "@type": "Offer",
@@ -205,7 +220,7 @@
     </script>
   </head>
   <body>
-    <div id="root"><!--seo-ssr-start--><div style="min-height:100vh;background:#050A07;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif"><header style="max-width:72rem;margin:0 auto;padding:1.25rem 1.5rem;display:flex;align-items:center;justify-content:space-between"><a href="/" style="color:#ffffff;font-weight:700;text-decoration:none;letter-spacing:0.12em">KINDO UMS</a><nav aria-label="Navigasi utama Kindo" style="display:flex;gap:1.25rem;flex-wrap:wrap"><a href="/panduan" style="color:#e2e8f0;text-decoration:none">Buku Panduan</a><a href="/auth/login" style="color:#e2e8f0;text-decoration:none">Masuk</a><a href="/auth/register" style="color:#bef264;font-weight:700;text-decoration:none">Daftar Gratis</a></nav></header><main id="landing-main" style="max-width:64rem;margin:0 auto;padding:3rem 1.5rem 4rem"><section id="beranda" aria-label="Beranda Kindo UMS"><p style="color:#d9f99d;font-weight:600;margin-bottom:0.75rem">Kindo UMS • Skrining KPSP &amp; Bantuan AI</p><h1 style="font-size:clamp(2rem,5vw,3.5rem);line-height:1.15;margin:0 0 1.25rem;color:#ffffff">Kesehatan yang tumbuh bersama anak Anda.</h1><p style="color:#cbd5e1;font-size:1.125rem;line-height:1.7;max-width:44rem;margin:0 0 1.5rem">Kindo UMS adalah platform pemantauan tumbuh kembang anak usia 0–72 bulan berbasis KPSP dari Universitas Muhammadiyah Surakarta (UMS), dilengkapi analisis AI dan konsultasi tenaga kesehatan gratis.</p><p><a href="/auth/register" style="color:#050A07;background:#bef264;padding:0.75rem 1.5rem;border-radius:9999px;font-weight:700;text-decoration:none;display:inline-block">Mulai Evaluasi Gratis</a></p></section><section id="tim-kami" aria-label="Tim Pengembang Kindo UMS" style="margin-top:2.5rem"><h2 style="color:#ffffff">Tim Pengembang Kindo UMS</h2><p>Dikembangkan oleh mahasiswa lintas disiplin <a href="https://www.ums.ac.id/" rel="noopener noreferrer" style="color:#d9f99d">Universitas Muhammadiyah Surakarta (UMS)</a> untuk mendukung deteksi dini tumbuh kembang anak Indonesia.</p></section></main><footer style="max-width:64rem;margin:0 auto;padding:2rem 1.5rem;border-top:1px solid rgba(255,255,255,0.12);color:#cbd5e1"><p>Didukung oleh <a href="https://www.ums.ac.id/" rel="noopener noreferrer" style="color:#d9f99d">Universitas Muhammadiyah Surakarta (UMS)</a>.</p><nav aria-label="Tautan footer" style="display:flex;gap:1rem;flex-wrap:wrap"><a href="/panduan" style="color:#e2e8f0">Buku Panduan</a><a href="/auth/login" style="color:#e2e8f0">Masuk</a><a href="/auth/register" style="color:#e2e8f0">Daftar Akun</a><a href="/privacy-policy" style="color:#e2e8f0">Kebijakan Privasi</a><a href="/terms-of-service" style="color:#e2e8f0">Syarat dan Ketentuan</a></nav></footer></div><!--seo-ssr-end--></div>
+    <div id="root"><!--seo-ssr-start--><div style="min-height:100vh;background:#050A07;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif"><header style="max-width:72rem;margin:0 auto;padding:1.25rem 1.5rem;display:flex;align-items:center;justify-content:space-between"><a href="/" style="color:#ffffff;font-weight:700;text-decoration:none;letter-spacing:0.12em">KINDO UMS</a><nav aria-label="Navigasi utama Kindo" style="display:flex;gap:1.25rem;flex-wrap:wrap"><a href="/panduan" style="color:#e2e8f0;text-decoration:none">Buku Panduan</a><a href="/auth/login" style="color:#e2e8f0;text-decoration:none">Masuk</a><a href="/auth/register" style="color:#bef264;font-weight:700;text-decoration:none">Daftar Gratis</a></nav></header><main id="landing-main" style="max-width:64rem;margin:0 auto;padding:3rem 1.5rem 4rem"><section id="beranda" aria-label="Beranda Kindo UMS"><p style="color:#d9f99d;font-weight:600;margin-bottom:0.75rem">Kindo UMS • Skrining KPSP &amp; Bantuan AI</p><h1 style="font-size:clamp(2rem,5vw,3.5rem);line-height:1.15;margin:0 0 1.25rem;color:#ffffff">Kesehatan yang tumbuh bersama anak Anda.</h1><p style="color:#cbd5e1;font-size:1.125rem;line-height:1.7;max-width:44rem;margin:0 0 1.5rem">Kindo UMS adalah platform pemantauan tumbuh kembang anak usia 0–72 bulan berbasis KPSP dari Universitas Muhammadiyah Surakarta (UMS), dilengkapi analisis AI dan konsultasi tenaga kesehatan gratis.</p><p><a href="/auth/register" style="color:#050A07;background:#bef264;padding:0.75rem 1.5rem;border-radius:9999px;font-weight:700;text-decoration:none;display:inline-block">Mulai Evaluasi Gratis</a></p></section><section id="fitur" aria-label="Fitur Kindo UMS" style="margin-top:3rem"><h2 style="color:#ffffff">Fitur Utama Kindo UMS</h2><ul><li><strong>Kuisioner Akurat (KPSP):</strong> Pertanyaan disesuaikan dengan rentang usia spesifik dari 0 bulan hingga 6 tahun untuk deteksi dini penyimpangan perkembangan.</li><li><strong>Analisis Cerdas AI:</strong> Ringkasan hasil skrining dan panduan stimulasi harian yang terarah bagi orang tua.</li><li><strong>Konsultasi Nakes:</strong> Terhubung dengan bidan dan dokter terverifikasi serta pencarian Puskesmas terdekat.</li></ul></section><section id="cara-kerja" aria-label="Cara Kerja Kindo UMS" style="margin-top:2.5rem"><h2 style="color:#ffffff">Proses yang Mudah, Aman &amp; Cepat</h2><ol><li>Buat Profil Anak — isi jenis kelamin dan tanggal lahir anak.</li><li>Jawab Kuisioner KPSP — sesuai kelompok usia anak.</li><li>Dapatkan Laporan — evaluasi perkembangan dan rekomendasi stimulasi AI.</li><li>Tindakan Medis — konsultasi virtual dengan tenaga kesehatan tersertifikasi.</li></ol></section><section id="tim-kami" aria-label="Tim Pengembang Kindo UMS" style="margin-top:2.5rem"><h2 style="color:#ffffff">Tim Pengembang Kindo UMS</h2><p>Dikembangkan oleh mahasiswa lintas disiplin <a href="https://www.ums.ac.id/" rel="noopener noreferrer" style="color:#d9f99d">Universitas Muhammadiyah Surakarta (UMS)</a> untuk mendukung deteksi dini tumbuh kembang anak Indonesia: Asrofi Noor Masithoh, Putri Azzahra Namora, Reja Arrafi, Airlangga Pradana Prakusa, dan Shafwan Aulia Rahman.</p></section></main><footer style="max-width:64rem;margin:0 auto;padding:2rem 1.5rem;border-top:1px solid rgba(255,255,255,0.12);color:#cbd5e1"><p>Didukung oleh <a href="https://www.ums.ac.id/" rel="noopener noreferrer" style="color:#d9f99d">Universitas Muhammadiyah Surakarta (UMS)</a>.</p><nav aria-label="Tautan footer" style="display:flex;gap:1rem;flex-wrap:wrap"><a href="/panduan" style="color:#e2e8f0">Buku Panduan</a><a href="/auth/login" style="color:#e2e8f0">Masuk</a><a href="/auth/register" style="color:#e2e8f0">Daftar Akun</a><a href="/privacy-policy" style="color:#e2e8f0">Kebijakan Privasi</a><a href="/terms-of-service" style="color:#e2e8f0">Syarat dan Ketentuan</a></nav></footer></div><!--seo-ssr-end--></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

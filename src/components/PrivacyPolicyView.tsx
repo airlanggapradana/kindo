@@ -11,9 +11,12 @@ export default function PrivacyPolicyView() {
   const isEn = language === 'en';
 
   useEffect(() => {
-    applySEO(PAGE_SEO.privacyPolicy());
+    applySEO({
+      ...PAGE_SEO.privacyPolicy(),
+      ogLocale: isEn ? 'en_US' : 'id_ID',
+    });
     window.scrollTo(0, 0);
-  }, []);
+  }, [isEn]);
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#050A07] text-slate-800 dark:text-slate-100 font-sans selection:bg-[#0F766E] selection:text-white dark:selection:bg-[#d9f99d] dark:selection:text-[#050A07]">
@@ -239,14 +242,17 @@ export default function PrivacyPolicyView() {
       <footer className="border-t border-slate-200 dark:border-white/15 py-8 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] px-4 text-center text-sm text-slate-600 dark:text-white/75">
         <div className="max-w-4xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
           <p>© {new Date().getFullYear()} Kindo. All rights reserved.</p>
-          <div className="flex flex-wrap justify-center gap-6">
+          <nav aria-label={isEn ? 'Footer links' : 'Tautan footer'} className="flex flex-wrap justify-center gap-6">
+            <Link to="/panduan" className="min-h-11 inline-flex items-center hover:text-[#0F766E] dark:hover:text-white transition-colors">
+              {isEn ? 'User Guide' : 'Buku Panduan'}
+            </Link>
             <Link to="/terms-of-service" className="min-h-11 inline-flex items-center hover:text-[#0F766E] dark:hover:text-white transition-colors">
               {isEn ? 'Terms of Service' : 'Syarat & Ketentuan'}
             </Link>
             <Link to="/" className="min-h-11 inline-flex items-center hover:text-[#0F766E] dark:hover:text-white transition-colors">
               {isEn ? 'Home' : 'Beranda'}
             </Link>
-          </div>
+          </nav>
         </div>
       </footer>
     </div>

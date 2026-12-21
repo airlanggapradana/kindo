@@ -663,8 +663,8 @@ export default function AuthView({
           <img
             src={
               isLogin
-                ? "/illustrations/Gemini_Generated_Image_jslrpfjslrpfjslr.webp"
-                : "/illustrations/Gemini_Generated_Image_et6uv5et6uv5et6u.webp"
+                ? "/illustrations/auth-login-ibu-anak.webp"
+                : "/illustrations/auth-register-nakes-anak.webp"
             }
             alt={
               isLogin
@@ -675,6 +675,10 @@ export default function AuthView({
                   ? "Health worker measuring a child’s height together with the mother"
                   : "Tenaga kesehatan mengukur tinggi badan anak bersama ibu"
             }
+            width={1440}
+            height={810}
+            decoding="async"
+            fetchPriority="high"
             className={cn(
               "absolute inset-0 w-full h-full object-cover",
               isLogin ? "object-[72%_center]" : "object-[68%_center]",
@@ -798,7 +802,10 @@ export default function AuthView({
               <span className="w-10 h-10 rounded-full bg-white/95 border border-[#223029] p-1.5 flex items-center justify-center shrink-0 shadow-xs">
                 <img
                   src={KINDO_LOGO_URL}
-                  alt="KINDO"
+                  alt="Logo Kindo"
+                  width={40}
+                  height={40}
+                  decoding="async"
                   className="w-full h-full object-contain"
                   referrerPolicy="no-referrer"
                 />

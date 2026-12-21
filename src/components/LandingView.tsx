@@ -17,6 +17,7 @@ import {
 import { Link } from "react-router-dom";
 import { cn } from "../lib/utils";
 import { applySEO, PAGE_SEO } from "../lib/seo";
+import { DEFAULT_OG_IMAGE } from "../lib/seoConfig";
 import { KINDO_LOGO_URL } from "./PageTransition";
 import LandingScrollProgress, {
   LandingSectionItem,
@@ -405,6 +406,7 @@ export default function LandingView() {
                 alt="Logo Kindo"
                 width={32}
                 height={32}
+                decoding="async"
                 className="w-full h-full object-contain"
                 referrerPolicy="no-referrer"
               />
@@ -582,11 +584,12 @@ export default function LandingView() {
             <video
               ref={heroVideoRef}
               src="https://res.cloudinary.com/airlanggapradana/video/upload/v1796907984/KINDO_Showcase_1080p60_tanpa_audio_j0r18k.mp4"
+              poster={DEFAULT_OG_IMAGE}
               autoPlay={!prefersReducedMotion}
               loop
               muted
               playsInline
-              preload="auto"
+              preload="metadata"
               onPlay={() => setIsVideoPlaying(true)}
               onPause={() => setIsVideoPlaying(false)}
               onTimeUpdate={(e) => {
@@ -966,6 +969,9 @@ export default function LandingView() {
                         ? "KINDO KPSP questionnaire interface preview"
                         : "Pratinjau antarmuka kuisioner KPSP KINDO"
                     }
+                    width={1024}
+                    height={640}
+                    loading="lazy"
                     decoding="async"
                     className="w-full h-auto block will-change-transform group-hover:scale-[1.02] transition-transform duration-500"
                   />
@@ -1300,10 +1306,10 @@ export default function LandingView() {
                   photo: "/team/shafwan.webp",
                 },
               ].map((member) => (
-                <div
+                <figure
                   key={member.name}
                   data-gsap="team-card"
-                  className="w-[calc(50%-8px)] sm:w-[calc(33.333%-16px)] lg:w-[calc(20%-20px)] max-w-[210px] shrink-0 group"
+                  className="w-[calc(50%-8px)] sm:w-[calc(33.333%-16px)] lg:w-[calc(20%-20px)] max-w-[210px] shrink-0 group m-0"
                 >
                   <div
                     data-gsap="team-card-inner"
@@ -1312,11 +1318,14 @@ export default function LandingView() {
                     <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent z-10 pointer-events-none" />
                     <img
                       src={member.photo}
-                      alt={member.name}
+                      alt={`${member.name}, ${member.role} Kindo UMS`}
+                      width={640}
+                      height={640}
+                      decoding="async"
                       className="w-full h-full object-cover object-top grayscale opacity-80 group-hover:grayscale-0 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
                       loading="lazy"
                     />
-                    <div
+                    <figcaption
                       className="absolute bottom-3.5 inset-x-3.5 z-20 text-left"
                       style={{ transform: "translateZ(24px)" }}
                     >
@@ -1326,9 +1335,9 @@ export default function LandingView() {
                       <p className="text-xs font-medium text-[#d9f99d] tracking-wide">
                         {member.role}
                       </p>
-                    </div>
+                    </figcaption>
                   </div>
-                </div>
+                </figure>
               ))}
             </div>
           </div>
@@ -1367,6 +1376,7 @@ export default function LandingView() {
               width={160}
               height={40}
               loading="lazy"
+              decoding="async"
               className="h-10 w-auto object-contain brightness-0 invert"
             />
             <span className="text-xs font-medium text-white/80">
@@ -1387,6 +1397,7 @@ export default function LandingView() {
                 width={24}
                 height={24}
                 loading="lazy"
+                decoding="async"
                 className="w-full h-full object-contain"
                 referrerPolicy="no-referrer"
               />

@@ -30,6 +30,18 @@ function serializeJsonLd(data: Record<string, unknown> | Record<string, unknown>
   return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
+function removeMetaTag(
+  html: string,
+  attrName: 'name' | 'property',
+  attrValue: string,
+): string {
+  const pattern = new RegExp(
+    `\\s*<meta\\b[^>]*\\b${attrName}="${attrValue.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*\\/?>`,
+    'i',
+  );
+  return html.replace(pattern, '');
+}
+
 function replaceMetaTag(
   html: string,
   attrName: 'name' | 'property',
@@ -235,6 +247,8 @@ export function injectRouteSEO(
   const ogTitle = meta.ogTitle ?? meta.title;
   const ogDescription = meta.ogDescription ?? meta.description;
   const ogImage = meta.ogImage ?? DEFAULT_OG_IMAGE;
+  const ogImageType = meta.ogImageType ?? (ogImage.endsWith('.webp') ? 'image/webp' : undefined);
+  const ogLocale = meta.ogLocale ?? 'id_ID';
   const ogType = meta.ogType ?? 'website';
   const robots = meta.robots ?? INDEX_ROBOTS;
 
@@ -252,15 +266,29 @@ export function injectRouteSEO(
   html = replaceMetaTag(html, 'property', 'og:title', ogTitle);
   html = replaceMetaTag(html, 'property', 'og:description', ogDescription);
   html = replaceMetaTag(html, 'property', 'og:image', ogImage);
+  if (ogImageType) {
+    html = replaceMetaTag(html, 'property', 'og:image:type', ogImageType);
+  }
+  if (meta.ogImageAlt) {
+    html = replaceMetaTag(html, 'property', 'og:image:alt', meta.ogImageAlt);
+  }
+  html = replaceMetaTag(html, 'property', 'og:locale', ogLocale);
   if (meta.canonical) {
     html = replaceMetaTag(html, 'property', 'og:url', meta.canonical);
+  } else {
+    html = removeMetaTag(html, 'property', 'og:url');
   }
 
   html = replaceMetaTag(html, 'name', 'twitter:title', ogTitle);
   html = replaceMetaTag(html, 'name', 'twitter:description', ogDescription);
   html = replaceMetaTag(html, 'name', 'twitter:image', ogImage);
+  if (meta.ogImageAlt) {
+    html = replaceMetaTag(html, 'name', 'twitter:image:alt', meta.ogImageAlt);
+  }
   if (meta.canonical) {
     html = replaceMetaTag(html, 'name', 'twitter:url', meta.canonical);
+  } else {
+    html = removeMetaTag(html, 'name', 'twitter:url');
   }
 
   html = replaceJsonLdScript(html, meta.jsonLd);
@@ -295,9 +323,9 @@ export function buildSitemapXml(baseUrl: string = DEFAULT_BASE_URL): string {
     if (entry.image) {
       lines.push(
         '    <image:image>',
-        `      <image:loc>${entry.image.loc}</image:loc>`,
-        `      <image:caption>${entry.image.caption}</image:caption>`,
-        `      <image:title>${entry.image.title}</image:title>`,
+        `      <image:loc>${escapeHtmlText(entry.image.loc)}</image:loc>`,
+        `      <image:caption>${escapeHtmlText(entry.image.caption)}</image:caption>`,
+        `      <image:title>${escapeHtmlText(entry.image.title)}</image:title>`,
         '    </image:image>',
       );
     }
@@ -317,8 +345,14 @@ export function buildSitemapXml(baseUrl: string = DEFAULT_BASE_URL): string {
 
 export function buildRobotsTxt(baseUrl: string = DEFAULT_BASE_URL): string {
   const base = baseUrl.replace(/\/+$/, '');
+  let hostname = 'kindo.fun';
+  try {
+    hostname = new URL(base).hostname;
+  } catch {
+    hostname = 'kindo.fun';
+  }
   return [
-    '# Robots.txt untuk Kindo (kindo.fun)',
+    `# Robots.txt untuk Kindo (${hostname})`,
     '# Platform Pemantauan Tumbuh Kembang Anak Berbasis KPSP',
     '',
     'User-agent: *',
