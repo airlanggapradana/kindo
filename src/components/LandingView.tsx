@@ -1278,7 +1278,7 @@ export default function LandingView() {
                   : "Mahasiswa Universitas Muhammadiyah Surakarta (UMS) mendedikasikan platform ini demi kesehatan dan deteksi dini tumbuh kembang anak Indonesia."}
               </p>
             </div>
-            <div className="flex flex-wrap justify-center gap-3.5 sm:gap-6 max-w-6xl mx-auto">
+            <div className="flex flex-wrap justify-center gap-3.5 sm:gap-6 max-w-4xl mx-auto">
               {[
                 {
                   name: "ASROFI NOOR MASITHOH",
@@ -1305,11 +1305,16 @@ export default function LandingView() {
                   role: "UI/UX Developer",
                   photo: "/team/shafwan.webp",
                 },
+                {
+                  name: "ALFIN ANDHIKA MARDANNI",
+                  role: "Backend Developer",
+                  photo: "/team/alfin.webp",
+                },
               ].map((member) => (
                 <figure
                   key={member.name}
                   data-gsap="team-card"
-                  className="w-[calc(50%-8px)] sm:w-[calc(33.333%-16px)] lg:w-[calc(20%-20px)] max-w-[210px] shrink-0 group m-0"
+                  className="w-[calc(50%-8px)] sm:w-[calc(33.333%-16px)] max-w-[220px] shrink-0 group m-0"
                 >
                   <div
                     data-gsap="team-card-inner"

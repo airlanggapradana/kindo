@@ -1,7 +1,7 @@
 {
-  "version": "47035ca2f0fa444f9c10dd30b183cac827d338d1cc78fdeb74283e42a26ab5f2",
+  "version": "cc5dd3bdc2a7acb4322e2149310c5dd16f8cabec9d55809cf828c8a4a2cd49fe",
   "bankHash": "2349c94e10e9c09539b07b528d4b114669def20f95f2a916d306949793618610",
-  "sourceHash": "895da0418f2c5df4deed37a28e8e0bb404affc9e16e66aa8113be2c6c40ed234",
+  "sourceHash": "3404eee0eda51c0b87ea3a389d373cd29f375cb51cc192db733d49b7fbc76095",
   "documents": [
     {
       "id": "01-apa-itu-kindo",
@@ -271,7 +271,7 @@
         "institusi",
         "alamat"
       ],
-      "answer": "KINDO dirancang dan dikembangkan oleh tim mahasiswa Universitas Muhammadiyah Surakarta (UMS), Jawa Tengah, Indonesia:\n\n- Asrofi Noor Masithoh (Project Leader)\n- Putri Azzahra Namora (Project Assistant)\n- Reja Arrafi (Project Assistant)\n- Airlangga Pradana Prakusa (Fullstack Developer)\n- Shafwan Aulia Rahman (UI/UX Designer & Front-end Developer)\n\nAlamat Institusi: Universitas Muhammadiyah Surakarta (UMS), Jl. A. Yani, Pabelan, Kartasura, Sukoharjo, Jawa Tengah 57169.\nSitus Web Resmi: https://kindo.fun",
+      "answer": "KINDO dirancang dan dikembangkan oleh tim mahasiswa Universitas Muhammadiyah Surakarta (UMS), Jawa Tengah, Indonesia:\n\n- Asrofi Noor Masithoh (Project Leader)\n- Putri Azzahra Namora (Project Assistant)\n- Reja Arrafi (Project Assistant)\n- Airlangga Pradana Prakusa (Fullstack Developer)\n- Shafwan Aulia Rahman (UI/UX Designer & Front-end Developer)\n- Alfin Andhika Mardanni (Backend Developer)\n\nAlamat Institusi: Universitas Muhammadiyah Surakarta (UMS), Jl. A. Yani, Pabelan, Kartasura, Sukoharjo, Jawa Tengah 57169.\nSitus Web Resmi: https://kindo.fun",
       "action": null,
       "sourceFile": "01_tentang_kindo.md",
       "category": "general"

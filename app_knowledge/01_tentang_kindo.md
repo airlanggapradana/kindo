@@ -78,6 +78,7 @@ KINDO dirancang dan dikembangkan oleh tim mahasiswa **Universitas Muhammadiyah S
 - **Reja Arrafi** (Project Assistant)
 - **Airlangga Pradana Prakusa** (Fullstack Developer)
 - **Shafwan Aulia Rahman** (UI/UX Designer & Front-end Developer)
+- **Alfin Andhika Mardanni** (Backend Developer)
 
 **Alamat Institusi**: Universitas Muhammadiyah Surakarta (UMS), Jl. A. Yani, Pabelan, Kartasura, Sukoharjo, Jawa Tengah 57169.
 **Situs Web Resmi**: https://kindo.fun

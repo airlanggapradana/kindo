@@ -133,7 +133,7 @@ export function buildRouteFallbackHtml(pathname: string): string {
         '    </section>',
         '    <section id="tim-kami" aria-label="Tim Pengembang Kindo UMS" style="margin-top:2.5rem">',
         '      <h2 style="color:#ffffff">Tim Pengembang Kindo UMS</h2>',
-        '      <p>Dikembangkan oleh mahasiswa lintas disiplin <a href="https://www.ums.ac.id/" rel="noopener noreferrer" style="color:#d9f99d">Universitas Muhammadiyah Surakarta (UMS)</a> untuk mendukung deteksi dini tumbuh kembang anak Indonesia: Asrofi Noor Masithoh, Putri Azzahra Namora, Reja Arrafi, Airlangga Pradana Prakusa, dan Shafwan Aulia Rahman.</p>',
+        '      <p>Dikembangkan oleh mahasiswa lintas disiplin <a href="https://www.ums.ac.id/" rel="noopener noreferrer" style="color:#d9f99d">Universitas Muhammadiyah Surakarta (UMS)</a> untuk mendukung deteksi dini tumbuh kembang anak Indonesia: Asrofi Noor Masithoh, Putri Azzahra Namora, Reja Arrafi, Airlangga Pradana Prakusa, Shafwan Aulia Rahman, dan Alfin Andhika Mardanni.</p>',
         '    </section>',
         '  </main>',
         '  <footer style="max-width:64rem;margin:0 auto;padding:2rem 1.5rem;border-top:1px solid rgba(255,255,255,0.12);color:#cbd5e1">',

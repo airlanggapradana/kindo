@@ -465,30 +465,37 @@ Platform ini dirancang dan dikembangkan dengan dedikasi tinggi oleh mahasiswa **
 <div align="center">
   <table>
     <tr>
-      <td align="center" width="20%">
+      <td align="center" width="33%">
         <img src="public/team/asrofi.webp" width="100px;" alt="Asrofi Noor Masithoh" style="border-radius:50%;" /><br />
         <sub><b>Asrofi Noor Masithoh</b></sub><br />
         <sub>Project Leader</sub>
       </td>
-      <td align="center" width="20%">
+      <td align="center" width="33%">
         <img src="public/team/putri.webp" width="100px;" alt="Putri Azzahra Namora" style="border-radius:50%;" /><br />
         <sub><b>Putri Azzahra Namora</b></sub><br />
         <sub>Project Assistant</sub>
       </td>
-      <td align="center" width="20%">
+      <td align="center" width="33%">
         <img src="public/team/reja.webp" width="100px;" alt="Reja Arrafi" style="border-radius:50%;" /><br />
         <sub><b>Reja Arrafi</b></sub><br />
         <sub>Project Assistant</sub>
       </td>
-      <td align="center" width="20%">
+    </tr>
+    <tr>
+      <td align="center" width="33%">
         <img src="public/team/rangga.webp" width="100px;" alt="Airlangga Pradana Prakusa" style="border-radius:50%;" /><br />
         <sub><b>Airlangga Pradana Prakusa</b></sub><br />
         <sub>Fullstack Developer</sub>
       </td>
-      <td align="center" width="20%">
+      <td align="center" width="33%">
         <img src="public/team/shafwan.webp" width="100px;" alt="Shafwan Aulia Rahman" style="border-radius:50%;" /><br />
         <sub><b>Shafwan Aulia Rahman</b></sub><br />
         <sub>DevOps Engineer</sub>
+      </td>
+      <td align="center" width="33%">
+        <img src="public/team/alfin.webp" width="100px;" alt="Alfin Andhika Mardanni" style="border-radius:50%;" /><br />
+        <sub><b>Alfin Andhika Mardanni</b></sub><br />
+        <sub>Backend Developer</sub>
       </td>
     </tr>
   </table>
